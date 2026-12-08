@@ -1,0 +1,6 @@
+Mage's Paradox v8.3 — Connected Dungeon prototype
+Godot 4.7 project setting; launch project.godot / F5.
+WASD: move; E: interact with nearby shrine or biome device; SPACE: ultimate; ESC: pause.
+Each floor has 4 combat zones and a boss zone. Walk along the upper (normal) or lower (elite) right passage after clearing; return through left passages to previously cleared zones. Both routes lead to the same next zone with different difficulty/rewards. Boss exits still change floors. Combat is limited to the active zone; neighboring geometry is previewed and room-local coordinates are rebased at the seam. Cleared services and device usage are cached during a floor. No mid-run checkpoint.
+Biome interactions: prison optional elite, library tradeoff choice, blood essence altar, four elemental reactors, historical echo trial. Most devices are in zones 1 and 3; lab has one in each combat zone. Mandatory environmental hazards remain in boss rooms only. Existing 4 elements, 15 ultimate recipes, meta saves retained.
+Not implemented: distinct branching rooms, secret rooms, detailed minimap, fully unique floor layouts, new art. Existing assets reused. Runtime not tested; static checks only. Initial balance is provisional.

@@ -1,0 +1,1 @@
+v9.2 visual polish. Textured pillar, smooth title overlay, four directional spell streak textures, continuous squash/bob pose motion, lighter HUD. No combat or collision changes. Not true frame animation or dynamic lights. Godot runtime unavailable.

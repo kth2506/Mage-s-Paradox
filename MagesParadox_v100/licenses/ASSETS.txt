@@ -1,0 +1,4 @@
+0x72 DungeonTileset II v1.7 — CC0 per https://0x72.itch.io/dungeontileset-ii (archive README does not repeat license).
+PVFX Foundry — sprite-sheet.png and manifest.json CC0 per supplied LICENSE.
+Classic Dark Fantasy RPG UI Kit — PNG CC0 per supplied README. No bundled fonts used.
+Adaptations: atlas conversion, recoloring, resizing, animation sampling.

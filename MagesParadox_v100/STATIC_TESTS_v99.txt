@@ -1,0 +1,1 @@
+PASS: resource literals, image integrity, unique function names, new HUD Rect2 signature, title art bytes, damage function prefix. Runtime not tested.

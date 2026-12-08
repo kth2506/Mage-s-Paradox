@@ -1,0 +1,11 @@
+PASS 1. Resource paths (76)
+PASS 2. PNG integrity (85)
+PASS 3. Icon dimensions and alpha (14)
+PASS 4. Function uniqueness (150)
+PASS 5. Balanced delimiters and tab indentation
+PASS 6. Save paths and project configuration preserved
+PASS 7. Actor sprite sizes and alpha preserved
+PASS 8. Card geometry within viewport (3/4 cards); HUD slots nonoverlap
+PASS 9. Mouse events use local event position and settings hitboxes
+PASS 10. Core world and combat rules preserved; Windows preset retained
+Runtime: NOT TESTED (Godot executable unavailable).

@@ -1,0 +1,1 @@
+v4.2: original enemy sprite replacement, elite outlines, new floor and obstacle art, portal directional cues, transient clear message, player movement/casting lean. Existing gameplay and save directory retained. Static resource and function checks only; engine not available.

@@ -1,0 +1,5 @@
+Mage's Paradox v4.5 — Forbidden Ascension
+Godot 4.x project: import project.godot and run F6/F5.
+WASD move, SPACE ultimate, G grimoire (click an unlocked ultimate), ESC pause, 1/2/3 upgrade.
+Magic element and shape are fixed at acquisition. New spell cards display element and shape in advance. Eligible unlock levels offer two distinct spell choices. Upgrade cards target random existing slots. Trait upgrades accumulate and also increase power by 1; healing does not. Mastery = sum of spell power for each element. Evolution tiers 1/2/3/4/5+; power can continue increasing beyond 5. Single element ultimate requires mastery 5; combinations require mastery 3 in each included element. All 15 nonempty subsets supported. Shared cooldown persists on switching. Used ultimates are recorded for future echoes; legacy IDs are mapped at load of echo records. Existing custom save directory retained.
+Ultimate attacks combine existing elemental visuals/status effects; not 15 independently authored animation sets. Godot runtime not verified in build environment.

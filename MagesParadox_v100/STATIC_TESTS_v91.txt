@@ -1,0 +1,6 @@
+Resource paths: 97 OK
+Function names: 150 unique, unchanged
+All art PNG/JPG decode verified
+12 sprite files created
+Save paths retained
+No Godot runtime test

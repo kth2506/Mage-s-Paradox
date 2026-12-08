@@ -1,0 +1,3 @@
+Mage's Paradox v2.0 — prototype
+Godot 4.x: import project.godot, F5.
+Title: select difficulty, then Enter or click start. Archive shows up to 30 completed runs (including deaths). Next final boss inherits latest saved spell shapes, elements, effects, power and contracts; first run uses default or legacy save. Contract modifiers capped by presence, not stacks. Critical/kill sigils trigger extra area damage. Existing custom user directory retained. UI uses shared flat panel and width-limited text. Difficulty modifies enemy HP, damage received and shard rewards. No online sharing or archive replay yet. Not engine-tested in build environment.

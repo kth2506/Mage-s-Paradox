@@ -1,0 +1,1 @@
+v9.6: 12 new transparent prop images; existing obstacles and service/gimmick locations unchanged. Compact illustrated hotbar, element-specific impact accents and CPU tile light occlusion. Existing character frames retained; no real walk cycle or engine runtime verification. No new abilities or keybindings. Godot engine unavailable.

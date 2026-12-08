@@ -1,0 +1,7 @@
+Function set preserved: 150
+Unique functions: PASS
+Literal resource paths: 84 PASS
+New JPEG assets: 11 PASS
+Main menu/difficulty click rectangles: PASS
+Save directory retained: PASS
+Runtime: NOT TESTED

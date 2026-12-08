@@ -1,0 +1,1 @@
+v1.3: reduced pursuit speed, separation steering, slower spawns; textured masonry and paving, recessed northern gates, floor shrines, redesigned HUD and cards. Save path retains v1.1 project name. Godot runtime not tested.

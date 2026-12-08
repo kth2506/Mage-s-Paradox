@@ -1,0 +1,10 @@
+Original functions retained PASS
+No duplicate functions PASS
+Literal resource paths PASS
+PNG integrity PASS
+12 eight-frame RGBA atlases PASS
+Save directory unchanged PASS
+Export config PASS
+Changes restricted to visual functions PASS
+Godot runtime NOT tested.
+Changed: ['stone_block', 'draw_dungeon', 'draw_actor', 'draw_obstacle', '_draw', 'draw_menu']

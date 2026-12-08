@@ -1,0 +1,1 @@
+v9.7: visual-only wall height, textured side faces, depth-sorted foreground walls with actor visibility fade, split HUD. v9.6.1 Rect2 fix retained. No projection or collision changes. Static resource/function checks only; Godot runtime unavailable. No new walk frames or true shadow rendering.

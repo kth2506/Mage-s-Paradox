@@ -1,0 +1,1 @@
+Static checks passed: 73 resource references, 150 unique function declarations, all PNG assets readable, 25 unique nodes, 29 connections, 4 rotations, all 6 middle-region orders, final seal gating. Godot parser/runtime/export not executed (engine unavailable).

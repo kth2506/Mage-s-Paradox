@@ -1,0 +1,1 @@
+v9.9: reference HUD, full discovered minimap, real run objectives, circular ultimate cooldown, upright damage text and debris, textured wall caps, spell field spiral trails. Existing automatic combat, maps, save paths, title art unchanged. No Godot runtime available; no new frame animation or native real-time lighting implemented.

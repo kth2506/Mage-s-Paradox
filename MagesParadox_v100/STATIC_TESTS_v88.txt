@@ -1,0 +1,11 @@
+PASS All original art, audio and license files byte-identical
+PASS Literal resource paths (75)
+PASS PNG integrity (85)
+PASS Unique functions
+PASS Save directory and user paths unchanged
+PASS Independent shake setting and persisted default
+PASS Settings fourth row fits before footer
+PASS All rotated world nodes fit map panel
+PASS Identical reforge guard before gold deduction
+PASS Version and Windows export config
+Static checks only; no Godot parse, play or EXE export test.

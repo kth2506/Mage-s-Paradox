@@ -1,0 +1,1 @@
+Checked: all literal res paths, image integrity, no duplicate functions, no missing original functions, changed functions limited to visual code, title art byte-identical, version/export path. Runtime not tested.

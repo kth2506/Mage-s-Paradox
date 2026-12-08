@@ -1,0 +1,1 @@
+v9.5: floor-only painted texture atlas, painted brazier, projected player rune. Menu art and gameplay unchanged. Static resource and image checks passed. Godot runtime not tested. Existing source concept artwork reused; no new walking animations.

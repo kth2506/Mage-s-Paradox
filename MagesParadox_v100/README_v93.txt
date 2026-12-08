@@ -1,0 +1,1 @@
+v9.3: texture-lit floor and walls, textured side masonry, contact shadows, 12 eight-frame subtle deformation atlases. Not true walk animation or PointLight2D shadows. Existing combat, map, and save unchanged. Godot runtime not tested.

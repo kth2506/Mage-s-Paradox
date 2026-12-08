@@ -1,0 +1,1 @@
+v8.4.2: settings click event local coordinates, reset draw transform, wider click zones, keyboard navigation, explicit display apply. Godot embedded play may override window size; test standalone. Runtime not tested.

@@ -4857,7 +4857,10 @@ func update_combat_camera(dt: float, swapped: = false):
 func dungeon_camera_offset() -> Vector2:
 	var offset: = Vector2( - camera83, - camera_y85)
 	if options84.shake and state == "play" and impact_pulse > 0.0:
-		offset += Vector2(sin(anim_time * 91.0), cos(anim_time * 73.0)) * impact_pulse * 3.5
+		if twin.age < twin.rush.KICK_TIME and swap_path.arrived and not twin.targets.is_empty() and not seal_locked:
+			offset += twin.rush.recoil(twin)
+		else:
+			offset += Vector2(sin(anim_time * 91.0), cos(anim_time * 73.0)) * impact_pulse * 3.5
 	return offset
 
 func project_ground(point: Vector2) -> Vector2:
@@ -5670,7 +5673,8 @@ func draw_dungeon_world():
 		draw_target.draw_texture_rect(SOFT81, Rect2(q - Vector2(radius * 1.8, radius * 0.55), Vector2(radius * 3.6, radius * 1.4)), false, Color(0, 0, 0, 0.42))
 	var crowded: = feedback.crowd_mode(nearby_foes, visible_foes)
 	var boss_on_field: = boss_body.has_area()
-	var raise_mages: = crowded or raised_floor or boss_on_field
+	var crossing: bool = double_active and swap_path.arrived and twin.age < 0.48 and options84.skill_fx
+	var raise_mages: = crowded or raised_floor or boss_on_field or crossing
 	if double_active:
 		collection.draw_link(self)
 		layers.append({"y": mage_draw_order(double_position, boss_body, front_clone), "kind": "time_double"})

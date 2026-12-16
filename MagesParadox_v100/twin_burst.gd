@@ -203,7 +203,12 @@ func sound(release: bool, trail: = false) -> AudioStreamWAV:
 			var phase: float = TAU * notes[j] * s
 			var gain: = 0.58 if j == 3 else 1.0
 			sample += gain * (sin(phase) + 0.16 * sin(2.005 * phase)) * minf(1, s * 220) * exp(-12 * s)
-		if release: sample += sin(TAU * (65 * t + 1.6 * (1 - exp(-58 * t)))) * exp(-18 * t)
+		if release or trail:
+			# A bass drop followed by the short crystalline return of the second swap.
+			var attack := smoothstep(0, 0.002, t)
+			sample += attack * sin(TAU * (68 * t + 1.75 * (1 - exp(-66 * t)))) * exp(-18 * t)
+			var tail := maxf(0, t - 0.076)
+			sample += 0.42 * sin(TAU * 1174.66 * tail) * exp(-24 * tail)
 		frames.encode_s16(i * 2, roundi(clampf(sample * 0.3, -0.94, 0.94) * 32000 * smoothstep(0, 0.055, 0.43 - t)))
 	wav.data = frames
 	return wav
@@ -244,10 +249,8 @@ func draw(g):
 	if paired:
 		if caught > 0 and a.distance_to(b) > 110:
 			reflection(d, a.lerp(b, 0.5), a.direction_to(b), t, fade)
-		for p in [a, b]:
-			for i in 8:
-				var v: = Vector2.from_angle(i * TAU / 8)
-				star(d, p + v * (14 + 94 * (1 - pow(1 - t, 3))), 10 - 6 * t, Color(GOLD if i % 2 else color.lightened(0.4), fade))
+		burst_ring(g, a, ICE, t)
+		burst_ring(g, b, GOLD, t)
 	if not rush.active and g.options84.particles > 0:
 		for p in targets:
 			var q: = p - Vector2(0, 16)
@@ -255,6 +258,24 @@ func draw(g):
 			else: q.y -= t * 36
 			star(d, q, 8 - 4 * t, Color(bright, fade))
 
+
+func burst_ring(g, p: Vector2, tint: Color, t: float):
+	var d = g.draw_target
+	var radius := 34.0 + 72.0 * (1.0 - pow(1.0 - t, 3))
+	var fade := 1.0 - smoothstep(0.12, 0.88, t)
+	if fade <= 0: return
+	for i in 4:
+		var angle := i * PI / 2.0 + 0.42 * t
+		var ray := Vector2.from_angle(angle)
+		var tip := p + ray * radius
+		var across := ray.orthogonal() * 5.0
+		var along := ray * (9 + 12 * fade)
+		d.draw_arc(p, radius, angle + 0.14, angle + 1.43, 16, Color(tint, 0.72 * fade), 2)
+		d.draw_colored_polygon(PackedVector2Array([tip - along, tip + across, tip + along, tip - across]), Color(tint, fade))
+		d.draw_line(tip - along * 0.55, tip + along * 0.55, Color("ffffef", fade), 2)
+		if g.options84.particles > 0:
+			var shard := p + ray.rotated(PI / 4) * (radius + 30 * t)
+			star(d, shard, 7 * fade, Color(tint, fade))
 
 func reflection(d, center: Vector2, dir: Vector2, t: float, fade: float):
 	var radius: = 12.0 + 33.0 * sin(PI * t)

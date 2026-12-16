@@ -601,7 +601,7 @@ func hud(g):
 	if g.pincer.finishing(): return
 	if g.boss_link.strike_time > 0 or (g.boss_link.opening > 0 and g.boss_exposure > 0 and ( not aiming or (linked and not danger))): return
 	if not enabled or g.state != "play" or not g.options84.hints: return
-	if g.first_climb.showing_trail(g): return
+	if g.first_climb.showing_trail(g) or (g.first_climb.cross_tip(g) and not danger): return
 	if g.first_climb.returning and not aiming and not g.twin.paired: return
 	if recent_time > 0 and (g.star_loop.flash > 0 or recent > 0 or g.twin.paired or g.twin.caught > 0) and not g.twin.ready(g) and not g.star_lane.ready(g):
 		var pos: Vector2 = g.dungeon_view.position + g.project_ground(g.player) * g.dungeon_view.scale

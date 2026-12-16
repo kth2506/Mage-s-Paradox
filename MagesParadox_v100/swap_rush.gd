@@ -3,6 +3,7 @@ extends RefCounted
 
 
 
+const KICK_TIME := 0.17
 const TRAVEL: = 0.255
 const TAIL: = 0.155
 const LIFE: = TRAVEL + TAIL
@@ -87,34 +88,47 @@ func draw(g, twin):
 		var wing := normal * breadth * strength
 		d.draw_colored_polygon(PackedVector2Array([origin, center + wing, landing, center - wing]), Color(GOLD if twin.full or twin.paired else BLUE, 0.62 * strength))
 		d.draw_line(origin, landing, Color("fffde5", strength), 3.0)
-	if g.options84.particles > 0:
-		for hit in twin.targets:
-
-			var progress: = clampf((hit - twin.start).dot(direction) / origin.distance_to(landing), 0, 1)
-			var time: float = (age - 0.105 * progress) / 0.22
-			if time < 0 or time >= 1: continue
-			var at: Vector2 = hit + Vector2.UP * 18
-			var axis: Vector2 = direction.rotated(-0.94 if progress < 0.5 else 0.94)
-			var extent: = axis * (12 + 19 * sqrt(time))
-			var tint: = GOLD if progress < 0.5 else BLUE
-			var alpha: = 1.0 - time * time
-			var start: = at.lerp(at - extent, 1.0 - time)
-			d.draw_line(start, at + extent, Color(INK, 0.8 * alpha), 7)
-			d.draw_line(start, at + extent, Color(tint, alpha), 4)
-			twin.star(d, at + extent * time, 9 - 6 * time, Color(tint, alpha))
-			if twin.targets.size() >= 3 or twin.paired:
-				var radius := 7 + 26 * sqrt(time)
-				for side in [-1, 1]:
-					var ray: Vector2 = axis.rotated(side * 0.65)
-					d.draw_line(at + ray * radius, at + ray * (radius + 12 * alpha), Color("fff3bc", alpha), 2)
-	if u <= tail: return
+	var length := origin.distance_to(landing)
+	for hit in twin.targets:
+		var progress := clampf((hit - twin.start).dot(direction) / length, 0, 1)
+		var time := (age - 0.075 * progress) / 0.24
+		if time < 0 or time >= 1: continue
+		var at: Vector2 = hit + Vector2.UP * 18
+		var tint := GOLD if progress < 0.5 else BLUE
+		var axis := direction.rotated(-1.09 if progress < 0.5 else 1.09)
+		var scale := (1.2 if twin.paired else 1.0) * (1.0 - smoothstep(0.42, 1, time))
+		var reach := (19 + 29 * sqrt(time)) * scale
+		if reach < 1: continue
+		var beam := axis * reach
+		var edge := axis.orthogonal() * 6 * scale
+		var alpha := 1.0 - time * time
+		# A narrow cut persists even at zero particle density.
+		d.draw_line(at - beam, at + beam, Color(INK, alpha), 4)
+		d.draw_colored_polygon(PackedVector2Array([at - beam, at + edge, at + beam, at - edge]), Color(tint, alpha))
+		d.draw_line(at - beam * 0.83, at + beam * 0.83, Color("ffffed", alpha), 2)
+		twin.star(d, at, 10 * scale, Color("fffbd4", alpha))
+		if g.options84.particles <= 0: continue
+		for sign_x in [-1, 1]:
+			var ray: Vector2 = axis.rotated(sign_x * 0.54) * sign_x
+			var p := at + ray * (10 + 41 * sqrt(time))
+			d.draw_line(p, p + ray * 12 * alpha, Color(tint, alpha), 3)
+			d.draw_rect(Rect2((p + ray * 19).round(), Vector2(3, 3)), Color("fffad2", alpha))
+	if u - tail < 0.001: return
 	for hero in [true, false]:
 		var color: = GOLD if hero else BLUE
 		var path: = PackedVector2Array()
 		for j in 11:
 			path.append(position_at(lerpf(tail, u, j / 10.0), hero))
 		var head: = path[-1]
-		d.draw_polyline(path, Color(color, 0.24 * fade), 13)
+		# A tapered silhouette keeps the two currents legible on bright floors.
+		var ribbon := PackedVector2Array()
+		for i in path.size():
+			var width := normal * (1 + 7 * sin(PI * i / 12.0)) * fade
+			ribbon.append(path[i] + width)
+			ribbon.insert(0, path[i] - width)
+		if fade > 0.05:
+			d.draw_colored_polygon(ribbon, Color(INK, 0.67 * fade))
+		if g.options84.glow: d.draw_polyline(path, Color(color, 0.24 * fade), 18)
 		d.draw_polyline(path, Color(color, 0.87 * fade), 5)
 		d.draw_polyline(path, Color(Color.WHITE, fade), 2)
 		if u >= 1: continue
@@ -123,13 +137,20 @@ func draw(g, twin):
 				var point: = path[i] + normal * (7 if i == 5 else -6)
 				d.draw_rect(Rect2(point.round() - Vector2.ONE * 2, Vector2.ONE * 4), color)
 		var bright: = sin(PI * u)
-		var size: = bright * (2.9 if twin.full or twin.paired else 2.45)
+		var size := sqrt(bright) * (3.5 if twin.full or twin.paired else 2.85)
 		g.seal_art.glow(g, head, color, 40 * bright)
 		if size >= 0.8:
 			if hero: g.seal_art.tile(d, "rush_sun", SUN, head, size)
 			else: g.seal_art.tile(d, "rush_moon", MOON, head, size)
 
 
+
+func recoil(twin) -> Vector2:
+	# Render-only displacement along the strike, followed by a short rebound.
+	if twin.age >= KICK_TIME or twin.targets.is_empty(): return Vector2.ZERO
+	var t: float = twin.age / KICK_TIME
+	var force := 4.8 if twin.paired else 2.0 + 0.48 * mini(twin.targets.size(), 4)
+	return twin.start.direction_to(twin.end) * force * cos(2.5 * PI * t) * (1.0 - t) * (1.0 - t)
 
 func sound() -> AudioStreamWAV:
 	var wav: = AudioStreamWAV.new()

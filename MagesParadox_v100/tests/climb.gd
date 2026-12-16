@@ -239,6 +239,35 @@ func check_first_entry(g):
 	for frame in 24: g._process(1.0 / 60)
 	assert(g.swap_casts == 2 and g.twin.paired and g.echo_bursts == 1)
 
+func check_swap_feedback(g):
+	var hero := Vector2(640, 190)
+	var clone := Vector2(640, 540)
+	for pair in [[hero, clone], [clone, hero], [hero, Vector2(820, 190)], [clone, Vector2(400, 540)],
+			[Vector2(160, 180), Vector2(340, 180)], [Vector2(980, 530), Vector2(820, 530)]]:
+		var center: Vector2 = g.first_climb.tip_position(pair[0], pair[1])
+		var box := Rect2(center - Vector2(93, 24), Vector2(186, 48))
+		for actor in pair:
+			assert(not box.intersects(Rect2(actor - Vector2(36, 66), Vector2(72, 78))))
+	var direction: Vector2 = g.twin.start.direction_to(g.twin.end)
+	var offset: Vector2 = g.twin.rush.recoil(g.twin)
+	assert(direction.dot(offset) > 0 and offset.length() < 5)
+	g.options84.shake = false
+	var still: Vector2 = g.dungeon_camera_offset()
+	g.options84.shake = true
+	assert((g.dungeon_camera_offset() - still).is_equal_approx(offset))
+	g.twin.age = g.twin.rush.KICK_TIME * 0.4
+	assert(g.twin.rush.recoil(g.twin).dot(direction) < 0)
+	g.twin.age = g.twin.rush.KICK_TIME
+	assert(g.twin.rush.recoil(g.twin).is_zero_approx())
+	g.twin.age = 0
+	for cue in ["twin", "star_lane"]:
+		var samples: PackedByteArray = g.audio_tracks[cue].stream.data
+		var peak := 0
+		for i in range(0, samples.size(), 2):
+			peak = maxi(peak, absi(samples.decode_s16(i)))
+		assert(peak > 5000 and peak < 32000)
+		assert(samples.decode_s16(0) == 0 and samples.decode_s16(samples.size() - 2) == 0)
+
 func check_swaps(g):
 	g.restart(true, false, false, false, 0, 0)
 	assert(g.enemies.size() == 3)
@@ -250,6 +279,7 @@ func check_swaps(g):
 	g.begin_time_double()
 	assert(g.swap_hits == 3 and g.twin.full and g.twin.rush.active)
 	assert(g.hit_pause81 > 0.04 and g.impact_pulse > 0)
+	check_swap_feedback(g)
 	assert(g.rhythm.pierced == 2 and g.rhythm.prize_left > 0)
 	var el: int = g.spells[0].element
 	assert(g.mastery(g.spells)[el] == before[el] + 1)

@@ -265,6 +265,31 @@ func bubble(g, p: Vector2, words: String, tint: Color):
 func showing_trail(g) -> bool:
 	return first_trail and g.state == "play" and (g.twin.queued or g.star_lane.ready(g)) and g.star_lane.guiding(g)
 
+func cross_tip(g) -> bool:
+	return partner and prompt == "swap" and not g.swap_path.aiming and not blocked(g)
+
+func tip_position(player: Vector2, clone: Vector2) -> Vector2:
+	# Place the prompt beside a vertical crossing, above or below a horizontal one.
+	var delta := clone - player
+	var x := 158 if delta.x <= 0 else -158
+	var y := 112 if delta.y <= 0 else -112
+	var offsets := [Vector2(x, 0), Vector2(-x, 0), Vector2(0, y), Vector2(0, -y)]
+	if absf(delta.x) >= absf(delta.y): offsets = [offsets[2], offsets[3], offsets[0], offsets[1]]
+	var anchor := player - Vector2(0, 26)
+	var other := clone - Vector2(0, 26)
+	var best := anchor
+	var clearance := -INF
+	for offset in offsets:
+		var pos := (anchor + Vector2(offset)).clamp(Vector2(118, 148), Vector2(1000, 542))
+		var near := Geometry2D.get_closest_point_to_segment(pos, anchor, other)
+		var gap := ((pos - near) / Vector2(132, 68)).abs()
+		var score := maxf(gap.x, gap.y)
+		if score >= 1: return pos
+		if score > clearance:
+			best = pos
+			clearance = score
+	return best
+
 func swap_tip(g, step: int):
 	var en: bool = g.options84.english
 	var back: = step == REFLECT
@@ -279,10 +304,9 @@ func swap_tip(g, step: int):
 		label = "Again!" if en else "한 번 더!"
 		if queued: label = "Ready!" if en else "반사 준비!"
 	elif g.swap_path.hits > 0:
-		label = "Swap & hit" if en else "교대로 관통"
-	var pos: Vector2 = g.cues.screen(g, g.player)
-	pos.y += 94 if g.double_position.y <= g.player.y else -114
-	pos = pos.clamp(Vector2(122, 154), Vector2(1000, 534))
+		label = ("Pierce ×%d" if en else "관통 ×%d") % g.swap_path.hits
+	var hero: Vector2 = g.cues.screen(g, g.player)
+	var pos := tip_position(hero, g.cues.screen(g, g.double_position))
 	var box: = Rect2(pos - Vector2(93, 24), Vector2(186, 48))
 	g.cute_panel(box, Color("17152c", 0.97), tint, 19, 2)
 	var cap: = Rect2(pos - Vector2(83, 15), Vector2(44, 29))

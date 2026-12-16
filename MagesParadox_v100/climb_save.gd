@@ -96,7 +96,7 @@ const LIVE: = {
 	"rhythm": "pierced",
 	"past_mage": "damage_at_start flawless fallen teamed",
 	"past_mage.room": "origin hit",
-	"first_climb": "showcase_left showcase_slot showcase_power old_radius partner returning first_trail finish_left reveal_left trail_from trail_to trail_element beats prompt age rest retry_at hammer_tries show_result cheapest affordable",
+	"first_climb": "showcase_left showcase_slot showcase_power old_radius partner reading returning first_trail finish_left reveal_left trail_from trail_to trail_element beats prompt age rest retry_at hammer_tries show_result cheapest affordable",
 	"pure_surge": "element power center flight wait_left",
 	"ult_traits": "patches ages clock well past shade glint contact blocks exchanged",
 	"twin": "left age start end color caught tallying combo_kills paired full targets",

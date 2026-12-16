@@ -10,6 +10,9 @@ var showcase_left: = 0.0
 var showcase_slot: = -1
 var showcase_power: = false
 var old_radius: = 0.0
+const FIRST_CAST_DELAY := 1.6
+const READ_TIME := 4.2
+var reading := 0.0
 var partner: = false
 var returning: = false
 var first_trail: = false
@@ -30,6 +33,7 @@ var cheapest: = 0
 var affordable: = 0
 
 func reset():
+	reading = 0.0
 	inaugural = false
 	showcase_left = 0
 	showcase_slot = -1
@@ -53,14 +57,16 @@ func begin(g):
 
 	if opening(g) and not g.double_active:
 		place_partner(g)
-		if partner: g.floor_intro = 0.0
+		if partner:
+			g.floor_intro = 0.0
+			reading = READ_TIME
 
 func place_partner(g):
 	var spot: Vector2 = g.double_landing()
 	if g.player.distance_to(spot) >= 64 and g.enemies.any( func(e): return g.swap_path.crosses(e, g.player, spot, false, 6.0 * g.training.rank("width"))):
 		g.double_position = spot
 		g.double_faces_left = spot.x > g.player.x
-		g.double_shot_clock = 1.6
+		g.double_shot_clock = FIRST_CAST_DELAY
 		g.double_active = true
 		g.add_player_visual(spot, 1, "cast", 55, 0.4)
 		g.sfx("cast")
@@ -71,7 +77,7 @@ func place_partner(g):
 
 func holding_first_cast(g) -> bool:
 	# Give a new player a short chance to hit the line before auto-fire does.
-	return partner and g.elapsed < 1.6 and opening(g)
+	return partner and g.elapsed < FIRST_CAST_DELAY and opening(g)
 
 func eligible(g) -> bool:
 	return inaugural and g.tower_floor() <= 9 and g.endless_mode and g.replay_id < 0 and g.options84.tutorial and g.options84.hints
@@ -239,6 +245,14 @@ func hammer(g):
 	hammer_tries += 1
 
 func speed(g, dt: float) -> float:
+	# Only the first stationary lineup gets extra reading time. Never slow a later stop.
+	if reading > 0:
+		if not holding_first_cast(g) or not g.options84.hitstop or not g.double_active \
+				or not g.move_input().is_zero_approx() or g.swap_path.directing or g.touch.finger >= 0:
+			reading = 0.0
+		else:
+			reading = maxf(0.0, reading - dt)
+			return FIRST_CAST_DELAY / READ_TIME
 	return g.cues.lesson.speed(g, dt)
 
 func bubble(g, p: Vector2, words: String, tint: Color):

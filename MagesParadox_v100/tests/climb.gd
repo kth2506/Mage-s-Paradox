@@ -12,20 +12,33 @@ func run():
 	var g = load("res://main.tscn").instantiate()
 	root.add_child(g)
 	g.set_process(false)
+	check_first_entry(g)
 	g.rng.seed = 42
 	for id in g.ACTIVE_ULTIMATES:
 		g.meta.lessons.clear()
 		g.restart(true, false, false, false, 0, id)
 		assert(g.first_climb.partner and g.double_active)
-		for i in 36: g._process(1.0 / 30.0)
+		for i in 120: g._process(1.0 / 30.0)
 		assert(g.first_climb.prompt == "swap" and g.kills == 0)
 		g.begin_time_double()
 		assert(g.swap_hits == 3 and g.twin.full and g.first_climb.returning)
 		assert(g.rhythm.pierced == 2)
 	g.meta.lessons.clear()
 	g.restart(true)
-	for i in 100: g._process(1.0 / 30.0)
+	for i in 180: g._process(1.0 / 30.0)
 	assert(not g.first_climb.holding_first_cast(g) and g.kills > 0)
+	g.meta.lessons.clear()
+	g.restart(true)
+	Input.action_press("ui_right")
+	var speed: float = g.first_climb.speed(g, 0.03)
+	Input.action_release("ui_right")
+	assert(speed == 1.0 and g.first_climb.speed(g, 0.03) == 1.0)
+	for opt in ["tutorial", "hitstop", "hints"]:
+		g.meta.lessons.clear()
+		g.options84[opt] = false
+		g.restart(true)
+		assert(g.first_climb.speed(g, 0.03) == 1.0)
+		g.options84[opt] = true
 	for key in ["archipelago_unlocked", "spire_unlocked", "tower_crowned", "dream_crowned", "sky_crowned"]:
 		g.meta[key] = true
 	var first = g.title_menu.first_spell
@@ -185,6 +198,46 @@ func run():
 	await check_retry(g)
 	print("PASS climb")
 	quit()
+
+# Include keyboard focus handling, which dispatch_input alone skips.
+func tap(g, code: Key):
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.physical_keycode = code
+	event.pressed = true
+	g._unhandled_input(event)
+	event.pressed = false
+	g._unhandled_input(event)
+
+func check_first_entry(g):
+	var first = g.title_menu.first_spell
+	assert(g.state == "title" and g.meta.runs == 0)
+	tap(g, KEY_ENTER)
+	assert(g.state == "first_spell")
+	tap(g, KEY_1)
+	tap(g, KEY_ENTER)
+	for frame in 300:
+		if first.phase == first.WALK: tap(g, KEY_ENTER)
+		g._process(1.0 / 60)
+		if g.state != "first_spell": break
+	assert(g.state == "play" and g.chest_ult == 17)
+	for frame in 90: g._process(1.0 / 60)
+	var left: float = g.first_climb.reading
+	assert(left > 0 and left < g.first_climb.READ_TIME)
+	var saved: bool = g.climb_save.capture(g)
+	assert(saved)
+	g.climb_save.resume_run(g)
+	assert(g.state == "pause" and is_equal_approx(left, g.first_climb.reading))
+	tap(g, KEY_ESCAPE)
+	assert(g.state == "play")
+	for frame in 150: g._process(1.0 / 60)
+	assert(g.first_climb.prompt == "swap" and g.kills == 0)
+	tap(g, KEY_R)
+	assert(g.swap_hits == 3 and g.first_climb.speed(g, 0.01) == 1.0)
+	for frame in 42: g._process(1.0 / 60)
+	tap(g, KEY_R)
+	for frame in 24: g._process(1.0 / 60)
+	assert(g.swap_casts == 2 and g.twin.paired and g.echo_bursts == 1)
 
 func check_swaps(g):
 	g.restart(true, false, false, false, 0, 0)
@@ -1016,8 +1069,12 @@ func check_retry(g):
 	click_box(g, g.RESULT_RETRY)
 	assert(g.state == "play" and g.tower_floor() == 1 and g.past_mage.fallen)
 	assert(g.chest_ult == 17 and g.chest_focus == 2 and g.spells == spells)
+	g._process(0.03)
+	assert(g.state == "memory_room" and g.past_mage.offered(g))
+	tap(g, KEY_E)
+	assert(g.state == "play" and g.past_mage.teamed)
 	g.finish(false)
-	press_key(g, KEY_ENTER)
+	tap(g, KEY_ENTER)
 	assert(g.state == "play" and g.chest_ult == 17 and g.chest_focus == 2)
 	g.finish(false)
 	click_box(g, g.RESULT_CHEST)

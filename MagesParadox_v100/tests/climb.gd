@@ -192,6 +192,7 @@ func run():
 	await check_runes(g)
 	await check_sequences(g)
 	await check_summits(g)
+	check_region_art(g)
 	await check_duel(g)
 	await check_skins(g)
 	await check_lessons(g)
@@ -1109,3 +1110,35 @@ func check_retry(g):
 	g.finish(false)
 	click_box(g, g.RESULT_CHEST)
 	assert(g.state == "first_spell" and first.preview_index() < 0)
+
+func check_region_art(g):
+	var art = g.region_art
+	for zone in 6:
+		assert(art.route(zone * 30 + 1) == zone and art.route(zone * 30 + 30) == zone)
+		assert(art.route(181 + zone * 30) == zone)
+		assert(art.stamp(zone, true) == art.stamp(zone, true))
+		assert(art.stamp(zone, false) != art.stamp(zone, false, true))
+	for i in 80:
+		assert(g.familiars.texture(i).get_width() > 0)
+	for n in range(3, 184, 3):
+		g.restart(true)
+		g.endless_round = n
+		g.enter_endless_round()
+		g.enemies.clear()
+		g.boss_cycle_elapsed = 60
+		g.update_room_spawns(0.01)
+		assert(art.entering(g))
+		var boss = g.enemies.back()
+		var origin: Vector2 = boss.p
+		var focus: Vector2 = art.frame(g, g.player, g.TOP_DOWN_FRAME_CENTER, g.TOP_DOWN_ZOOM)
+		var screen: Vector2 = g.TOP_DOWN_FRAME_CENTER + (boss.p - focus) * g.TOP_DOWN_ZOOM
+		assert(screen.y >= 220 and boss.p == origin)
+		var clock: float = g.boss_clock
+		g.boss_clock = 0.4
+		assert(not art.entering(g))
+		g.boss_clock = clock
+		g.seal_locked = true
+		assert(not art.entering(g))
+		g.seal_locked = false
+		g.elapsed += art.DURATION + 0.01
+		assert(not art.entering(g))

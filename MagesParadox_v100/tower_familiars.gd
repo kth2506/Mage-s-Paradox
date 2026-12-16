@@ -84,7 +84,7 @@ func texture(id: int) -> ImageTexture:
 		var row: String = rows[y]
 		for x in range(row.length()):
 			if colors.has(row[x]): img.set_pixel(x + (16 - row.length()) / 2, y + 11 - rows.size(), colors[row[x]])
-	textures[id] = ImageTexture.create_from_image(img)
+	textures[id] = preload("res://region_art.gd").finish(img, 1 if id < 10 else 3)
 	return textures[id]
 
 func draw(g, e: Dictionary, pos: Vector2, left: bool, lean: float, flash: bool):
@@ -177,10 +177,8 @@ func draw(g, e: Dictionary, pos: Vector2, left: bool, lean: float, flash: bool):
 	g.upright98((pos + Vector2(drift, 0)).round(), lean, Vector2(-1 if left else 1, 1) * stretch)
 	var blinking: bool = look >= 0 and e.get("freeze", 0) <= 0 and fposmod(t + e.p.y * 0.014, 3.15) < 0.14
 	var art: = outfits.texture(look, blinking) if look >= 0 else texture(id)
-	var size: = (Vector2(15, 15) if id >= 40 else art.get_size()) * scale_factor
+	var size: = (Vector2(17, 17) if id >= 40 else art.get_size()) * scale_factor
 	g.draw_target.draw_texture_rect(art, Rect2(Vector2( - size.x / 2, - size.y - lift), size), false, Color("ffadc6") if flash else Color.WHITE)
-	if e.elite:
-		g.draw_target.draw_colored_polygon(PackedVector2Array([Vector2(-7, - size.y - lift), Vector2(0, - size.y - lift - 6), Vector2(7, - size.y - lift)]), Color("ffd076"))
 	g.transform83(Vector2.ZERO)
 
 const DREAM_START: = 20

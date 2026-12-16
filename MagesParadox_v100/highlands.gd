@@ -42,7 +42,9 @@ func sprite(k: int, kind: = 0) -> ImageTexture:
 	var ink: = Color("211930")
 	var dark: = body.darkened(0.42)
 	var cream: = Color("fff1ce")
-	if kind == 1 and k in [18, 19]:
+	if kind > 0 and PAINTED.has(k):
+		painted_pair(art, k, kind, body, gold)
+	elif kind == 1 and k in [18, 19]:
 		archive_bones(art, k == 19, body, gold, cream, ink)
 	else:
 		creature(art, k, kind, body, gold, dark, cream, ink)
@@ -53,7 +55,7 @@ func sprite(k: int, kind: = 0) -> ImageTexture:
 			for dir in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 				var p: Vector2i = Vector2i(x, y) + dir
 				if Rect2i(0, 0, 25, 25).has_point(p) and art.get_pixelv(p).a == 0: im.set_pixelv(p, ink)
-	cache[key] = ImageTexture.create_from_image(im)
+	cache[key] = preload("res://region_art.gd").finish(im, 4 if k < 10 else 5)
 	return cache[key]
 
 
@@ -246,3 +248,27 @@ func traits(art: Image, k: int, kind: int, body: Color, gold: Color, dark: Color
 				art.fill_rect(Rect2i(9, 17, 7, 1), gold)
 				art.fill_rect(Rect2i(9, 22, 7, 1), gold)
 				for j in 4: art.set_pixel(12 + sign_x * absi(j - 2), 18 + j, cream)
+
+# Distinct melee and flying silhouettes for the first harbour and archive encounters.
+const PAINTED := {
+	0: [
+		"....www..www.... ..wwwwwwwwwwww.. .wwwwwwllwwwwww. ggwwllwwwwllwwgg gsgllwwbbwwllgsg .sgwbbddddbbwgs. ..wbdkkkkkkdbw.. .wwdkwkkkkwkdww. wwlkkggkkggkklww wwlkkggkkggkklww .wlkrkkwwkkrklw. .wwkkkkggkkkkww. ..wwwddddddwww.. .wwlwwwwwwwwlww. ..llbbggggbbll.. ....dd.ww.dd.... ....kk....kk....",
+		"........gg......... ........gsg........ .......bbggb....... ......blwwblb...... .....blwwwwwlb..... ....bbkwbbbwkbb.... w...bdkkwwwkkdb...w lww.bbrwwgwwrbb.wwl .llwwwwwgggwwwwwll. ..bllbbbbgbbbbllb.. ...ddbbwwwwwbbdd... .....bbwwwwwbb..... ......bbwwwbb...... .......ddbdd....... .......g...g......."],
+	10: [
+		"....bb......bb..... ...blbb....bblb.... ...brrbbbbbbrrb.... ...bbllllllbbbb.... ..bllbbbbbbbbbbb... ..blbbkwbbwkbbbb... ..bbbdkkbbkkdbbb... ..brwwwkkkkwwwrb..l ..bwwwwwwgwwwwwb.ll .bbwwwwwwwwwwwwbbld .dbbbggggggggbbbdld ..dbbwwggwwwbbbddd. ...dbbwwwwbbbd.dd.. ...dbbbbbbbbbdd.... ....ddbbbbbddd..... ....dd.....dd......",
+		"..........l..... .........ll..... ........llb..... ......bblbb..... .....bllbbbbb... ...bbllbbbbbbb.. ..bllbbbbbbbbbb. .blbbbbbbbbbbbb. .bbdkkkkkkkkdbb. bbdkkwkkkkwkkdbb bbdkkggkkggkkdbb .bdkrkkkkkkrkdb. .bbdkkkwwkkkdbb. ..bbddddddddbb.. .bbbbbggggbbbbb. .bbddbbbbbbddbb. bd..ddbbdd..ddb. .......d........"],
+	16: [
+		".......gg....... ......gwwg...... .....gbggbg..... ...llbbbbbbll... ..lbbbgwwgbbbb.. .lbbbdggggdbbbb. .bbddkkggkkddbb. .dddkwkggkwkddd. .bbkkggkkggkkbb. gbbddkkkkkkddbbg ggdbbbggggbbbdgg bbgdbbddddbbdgbb bbdkgggwwgggkdbb dddkbbgwwgbbkddd ..dbbbbggbbbbd.. ..dddddddddddd.. ...bbbd..dbbb... ...ddd....ddd...",
+		".......gg....... ......gwwg...... .....gwwwwg..... ......gwwg...... .......gg....... ....llbbbbll.... ...lbbggggbbb... ..bbddkkkkddbb.. ..bdkkwggwkkdb.. .bbdkkggggkkdbb. .bbddkkkkkkddbb. ..dbbbggggbbbd.. ...ddbbggbbdd... ...gbbbbbbbbg... .ggbbddddddbbgg. .bbddbbbbbbddbb. .dddddddddddddd."]
+}
+
+func painted_pair(art: Image, k: int, kind: int, body: Color, gold: Color):
+	var palette := {"k": Color("251b3d"), "b": body, "l": body.lightened(0.47),
+		"d": body.darkened(0.44), "g": gold.lightened(0.18), "s": gold.darkened(0.42),
+		"w": Color("fff2dc"), "r": Color("ff8890")}
+	var rows: PackedStringArray = PAINTED[k][kind - 1].split(" ")
+	for y in rows.size():
+		var row := rows[y]
+		for x in row.length():
+			if row[x] != ".":
+				art.set_pixel((25 - row.length()) / 2 + x, 23 - rows.size() + y, palette[row[x]])

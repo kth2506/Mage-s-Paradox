@@ -28,7 +28,7 @@ func outlined(im: Image) -> ImageTexture:
 			for offset in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 				var n: Vector2i = Vector2i(x, y) + offset
 				if im.get_pixelv(n).a == 0: art.set_pixelv(n, INK)
-	return ImageTexture.create_from_image(art)
+	return preload("res://region_art.gd").finish(art, 0)
 
 const Artist: = preload("res://keep_sprites.gd")
 const CROWN: = [".....w", "....gwg", "g...ggg...g", "gg.ggggg.gg", "gggggrggggg", ".gggrhrggg.", ".GGGGGGGGG."]

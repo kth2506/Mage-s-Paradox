@@ -80,5 +80,5 @@ func texture(index: int, blink: = false) -> Texture2D:
 					if blink and ch == "e" and i + 1 < rows.size() and rows[i + 1].contains("e"): ch = "w"
 					if blink and ch == "y" and (i + j) % 5 == 0: ch = "w"
 					img.set_pixel(x, y, colors[ch])
-	cache[key] = ImageTexture.create_from_image(img)
+	cache[key] = preload("res://region_art.gd").finish(img, 1 if index < 10 else 2)
 	return cache[key]

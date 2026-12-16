@@ -460,6 +460,7 @@ var dream_boss: = preload("res://crown_boss.gd").new()
 var sovereign: = preload("res://sovereigns.gd").new()
 var crown: = dream_boss
 var island_seal: = preload("res://island_seals.gd").new()
+var region_art := preload("res://region_art.gd").new()
 var districts: = preload("res://tower_districts.gd").new()
 var archipelago: = preload("res://moon_archipelago.gd").new()
 var high_start: = 0
@@ -1515,6 +1516,8 @@ func update_room_spawns(dt: float):
 				if crown == upper: upper.arrive(self, enemies[-1])
 				elif crown == sovereign: sovereign.arrive(self, enemies[-1])
 				boss_spawned = true
+				if not ((crown == upper and upper.final) or (crown == sovereign and sovereign.final)):
+					sfx("boss", 0.97 if tower_floor() % 30 else 0.84)
 				helper.boss_arrived()
 				star_lane.clear()
 				rhythm.reset()
@@ -4807,6 +4810,7 @@ func update_combat_camera(dt: float, swapped: = false):
 	var focus: Vector2 = player
 	if not swapped and state == "play" and not room_clear and boss_release.falling <= 0:
 		focus += twin.rush.follow(self, swap_path.camera_offset(self, anchor, zoom))
+		focus = region_art.frame(self, focus, anchor, zoom)
 	if upper.dives.live(self):
 		focus = upper.dives.frame(self, focus, anchor, zoom)
 	if not opening and (seal_locked or boss_exposure > 0 or boss_release.falling > 0):
@@ -5573,6 +5577,7 @@ func end_world_pass():
 func draw_scenery():
 	begin_world_pass(dungeon_scenery)
 	draw_dungeon()
+	region_art.scenery(self)
 	if endless_mode and replay_id < 0 and dream.index < 0 and districts.k < 0: tower_echo.draw_floor(self)
 	if replay_id < 0 and not cues.teaching(self):
 		draw_gimmick83()
@@ -5746,6 +5751,7 @@ func draw_dungeon_world():
 			var large: bool = e.type in ["Golem", "Knight"]
 			var actor_scale: = 3.0 if e.boss else (1.7 if e.elite else (1.65 if large else 1.05))
 			if stage == 0 and room == 0 and not (e.boss or e.elite): actor_scale *= 1.14
+			if e.boss: region_art.entrance(self, e)
 			if e.boss and crown.id >= 0: crown.draw_boss(self, e)
 			elif e.boss and island_region >= 0: archipelago.draw_boss(self, e, island_region)
 			else: draw_enemy_attack_pose(e, actor_scale)
@@ -5758,7 +5764,7 @@ func draw_dungeon_world():
 			if not e.boss and not compact and (priority or e.hp < e.max):
 				var bw: = 42.0 if e.elite else 29.0
 				var by: float = 62.0 * actor_scale * (0.55 if e.type in ["Rat", "Crawler"] else 0.9) + 4.0
-				if e.has("familiar"): by = 74 if e.elite else 56
+				if e.has("familiar"): by = 96 if e.elite else 72
 				elif e.type in lantern_mobs.KINDS: by = lantern_mobs.bar_height(e.type, actor_scale, e.elite)
 				upright98(e.p)
 				if e.get("map_event", false) or (device.chain and e.get("trial83", false)): altar.target_mark(self, e, by)
@@ -8920,6 +8926,8 @@ func draw_boss_hud():
 		var el: int = upper.element() if crown == upper else sovereign.element() if crown == sovereign else crown.ELEMENT[crown.id] if crown.id >= 0 else archipelago.ELEMENT[island_region] if island_region >= 0 else mirror.REGION_ELEMENT[stage]
 		if mirror.feedback_time > 0 and not seal_locked and mirror.feedback != "봉인 해제": el = mirror.element
 		if mirror.feedback_time <= 0 and not boss_counter_regions.is_empty(): el = int(boss_counter_regions[0].element)
+		if region_art.entering(self) and not e.get("major_casting", false):
+			accent = region_art.ACCENTS[region_art.route(tower_floor())]
 		CombatHUD.boss(self, title, el, thresholds, health, percent, accent)
 		if cues.teaching(self):
 			cues.lesson.banner(self)

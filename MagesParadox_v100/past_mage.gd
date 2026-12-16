@@ -4,6 +4,8 @@ extends RefCounted
 const DURATION: = 8.0
 const GOLD: = Color("ffda92")
 const REUNION: = 12.0
+var room := preload("res://memory_room.gd").new()
+var teamed := false
 var fallen: = false
 var met: = false
 var reunion: = 0.0
@@ -64,7 +66,7 @@ func draw_report(g, box: Rect2, data: Dictionary):
 
 
 func offered(g) -> bool:
-	return duel < 0 and reunion > 0 and inherited < 0 and g.state == "play" and not g.room_clear and not g.seal_locked and not g.exit_open and not g.boss_spawned
+	return not teamed and duel < 0 and reunion > 0 and inherited < 0 and g.state in ["play", "memory_room"] and not g.room_clear and not g.seal_locked and not g.exit_open and not g.boss_spawned
 
 func prize() -> int:
 	return strongest(build)
@@ -80,9 +82,9 @@ func draw_invitation(g):
 	var en: bool = g.options84.english
 	var spell: Dictionary = g.spells[strongest(g.spells)]
 	var el: int = spell.element
-	var title: String = ("Meet your past self on F%d" if en else "%d층에서 기다릴게") % g.tower_floor()
+	var title: String = ("F%d · Memory Room" if en else "%d층 기억의 방에서 다시 만나자") % g.tower_floor()
 	var name_text: String = g.ELEMENTS[el] + " " + spell.shape if en else g.atelier.NAMES[el][g.ATTACK_TYPES.find(spell.shape)]
-	var detail: String = ("Win the duel to inherit %s Lv.%d" if en else "과거의 나를 이기면 %s Lv.%d 계승") % [name_text, spell.power]
+	var detail: String = ("Team up or duel for %s Lv.%d" if en else "협력하거나 결투에서 이겨 %s Lv.%d 계승") % [name_text, spell.power]
 	var p: = Vector2(341, 120)
 	g.draw_target.draw_texture_rect(g.SOFT81, Rect2(p - Vector2.ONE * 70, Vector2.ONE * 140), false, Color(GOLD, 0.38))
 	g.draw_target.draw_texture_rect_region(g.MOON_MAGE, Rect2(p - Vector2(54, 43), Vector2(102, 86)), g.MAGE_REGIONS[0], Color(1.75, 1.35, 0.68, 0.94))
@@ -96,6 +98,7 @@ func draw_invitation(g):
 
 func challenge(g):
 	if not offered(g): return
+	if g.state == "memory_room": room.start(g)
 	armed = false
 	volley = -1
 	damage_at_start = g.damage_taken
@@ -111,7 +114,7 @@ func challenge(g):
 		g.double_shot_clock = 0.35
 	if g.double_position.distance_to(g.player) > 120:
 		var middle: Vector2 = g.player.lerp(g.double_position, 0.5)
-		if g.on_floor(middle, 12): point = middle
+		if room.walkable(g, middle, 12): point = middle
 	g.burst(point, 40, ROSE)
 	g.sfx("snap")
 	g.announce83("Cross twice · No damage for full power" if g.options84.english else "교대로 두 번 관통 · 무피해 승리 시 계승 위력 100%")
@@ -136,10 +139,10 @@ func on_swap(g, a: Vector2, b: Vector2, charged: bool):
 		g.burst(point, 36, ROSE)
 		if duel == 2:
 			inherited = prize()
-			flawless = damage_at_start >= 0 and g.damage_taken == damage_at_start
+			flawless = not room.hit and damage_at_start >= 0 and g.damage_taken == damage_at_start
 			end_duel(g)
 			held = HOLD
-			release_inherited(g, b)
+			if g.state != "memory_room": release_inherited(g, b)
 			g.sfx("rise")
 			var sp := build[inherited]
 			var en: bool = g.options84.english
@@ -213,13 +216,13 @@ func guide_goal(g) -> Vector2:
 			goals.append(hazard.center + Vector2.from_angle(i * PI / 4) * (hazard.radius + 18))
 	var best := Vector2.INF
 	for goal in goals:
-		if in_field(goal, 12) or not g.on_floor(goal, 14): continue
+		if in_field(goal, 12) or not room.walkable(g, goal, 14): continue
 		if not aligned(goal, g.double_position): continue
 		if goal.distance_squared_to(g.player) >= best.distance_squared_to(g.player): continue
 		var clear: = true
 		var steps: = ceili(goal.distance_to(g.player) / 16.0)
 		for i in range(1, steps):
-			if not g.on_floor(g.player.lerp(goal, float(i) / steps), 14):
+			if not room.walkable(g, g.player.lerp(goal, float(i) / steps), 14):
 				clear = false
 				break
 		if clear:
@@ -269,10 +272,10 @@ func sidestep(g, a: Vector2, b: Vector2):
 		for sign_x in [1, -1]:
 			var offset: Vector2 = edge * dist * sign_x
 			var dest: = mid + offset
-			if not g.on_floor(dest, 14): continue
+			if not room.walkable(g, dest, 14): continue
 			var open: = true
 			for step in range(1, 13):
-				if not g.on_floor(g.player + offset * (step / 6.0), 14):
+				if not room.walkable(g, g.player + offset * (step / 6.0), 14):
 					open = false
 					break
 			if open:
@@ -280,7 +283,7 @@ func sidestep(g, a: Vector2, b: Vector2):
 				return
 
 	point = g.player.lerp(g.double_position, 0.3)
-	if not g.on_floor(point, 14): point = g.player
+	if not room.walkable(g, point, 14): point = g.player
 
 const FIELD_TIME: = 0.85
 const ORBIT_TIME: = 1.26
@@ -312,7 +315,9 @@ func advance_hazard(g, dt: float):
 		if not hit and hazard.age < ORBIT_TIME: return
 	var el: int = hazard.el
 	hazard = {}
-	if hit: g.take_damage(8.0, el, false, "과거의 나")
+	if hit:
+		if g.state == "memory_room": room.struck(g)
+		else: g.take_damage(8.0, el, false, "과거의 나")
 
 func draw_hazard(g):
 	if hazard.is_empty(): return
@@ -449,6 +454,8 @@ func begin_run(game):
 		if build.size() == game.MAX_SLOTS: break
 
 func reset_room():
+	room.reset()
+	teamed = false
 	held = 0
 	retry = 0
 	flare = 0
@@ -472,15 +479,18 @@ func summon(game, boss: bool):
 	game.burst(point, 44, GOLD)
 	game.sfx("rise")
 
-func meet(game):
-	if game.boss_spawned or game.exit_open or game.seal_locked: return
-	if met or not fallen or build.is_empty() or not game.endless_mode or game.tower_floor() != floor_number: return
+func meet(game) -> bool:
+	if met or not fallen or build.is_empty() or game.tower_floor() != floor_number: return false
+	if game.state != "play" or game.room_clear or game.boss_spawned or game.exit_open or game.seal_locked: return false
+	if not game.endless_mode or game.replay_id >= 0: return false
 	met = true
 	summon(game, true)
 	reunion = REUNION
 	remaining = REUNION
 	armed = true
 	next = 0
+	game.state = "memory_room"
+	return true
 
 func relay(game):
 	if not armed or game.seal_locked or reunion <= 0: return
@@ -517,7 +527,6 @@ func duration() -> float:
 	return LIMIT if duel >= 0 else (REUNION if reunion > 0 else DURATION)
 
 func update(game, dt: float):
-	meet(game)
 	tick_inherited(game, dt)
 	reunion = maxf(0, reunion - dt)
 	if reunion <= 0:

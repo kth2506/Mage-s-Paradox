@@ -699,6 +699,8 @@ func _notification(what):
 		return
 	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		swap_path.cancel_aim()
+	if state == "memory_room" and past_mage.duel >= 0 and what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT]:
+		past_mage.room.paused = true
 	if not touch.enabled: return
 	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		touch.reset(self)
@@ -1688,7 +1690,9 @@ func _process(dt):
 	if state == "title": region_music.select(region_music.TITLE)
 	update_audio_focus(Time.get_ticks_msec())
 	region_music.update(dt, target_mix)
-	if state == "first_spell":
+	if state == "memory_room":
+		past_mage.room.tick(self, minf(dt, 0.05))
+	elif state == "first_spell":
 		title_menu.first_spell.tick(self, minf(dt, 0.05))
 	elif state == "clone_growth" and clone_growth.in_vault:
 		clone_growth.vault.tick(self, minf(dt, 0.05))
@@ -1744,6 +1748,9 @@ func _unhandled_input(event):
 		dispatch_input(event)
 
 func dispatch_input(event):
+	if state == "memory_room":
+		past_mage.room.handle(self, event)
+		return
 	if state == "first_spell":
 		title_menu.first_spell.handle(self, event)
 		return
@@ -2089,6 +2096,7 @@ func move_input() -> Vector2:
 	return Vector2(float(right) - float(left), float(down) - float(up))
 
 func step(dt, combat_seconds: float = -1.0):
+	if past_mage.meet(self): return
 	swap_path.recent_time = maxf(0, swap_path.recent_time - dt)
 	tower_echo.flash = maxf(0, tower_echo.flash - dt)
 	mirror.tick(dt)
@@ -3981,6 +3989,9 @@ func draw_motes81(crowded: bool):
 		draw_target.draw_line(q - tail * 0.55, q, Color(c.lightened(0.65), a), float(m.size), true)
 
 func burst(p, r, c, player_fx: = false):
+	if state == "memory_room":
+		past_mage.room.sparks.append({"p": p, "r": r, "color": c, "life": 0.24})
+		return
 	if sparks.size() < 350: sparks.append({"player_fx": player_fx, "p": p, "r": r, "color": c, "life": 0.24})
 
 const SKILL_PIXEL_ICONS = preload("res://art/reboot100/skill-pixel-icons.png")
@@ -4817,7 +4828,7 @@ func project_ground(point: Vector2) -> Vector2:
 	return point + dungeon_camera_offset()
 
 func update_dungeon_lighting(dt: float = 0.0):
-	var show_ground: bool = state not in ["merchant_book", "skins", "upgrade_guides", "journal", "field_map", "worldmap86", "settings84", "lore", "story", "reforge_slot", "reforge_element", "reforge_shape", "reforge_recipe", "reforge_confirm", "general_change", "grimoire", "title", "meta", "loadout", "archive", "dead", "win"]
+	var show_ground: bool = state not in ["memory_room", "merchant_book", "skins", "upgrade_guides", "journal", "field_map", "worldmap86", "settings84", "lore", "story", "reforge_slot", "reforge_element", "reforge_shape", "reforge_recipe", "reforge_confirm", "general_change", "grimoire", "title", "meta", "loadout", "archive", "dead", "win"]
 	dungeon_backdrop.visible = show_ground
 	var in_opening_room: = is_intro_cellblock()
 	var zoom: = 0.94 if in_opening_room else TOP_DOWN_ZOOM
@@ -5818,6 +5829,10 @@ func draw_screen():
 	draw_target = self
 	world_draw98 = false
 	draw_target.draw_set_transform(Vector2.ZERO)
+	if state == "memory_room":
+		draw_offset83 = Vector2.ZERO
+		past_mage.room.draw(self)
+		return
 	if state == "first_spell":
 		draw_offset83 = Vector2.ZERO
 		title_menu.first_spell.draw(self)
@@ -7961,7 +7976,7 @@ func draw_menu():
 		if reunion:
 			past_mage.draw_invitation(self)
 		else:
-			MoonUI.heading(self, 137, "등반 정산 완료" if retired else "무한 등반 결과", 34)
+			MoonUI.heading(self, 137, "등반 정산 완료" if retired else "등반 결과", 34)
 		var detail: = ("Best streak  %d" if en else "최고 연속 처치  %d") % rhythm.peak
 		if echo_best_line >= 2:
 			detail = ("Pierced %d in one swap" if en else "교대 한 번에 %d마리 관통") % echo_best_line
@@ -8026,7 +8041,7 @@ func draw_menu():
 			draw_skill_icon(Vector2(981 + (i - (spells.size() - 1) * 0.5) * 45, 610), int(spells[i].element), spells[i].shape, 34)
 		var preview: = "첫 분신 소환과 보스전에 합류"
 		if not retired and not meta.endless_journal.is_empty() and not meta.endless_journal[0].get("won", false):
-			preview = ("F%d · Team up or duel" if options84.english else "%d층 재회 · 협력 또는 대결") % tower_floor()
+			preview = ("F%d · Memory Room" if options84.english else "%d층 기억의 방 · 결투 또는 협력") % tower_floor()
 		text_center_fit(Vector2(981, 651), preview, 217, 14, Color("f2deef"))
 		return
 	if state == "archive":

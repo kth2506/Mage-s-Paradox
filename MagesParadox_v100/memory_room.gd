@@ -1,0 +1,179 @@
+extends RefCounted
+
+const FIELD := Rect2(132, 136, 1016, 438)
+const DUEL := Rect2(290, 544, 338, 64)
+const TEAM := Rect2(652, 544, 338, 64)
+const LEAVE := Rect2(475, 544, 330, 64)
+const SWAP := Rect2(935, 609, 208, 68)
+const PAUSE := Rect2(1050, 34, 142, 52)
+const GOLD := Color("ffdc94")
+const MINT := Color("82f7e3")
+const ROSE := Color("ff91ab")
+var origin := {}
+var hit := false
+var paused := false
+var target := Vector2.INF
+var flash := 0.0
+var sparks := []
+var stride := preload("res://mage_stride.gd").new()
+
+func reset():
+	origin = {}
+	hit = false
+	paused = false
+	target = Vector2.INF
+	flash = 0
+	sparks.clear()
+	stride.reset()
+
+func walkable(g, p: Vector2, radius: float) -> bool:
+	return FIELD.grow(-radius).has_point(p) if not origin.is_empty() else g.on_floor(p, radius)
+
+func start(g):
+	origin = {"player": g.player, "clone": g.double_position, "active": g.double_active, "charge": g.double_recharge}
+	g.player = Vector2(474, 368)
+	g.double_position = Vector2(806, 368)
+	g.double_active = true
+
+func leave(g):
+	var past = g.past_mage
+	if origin.is_empty():
+		past.teamed = true
+		g.announce83("Swap for a joint volley" if g.options84.english else "과거의 나와 협력 · 교대하면 합동 마법 발동")
+	else:
+		g.player = origin.player
+		g.double_position = origin.clone
+		g.double_active = origin.active
+		g.double_recharge = origin.charge
+		reset()
+	g.state = "play"
+	g.climb_save.capture(g)
+
+func struck(g):
+	hit = true
+	flash = 0.22
+	g.sfx("hit")
+
+func handle(g, event):
+	var key: int = event.keycode if event is InputEventKey and event.pressed and not event.echo else KEY_NONE
+	var click: bool = event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT
+	if not click and key == KEY_NONE: return
+	var p: Vector2 = g.make_input_local(event).position if click else Vector2.INF
+	var past = g.past_mage
+	if origin.is_empty():
+		if key == KEY_F or DUEL.has_point(p): past.challenge(g)
+		elif key in [KEY_E, KEY_ESCAPE] or TEAM.has_point(p): leave(g)
+	elif past.duel < 0:
+		if key in [KEY_ENTER, KEY_SPACE, KEY_E, KEY_ESCAPE] or LEAVE.has_point(p): leave(g)
+	elif key == KEY_ESCAPE or (not paused and PAUSE.has_point(p)) or (paused and (LEAVE.has_point(p) or key in [KEY_ENTER, KEY_SPACE])):
+		paused = not paused
+	elif not paused:
+		if key == KEY_R or SWAP.has_point(p):
+			swap(g)
+		elif FIELD.has_point(p): target = p
+
+func swap(g):
+	if g.double_recharge > 0: return
+	var from: Vector2 = g.player
+	g.player = g.double_position
+	g.double_position = from
+	g.double_recharge = 0.85
+	target = Vector2.INF
+	g.sfx("snap")
+	g.past_mage.on_swap(g, from, g.player, false)
+
+func tick(g, dt: float):
+	var past = g.past_mage
+	if paused or past.duel < 0: return
+	flash = maxf(0, flash - dt)
+	for spark in sparks: spark.life -= dt
+	sparks = sparks.filter(func(spark): return spark.life > 0)
+	g.double_recharge = maxf(0, g.double_recharge - dt)
+	var dir: Vector2 = g.move_input().limit_length(1)
+	var before: Vector2 = g.player
+	if not dir.is_zero_approx(): target = Vector2.INF
+	var dest: Vector2 = before.move_toward(target, 305 * dt) if target.is_finite() else before + dir * 305 * dt
+	g.player = dest.clamp(FIELD.position + Vector2.ONE * 16, FIELD.end - Vector2.ONE * 16)
+	stride.advance(g.player - before)
+	for i in range(g.shots.size() - 1, -1, -1):
+		var shot: Dictionary = g.shots[i]
+		if not shot.get("rival", false): continue
+		shot.p += shot.v * dt
+		shot.life -= dt
+		if shot.p.distance_to(g.player) < 20:
+			struck(g)
+			g.shots.remove_at(i)
+		elif shot.life <= 0 or not FIELD.has_point(shot.p): g.shots.remove_at(i)
+	past.update(g, dt)
+
+func draw(g):
+	var past = g.past_mage
+	var en: bool = g.options84.english
+	g.draw_menu_backdrop()
+	g.MoonUI.heading(g, 75, ("F%d · Memory Room" if en else "%d층 · 기억의 방") % past.floor_number, 32)
+	g.cute_panel(FIELD, Color("191731ec"), Color("67588e"), 24, 2)
+	var mid := FIELD.get_center()
+	for r in [132, 145, 193]:
+		g.draw_arc(mid, r, 0, TAU, 96, Color("51426c"), 2)
+	for i in 12:
+		g.MoonUI.glint(g, mid + Vector2.from_angle(TAU * i / 12) * 145, 5, GOLD)
+	if past.duel < 0 or paused:
+		draw_choice(g, en)
+		return
+	var aligned: bool = past.aligned(g.player, g.double_position)
+	var color := MINT if aligned else Color("b1a4ce")
+	g.draw_dashed_line(g.player, g.double_position, color, 4, 11)
+	for spark in sparks:
+		var t: float = spark.life / 0.24
+		g.draw_arc(spark.p, spark.r * (1.1 - t), 0, TAU, 36, Color(spark.color, t), 4)
+	past.draw_hazard(g)
+	past.draw_guide(g)
+	for shot in g.shots:
+		if shot.get("rival", false):
+			g.draw_circle(shot.p, 9, shot.color)
+			g.draw_circle(shot.p, 4, Color.WHITE)
+	stride.draw(g, g.double_position, 0.19, Color(0.55, 1.75, 2.2), stride.IDLE, true, stride.SIDE)
+	past.draw(g)
+	g.skins.walk(g, stride, g.player, 0.19)
+	if flash > 0: g.draw_circle(g.player, 32, ROSE, false, 4)
+	g.text_center_fit(past.point - Vector2(0, 87), "Past self" if en else "과거의 나", 154, 18, ROSE)
+	g.cute_button(PAUSE, "Pause" if en else "일시정지")
+	g.centered(119, ("%.1fs    ·    Cross %d/2    ·    Power %d%%" if en else "남은 시간 %.1f초    ·    관통 %d/2    ·    계승 위력 %d%%") % [past.remaining, past.duel, 65 if hit else 100], 20, GOLD)
+	var tip := "Move to line up your past self" if en else "과거의 나가 교대 경로에 오도록 이동하세요"
+	if past.in_field(g.player): tip = "Dodge the red zone!" if en else "붉은 범위 밖으로 피하세요!"
+	elif aligned: tip = "Swap to strike!" if en else "지금 교대하면 관통!"
+	g.text_center_fit(Vector2(500, 632), tip, 740, 23, ROSE if past.in_field(g.player) else color)
+	g.text_center_fit(Vector2(500, 668), "WASD / Tap the floor to move" if en else "WASD 또는 바닥을 눌러 이동", 700, 17, Color("d3cce8"))
+	var action := "Swap" if en else "교대"
+	if not g.touch.enabled: action = "R · " + action
+	g.cute_button(SWAP, action if g.double_recharge <= 0 else "%.1fs" % g.double_recharge, true, g.double_recharge <= 0)
+
+func draw_choice(g, en: bool):
+	var past = g.past_mage
+	var spell: Dictionary = past.build[past.prize()]
+	var name: String = g.ELEMENTS[spell.element] + " " + spell.shape if en else g.atelier.NAMES[spell.element][g.ATTACK_TYPES.find(spell.shape)]
+	var title := "You fell here last time" if en else "지난번 이 층에서 쓰러진 과거의 나와 마주쳤다"
+	var line := "Swap through your past self twice in 10s to inherit the spell" if en else "결투는 10초 안에 교대로 과거의 나를 두 번 관통하면 승리해요"
+	var detail := "Or team up for 12s and swap for a joint volley" if en else "협력하면 12초 동안 함께 싸우고 교대할 때 합동 마법을 써요"
+	if paused:
+		title = "Paused" if en else "결투 일시정지"
+		detail = "Move out of the counter, then line up the second swap" if en else "첫 관통 후 반격을 피하고 다시 교대할 위치를 잡으세요"
+	elif not origin.is_empty():
+		var won: bool = past.inherited >= 0
+		title = ("Spell inherited!" if en else "결투 승리 · 주문 계승!") if won else ("Time up" if en else "시간 종료 · 계승 실패")
+		line = ("Full swap casts at %d%%" if en else "완충 교대 시 계승 주문을 %d%% 위력으로 시전해요") % past.inherited_power() if won else ("The spell stays in memory" if en else "이번에는 주문을 계승하지 못했어요")
+		detail = "Return to the same floor with your HP intact" if en else "기존 체력 그대로 같은 층에서 모험을 이어가요"
+	g.centered(198, title, 25, GOLD)
+	stride.draw(g, Vector2(390, 366), 0.32, g.skins.tint(g), stride.IDLE)
+	stride.draw(g, Vector2(890, 366), 0.32, Color(1.95, 0.59, 0.88), stride.IDLE, true)
+	g.MoonUI.medallion(g, Vector2(640, 291), 44, g.COLORS[spell.element], true)
+	g.draw_skill_icon(Vector2(640, 291), spell.element, spell.shape, 58)
+	g.text_center_fit(Vector2(640, 378), "%s Lv.%d" % [name, spell.power], 340, 22, GOLD)
+	g.centered(438, line, 22, Color.WHITE)
+	g.centered(482, detail, 19, MINT)
+	if origin.is_empty():
+		g.cute_button(DUEL, ("" if g.touch.enabled else "F · ") + ("Duel" if en else "결투하기"), true)
+		g.cute_button(TEAM, ("" if g.touch.enabled else "E · ") + ("Team up" if en else "협력하기"))
+		g.centered(664, "No HP loss · Flawless 100% / Hit 65%" if en else "결투 중 체력 손실 없음 · 무피해 계승 100% / 피격 시 65%", 18, GOLD)
+	else:
+		g.cute_button(LEAVE, ("Resume" if en else "결투 계속") if paused else ("Continue" if en else "모험 계속"), true)

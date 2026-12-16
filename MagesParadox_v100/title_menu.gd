@@ -295,7 +295,7 @@ func draw_start(g):
 	var hot: = hover(g, r)
 	var face: Rect2 = g.button_face(r, true, hot)
 	var center: = face.get_center()
-	var title: = "무한 등반 시작" if selected == 0 else ("%dF Challenge" if g.options84.english else "%d층부터 도전") % (selected * g.TOWER_SPAN + 1)
+	var title: = ("Start adventure" if g.options84.english else "모험 시작") if selected == 0 else ("%dF Challenge" if g.options84.english else "%d층부터 도전") % (selected * g.TOWER_SPAN + 1)
 	if resume: title = ("%dF · Resume" if g.options84.english else "%d층 이어하기") % g.climb_save.floor_no
 	var sprite: = int(g.anim_time * 4) % 2 if hot else 0
 	var p: = face.position + Vector2(16 if resume else 27, 10)

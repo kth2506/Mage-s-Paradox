@@ -369,20 +369,27 @@ func check_duel(g):
 		past.fallen = true
 		past.floor_number = 1
 		past.build.assign([{"element": 0, "shape": "Bolt", "power": 5, "past": true}])
-		past.meet(g)
-		past.relay(g)
-		assert(past.offered(g))
-		g.double_active = true
-		g.double_position = g.player + Vector2.RIGHT * 200
-		past.challenge(g)
+		var start: Vector2 = g.player
+		var hp: float = g.hp
+		var time: float = g.elapsed
+		g._process(0.03)
+		assert(g.state == "memory_room" and past.offered(g))
+		g._process(14.0)
+		assert(past.reunion == past.REUNION and g.elapsed == time)
+		await process_frame
+		await process_frame
+		press_key(g, KEY_F)
+		assert(past.duel == 0 and past.remaining == past.LIMIT)
 		g.boss_cycle_elapsed = 60
 		g.update_room_spawns(0.1)
 		assert(g.tower_floor() == 1)
-		g.begin_time_double()
+		press_key(g, KEY_R)
 		assert(past.duel == 1 and not past.hazard.is_empty())
 		g.climb_save.capture(g)
 		g.climb_save.resume_run(g)
-		g.state = "play"
+		assert(g.state == "memory_room" and past.room.paused)
+		click_box(g, past.room.LEAVE)
+		assert(not past.room.paused)
 		assert(past.duel == 1 and not past.hazard.is_empty())
 		g.queue_redraw()
 		await process_frame
@@ -395,15 +402,23 @@ func check_duel(g):
 		g.options84.hints = true
 		var goal: Vector2 = past.guide_goal(g)
 		assert(goal.is_finite() and not past.in_field(goal) and past.aligned(goal, g.double_position))
-		if perfect: g.player = goal
-		past.advance_hazard(g, 1.0)
+		if perfect: click_box(g, Rect2(goal, Vector2.ZERO))
+		for i in 20: g._process(0.05)
+		assert(is_equal_approx(hp, g.hp) and g.elapsed == time)
+		assert(past.room.hit != perfect)
 		assert(past.hazard.is_empty())
-		g.player = goal
-		g.double_recharge = 0
-		g.begin_time_double()
+		if not perfect:
+			click_box(g, Rect2(goal, Vector2.ZERO))
+			for i in 15: g._process(0.05)
+		assert(past.aligned(g.player, g.double_position))
+		press_key(g, KEY_R)
 		assert(past.duel == -1 and past.inherited == 0 and past.flawless == perfect)
 		assert(past.hazard.is_empty())
-
+		g.queue_redraw()
+		await process_frame
+		await process_frame
+		click_box(g, past.room.LEAVE)
+		assert(g.state == "play" and g.player == start and g.elapsed == time)
 		g.climb_save.capture(g)
 		g.climb_save.resume_run(g)
 		assert(past.inherited == 0 and past.flawless == perfect)
@@ -414,8 +429,29 @@ func check_duel(g):
 	g.past_mage.build.assign([{"element": 1, "shape": "Field", "power": 2}])
 	g.past_mage.meet(g)
 	g.past_mage.challenge(g)
-	g.past_mage.update(g, 10.1)
+	for i in 205: g._process(0.05)
 	assert(g.past_mage.duel == -1 and g.past_mage.inherited < 0)
+
+	click_box(g, g.past_mage.room.LEAVE)
+	assert(g.state == "play")
+	g.restart(true)
+	var past = g.past_mage
+	past.fallen = true
+	past.floor_number = 2
+	past.build.assign([{"element": 1, "shape": "Field", "power": 2}])
+	assert(not past.meet(g))
+	g.endless_round = 2
+	g.enter_endless_round()
+	g._process(0.03)
+	assert(g.state == "memory_room")
+	click_box(g, past.room.TEAM)
+	assert(g.state == "play" and past.armed and not past.offered(g))
+	past.relay(g)
+	assert(past.volley == 0 and not past.meet(g))
+	g.climb_save.capture(g)
+	g.climb_save.resume_run(g)
+	g.state = "play"
+	assert(not past.meet(g) and not past.offered(g))
 
 func click_box(g, box: Rect2):
 	var click := InputEventMouseButton.new()

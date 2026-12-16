@@ -93,7 +93,8 @@ const LIVE: = {
 	"clone_growth": "explosions shards",
 	"clone_growth.vault": "climbing chest_room pos",
 	"rhythm": "pierced",
-	"past_mage": "damage_at_start flawless fallen",
+	"past_mage": "damage_at_start flawless fallen teamed",
+	"past_mage.room": "origin hit",
 	"first_climb": "showcase_left showcase_slot showcase_power old_radius partner returning first_trail finish_left reveal_left trail_from trail_to trail_element beats prompt age rest retry_at hammer_tries show_result cheapest affordable",
 	"pure_surge": "element power center flight wait_left",
 	"ult_traits": "patches ages clock well past shade glint contact blocks exchanged",
@@ -164,7 +165,7 @@ func copy_fields(g, fields: Dictionary, data: Dictionary, restore: bool):
 func can_suspend(g) -> bool:
 
 	if not g.can_retire() or restoring: return false
-	return g.state in ["play", "upgrade", "awakening", "pause", "quit84", "abandon82"] or (g.state == "stats84" and g.stats_return == "pause") or (g.state == "settings84" and g.settings_return84 == "pause")
+	return g.state in ["memory_room", "play", "upgrade", "awakening", "pause", "quit84", "abandon82"] or (g.state == "stats84" and g.stats_return == "pause") or (g.state == "settings84" and g.settings_return84 == "pause")
 
 func capture(g) -> bool:
 	if restoring or not g.can_retire() or g.hp <= 0: return false
@@ -198,6 +199,9 @@ func capture(g) -> bool:
 
 func leave(g, quit_game: = false):
 	if g.can_retire() and not capture(g):
+		if g.state == "memory_room":
+			g.past_mage.room.paused = g.past_mage.duel >= 0
+			return
 		g.state = "pause"
 		return
 	if quit_game:
@@ -278,4 +282,7 @@ func resume_run(g):
 	g.update_combat_camera(2)
 	g.pause_return = data.screen if data.get("screen") in ["upgrade", "awakening"] else "play"
 	g.state = "pause" if g.clone_growth.offers.is_empty() and not g.clone_growth.vault.climbing else "clone_growth"
+	if data.get("screen") == "memory_room":
+		g.state = "memory_room"
+		g.past_mage.room.paused = g.past_mage.duel >= 0
 	restoring = false

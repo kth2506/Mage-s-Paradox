@@ -7083,8 +7083,8 @@ func draw_stats():
 		var data: = past_mage.report()
 		cute_panel(Rect2(654, 492, 532, 41), Color("302740"), past_mage.GOLD, 13, 1)
 		draw_skill_icon(Vector2(680, 512), data.element, data.shape, 30)
-		var fmt: = "F%d · Inherited Lv.%d     %d casts   %d dmg   %d kills" if options84.english else "%d층 계승  Lv.%d     발동 %d회   직격 %d   처치 %d"
-		label_fit(Vector2(706, 518), fmt % [data.floor, data.power, data.casts, data.damage, data.kills], 466, 16, past_mage.GOLD)
+		var fmt: = "F%d · Lv.%d · %d%%   %d casts   %d dmg   %d kills" if options84.english else "%d층 계승 Lv.%d · %d%%   발동 %d회   직격 %d   처치 %d"
+		label_fit(Vector2(706, 518), fmt % [data.floor, data.power, data.strength, data.casts, data.damage, data.kills], 466, 16, past_mage.GOLD)
 	else:
 		label_at(Vector2(654, 522), "최근 획득 효과", 17, Color("e2e5ec"))
 	var recent = PackedStringArray()

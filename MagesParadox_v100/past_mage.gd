@@ -35,10 +35,13 @@ var legacy_casts: = 0
 var legacy_damage: = 0.0
 var legacy_kills: = 0
 
+func inherited_power() -> int:
+	return 100 if flawless else 65
+
 func report() -> Dictionary:
 	if inherited < 0: return {}
 	var sp: = build[inherited]
-	return {"element": sp.element, "shape": sp.shape, "power": sp.power, "floor": floor_number,
+	return {"element": sp.element, "shape": sp.shape, "power": sp.power, "floor": floor_number, "strength": inherited_power(),
 		"casts": legacy_casts, "damage": roundi(legacy_damage), "kills": legacy_kills}
 
 func draw_report(g, box: Rect2, data: Dictionary):
@@ -49,7 +52,9 @@ func draw_report(g, box: Rect2, data: Dictionary):
 	var name_text: String = g.atelier.NAMES[el][g.ATTACK_TYPES.find(data.shape)]
 	if en: name_text = str(g.ELEMENTS[el]) + " " + str(data.shape)
 	var mid: = box.get_center()
-	g.text_center_fit(mid + Vector2(0, -36), ("F%d · Inherited" if en else "%d층 · 계승 주문") % data.floor, box.size.x - 18, 16, GOLD)
+	var title := ("F%d · Inherited" if en else "%d층 · 계승 주문") % data.floor
+	if data.has("strength"): title += " · %d%%" % data.strength
+	g.text_center_fit(mid + Vector2(0, -36), title, box.size.x - 18, 16, GOLD)
 	var at: = mid - Vector2(0, 12)
 	g.draw_target.draw_circle(at, 18, Color("1a162d"))
 	g.draw_target.draw_circle(at, 18, c, false, 1.5)
@@ -136,12 +141,15 @@ func on_swap(g, a: Vector2, b: Vector2, charged: bool):
 			held = HOLD
 			release_inherited(g, b)
 			g.sfx("rise")
-			var power := 100 if flawless else 65
-			g.announce83(("Inherited %d%% · Cast on full swap" if g.options84.english else "계승 성공 · 완충 교대 시 위력 %d%%로 시전") % power)
+			var sp := build[inherited]
+			var en: bool = g.options84.english
+			var spell_name: String = g.ELEMENTS[sp.element] + " " + sp.shape if en else g.atelier.NAMES[sp.element][g.ATTACK_TYPES.find(sp.shape)]
+			var result := ("Flawless!" if en else "무피해 승리!") if flawless else ("Inherited!" if en else "계승 성공!")
+			g.announce83(("%s %s · Full swap %d%%" if en else "%s %s · 완충 교대 시 %d%%") % [result, spell_name, inherited_power()])
 		else:
 			sidestep(g, a, b)
 			# Counter the old landing after a visible wind-up. Move to line up the return.
-			hazard = {"field": true, "age": 0.0, "center": b, "el": build[prize()].element, "radius": 78.0}
+			hazard = {"field": true, "counter": true, "age": 0.0, "center": b, "el": build[prize()].element, "radius": 78.0}
 			cooldown = 1.1
 			g.double_recharge = minf(g.double_recharge, 0.55)
 			g.sfx("snap")
@@ -170,7 +178,7 @@ func release_inherited(g, origin: Vector2):
 	var cast: = sp.duplicate()
 	cast["inherited"] = true
 	legacy_casts += 1
-	g.cast_companion(origin, target, cast, 1.0 if flawless else 0.65)
+	g.cast_companion(origin, target, cast, inherited_power() / 100.0)
 	casts += 1
 	g.burst(origin, 32, GOLD)
 
@@ -185,21 +193,39 @@ func tick_inherited(g, dt: float):
 	if held > 0 and retry <= 0: release_inherited(g, g.player)
 
 
+func in_field(pos: Vector2, margin := 0.0) -> bool:
+	if not hazard.get("field", false): return false
+	var delta: Vector2 = (pos - hazard.center).abs()
+	return delta.x + delta.y <= hazard.radius + margin
+
 func guide_goal(g) -> Vector2:
-	if duel < 0 or not g.double_active or not g.options84.hints or g.swap_path.aiming or aligned(g.player, g.double_position):
+	if duel < 0 or not g.double_active or not g.options84.hints or g.swap_path.aiming:
 		return Vector2.INF
+	var danger := in_field(g.player)
+	if aligned(g.player, g.double_position) and not danger: return Vector2.INF
 	var ray: Vector2 = point - g.double_position
+	var goals: Array[Vector2] = []
 	for scale in [1.0, 0.65, 0.35, 0.0]:
-		var goal: Vector2 = point + ray * scale
-		if not aligned(goal, g.double_position) or not g.on_floor(goal, 14): continue
+		goals.append(point + ray * scale)
+	if danger:
+		# Include short escapes when the rival backs into a wall.
+		for i in 8:
+			goals.append(hazard.center + Vector2.from_angle(i * PI / 4) * (hazard.radius + 18))
+	var best := Vector2.INF
+	for goal in goals:
+		if in_field(goal, 12) or not g.on_floor(goal, 14): continue
+		if not aligned(goal, g.double_position): continue
+		if goal.distance_squared_to(g.player) >= best.distance_squared_to(g.player): continue
 		var clear: = true
 		var steps: = ceili(goal.distance_to(g.player) / 16.0)
 		for i in range(1, steps):
 			if not g.on_floor(g.player.lerp(goal, float(i) / steps), 14):
 				clear = false
 				break
-		if clear: return goal
-	return Vector2.INF
+		if clear:
+			if not danger: return goal
+			best = goal
+	return best
 
 func draw_guide(g):
 	var goal: = guide_goal(g)
@@ -270,8 +296,7 @@ func advance_hazard(g, dt: float):
 	var hit: = false
 	if hazard.field:
 		if hazard.age < FIELD_TIME: return
-		var delta: Vector2 = (g.player - hazard.center).abs()
-		hit = delta.x + delta.y <= hazard.radius
+		hit = in_field(g.player)
 		g.burst(hazard.center, 44, g.COLORS[hazard.el])
 	else:
 		var start: = maxf(prev, 0.36)
@@ -307,6 +332,10 @@ func draw_hazard(g):
 		for i in 4:
 			var at: = corners[i].lerp(p, t / FIELD_TIME)
 			g.twin.star(d, at, 8, c.lightened(0.5))
+		if hazard.get("counter", false):
+			var ring := ROSE if in_field(g.player) else Color("80ffe2")
+			d.draw_arc(p, 23, 0, TAU, 40, Color("191328"), 7, true)
+			d.draw_arc(p, 23, -PI / 2, TAU * (1.0 - t / FIELD_TIME) - PI / 2, 40, ring, 4, true)
 		g.draw_skill_icon(p, hazard.el, "Field", 30)
 	else:
 		for i in 3:
@@ -357,6 +386,9 @@ func hud(g):
 		var text: = "Duel" if en else "대결"
 		if not g.touch.enabled: text = "F · " + text
 		if duel >= 0: text = ("Cross %d/2" if en else "관통 %d/2") % duel
+		if duel >= 0 and hazard.get("counter", false):
+			var action := ("Dodge" if en else "반격 회피") if in_field(g.player) else ("Clear" if en else "범위 밖")
+			text = "%s · %.1fs" % [action, ceilf((FIELD_TIME - hazard.age) * 10) / 10]
 		g.pixel_hud_panel(box, ROSE, true, 0.97)
 		var sp: = build[prize()]
 		g.draw_skill_icon(box.position + Vector2(25, 24), sp.element, sp.shape, 32)
@@ -370,7 +402,7 @@ func hud(g):
 		var sp: = build[inherited]
 		var box: = Rect2(870, 571 if remaining > 0 else 607, 142, 30)
 		var ready: bool = g.echo_charge == g.ECHO_CAPACITY and not g.seal_locked
-		var label := ("Full · %d%%" if en else "완충 · %d%%") % (100 if flawless else 65)
+		var label := ("Full · %d%%" if en else "완충 · %d%%") % inherited_power()
 		var meter: float = float(g.echo_charge) / g.ECHO_CAPACITY
 		if g.seal_locked: label = "Sealed" if en else "계승 봉인"
 		elif held > 0:
@@ -561,7 +593,9 @@ func draw_badge(game):
 		game.draw_skill_icon(Vector2.ZERO, build[next].element, build[next].shape, 24)
 		game.transform83(Vector2.ZERO)
 		text = ("Cross %d/2" if en else "교대 관통 %d/2") % duel
-		if game.double_active and game.double_recharge <= 0 and aligned(game.player, game.double_position):
+		if in_field(game.player) and hazard.get("counter", false):
+			text = "Move out!" if en else "반격 범위 탈출!"
+		elif game.double_active and game.double_recharge <= 0 and aligned(game.player, game.double_position):
 			text = "Swap now!" if en else "지금 교대!"
 	game.upright98(label)
 	game.cute_panel(Rect2(-63, -16, 126, 24), Color("39253b"), ROSE if duel >= 0 else GOLD, 9, 1)

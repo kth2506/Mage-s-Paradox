@@ -295,13 +295,16 @@ func draw(g):
 		g.cute_panel(Rect2(277, 126, 726, 151), Color("17132ff2"), tint, 20, 2)
 		c.Preview.draw(g, Vector2(446, 201), choice, true)
 		var lines: Array = c.lines(g, choice, en)
-		var pair: Array = c.evolution(choice)
+		var pair: Array = c.recipe(choice)
 		var title: String = c.name_for(g, choice)
-		if not pair.is_empty(): title += "  →  " + pair[3 if en else 2]
-		g.text_center_fit(Vector2(793, 165), title, 374, 23, GOLD)
-		for j in lines.size(): g.text_center_fit(Vector2(793, 195 + j * 22), lines[j], 376, 17, Color("efeaff"))
+		var synergy: Array = c.match_for(choice)
+		if not pair.is_empty() and not synergy.is_empty() and synergy != pair:
+			title += " + " + c.name_for(g, c.partner_id(synergy, choice))
+		g.text_center_fit(Vector2(793, 157), title, 374, 23, GOLD)
+		for j in lines.size(): g.text_center_fit(Vector2(793, 182 + j * 21), lines[j], 376, 17, Color("efeaff"))
 		if not pair.is_empty():
-			g.text_center_fit(Vector2(793, 251), pair[5 if en else 4], 378, 16, tint)
+			g.text_center_fit(Vector2(793, 231), c.route_hint(g, choice), 378, 18, GOLD)
+			g.text_center_fit(Vector2(793, 255), pair[5 if en else 4], 378, 16, tint)
 		else: c.pair_badge(g, choice, Vector2(793, 249))
 	for i in 3:
 		var p := chest(i)
@@ -311,7 +314,7 @@ func draw(g):
 		var amount := smoothstep(0, 0.26, lift) if hot else 0.0
 		if committed and not hot and lift > 0: continue
 		var title: String = c.name_for(g, id)
-		if not c.evolution(id).is_empty(): title = ("Evolve · " if en else "진화 · ") + title
+		if not c.ranks.has(id) and not c.evolution(id).is_empty(): title = ("Evolve · " if en else "진화 · ") + title
 		g.cute_panel(Rect2(p.x - 141, 288, 282, 40), Color("191633"), GOLD if hot else color, 14, 2)
 		g.text_center_fit(Vector2(p.x + 10, 315), title, 222, 20, GOLD if hot else color)
 		if not g.touch.enabled: Page.key(g, Vector2(p.x - 117, 308), str(i + 1), hot)

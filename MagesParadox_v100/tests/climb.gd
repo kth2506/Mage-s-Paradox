@@ -303,11 +303,22 @@ func check_evolutions(g):
 	var c = g.clone_growth
 	for pair in c.EVOLUTIONS:
 		c.reset()
+		for id in [pair[0], pair[1]]:
+			assert(c.recipe(id) == pair)
+			assert(c.route_hint(g, id).contains(c.name_for(g, c.partner_id(pair, id))))
+			assert(c.evolution(id).is_empty())
 		c.acquire(g, pair[0])
 		c.deal(g)
 		assert(c.offers[0] == pair[1])
 		c.acquire(g, pair[1])
 		assert(c.evolution(pair[0]) == pair)
+		assert(c.route_hint(g, pair[0]).contains(pair[3 if g.options84.english else 2]))
+	c.reset()
+	c.acquire(g, c.TRAIL)
+	c.acquire(g, c.FEED)
+	c.deal(g)
+	assert(c.offers.size() == 3 and c.offers.has(c.TWIN) and c.offers.has(c.SHIELD))
+	assert(c.offers[0] != c.offers[1] and c.offers.find(c.offers[2]) == 2)
 	g.state = "play"
 	g.double_active = true
 	g.double_position = g.player + Vector2.RIGHT * 150
@@ -374,8 +385,18 @@ func check_duel(g):
 		g.queue_redraw()
 		await process_frame
 		await process_frame
-		if not perfect: past.advance_hazard(g, 1.0)
-		g.player = past.point + (past.point - g.double_position)
+		assert(past.hazard.counter and past.in_field(g.player))
+		assert(past.in_field(past.hazard.center + Vector2(38, 40)))
+		assert(not past.in_field(past.hazard.center + Vector2(39, 40)))
+		g.options84.hints = false
+		assert(not past.guide_goal(g).is_finite())
+		g.options84.hints = true
+		var goal: Vector2 = past.guide_goal(g)
+		assert(goal.is_finite() and not past.in_field(goal) and past.aligned(goal, g.double_position))
+		if perfect: g.player = goal
+		past.advance_hazard(g, 1.0)
+		assert(past.hazard.is_empty())
+		g.player = goal
 		g.double_recharge = 0
 		g.begin_time_double()
 		assert(past.duel == -1 and past.inherited == 0 and past.flawless == perfect)
@@ -384,6 +405,7 @@ func check_duel(g):
 		g.climb_save.capture(g)
 		g.climb_save.resume_run(g)
 		assert(past.inherited == 0 and past.flawless == perfect)
+		assert(past.report().strength == (100 if perfect else 65))
 	g.restart(true)
 	g.past_mage.fallen = true
 	g.past_mage.floor_number = 1

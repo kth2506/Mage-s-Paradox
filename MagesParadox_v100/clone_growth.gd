@@ -105,11 +105,27 @@ const PAIRS: = [
 	[SAVE, FEED, "탄환을 막고 한 번 부활", "Block shots and revive"],
 	[COPY, LINK + 8, "두 궁극기를 더 자주", "More twin ultimates"]]
 
-func evolution(id: int) -> Array:
+func recipe(id: int) -> Array:
 	for pair in EVOLUTIONS:
-		if id == pair[0] and ranks.has(pair[1]): return pair
-		if id == pair[1] and ranks.has(pair[0]): return pair
+		if id == pair[0] or id == pair[1]: return pair
 	return []
+
+func partner_id(pair: Array, id: int) -> int:
+	return pair[1] if pair[0] == id else pair[0]
+
+func evolution(id: int) -> Array:
+	var pair := recipe(id)
+	return pair if not pair.is_empty() and ranks.has(partner_id(pair, id)) else []
+
+func route_hint(g, id: int) -> String:
+	var pair := recipe(id)
+	if pair.is_empty(): return ""
+	var partner := partner_id(pair, id)
+	var title: String = pair[3 if g.options84.english else 2]
+	if ranks.has(partner):
+		if not ranks.has(id): return title
+		return ("Active · " if g.options84.english else "진화 완료 · ") + title
+	return "+ " + name_for(g, partner) + "  →  " + title
 
 func match_for(id: int) -> Array:
 	if ranks.has(id): return []
@@ -131,9 +147,12 @@ func deal(g):
 			[FREEZE, COLLAPSE][g.rng.randi_range(0, 1)], FEED]
 	else:
 		var matches := pool.filter(func(id): return not evolution(id).is_empty())
-		if matches.is_empty(): matches = pool.filter(func(id): return not match_for(id).is_empty())
-		if not matches.is_empty():
-			var pick: int = matches[g.rng.randi_range(0, matches.size() - 1)]
+		var slots := 2
+		if matches.is_empty():
+			slots = 1
+			matches = pool.filter(func(id): return not match_for(id).is_empty())
+		for i in mini(slots, matches.size()):
+			var pick: int = matches.pop_at(g.rng.randi_range(0, matches.size() - 1))
 			offers.append(pick)
 			pool.erase(pick)
 	while offers.size() < 3 and not pool.is_empty():
@@ -223,7 +242,7 @@ func resonate(g, e: Dictionary, spell: Dictionary) -> float:
 	return 1.0
 
 func rect(i: int) -> Rect2:
-	return Rect2(640 + (i - offers.size() * 0.5) * 372 + 10, 188, 352, 360)
+	return Rect2(640 + (i - offers.size() * 0.5) * 372 + 10, 188, 352, 418)
 
 func handle(g, event):
 	if in_vault:
@@ -479,12 +498,15 @@ func pause_row(g):
 		g.cute_panel(box, Color("18162f"), Preview.palette(self, id), 10, 1)
 		g.draw_texture_rect_region(g.UPGRADE_PIXEL_ICONS, box.grow(-2), g.icon_cell(icon(g, id)))
 		if box.has_point(g.ui_cursor.position):
-			g.cute_panel(Rect2(start - Vector2(157, 108), Vector2(314, 88)), Color("16182f"), COLORS[id % 5], 14, 1)
-			g.text_center_fit(start - Vector2(0, 84), name_for(g, id), 300, 18, Preview.palette(self, id))
+			var hint := route_hint(g, id)
+			var extra := 22 if not hint.is_empty() else 0
+			g.cute_panel(Rect2(start - Vector2(157, 108 + extra), Vector2(314, 88 + extra)), Color("16182f"), COLORS[id % 5], 14, 1)
+			g.text_center_fit(start - Vector2(0, 84 + extra), name_for(g, id), 300, 18, Preview.palette(self, id))
 			var desc: = lines(g, id, g.options84.english)
 			var evo := evolution(id)
-			if not evo.is_empty(): desc = [evo[3 if g.options84.english else 2], evo[5 if g.options84.english else 4]]
-			for j in desc.size(): g.text_center_fit(start - Vector2(0, 61 - 20 * j), desc[j], 290, 15, Color.WHITE)
+			if not evo.is_empty(): desc = [name_for(g, partner_id(evo, id)), evo[5 if g.options84.english else 4]]
+			for j in desc.size(): g.text_center_fit(start - Vector2(0, 61 + extra - 20 * j), desc[j], 290, 15, Color.WHITE)
+			if extra: g.text_center_fit(start - Vector2(0, 39), hint, 290, 15, Preview.AMBER)
 
 func pair_badge(g, id: int, center: Vector2):
 	var pair: = match_for(id)
@@ -526,7 +548,12 @@ func draw(g):
 		for j in desc.size():
 			var size: int = g.CombatHUD.fit_size(g, desc[j], 318, 20)
 			g.text_center_fit(Vector2(x, 410 + 28 * j + (14 if desc.size() == 1 else 0)), desc[j], 318, size, Color("f7f1ff"))
-		g.cute_panel(Rect2(x - 133, 475, 266, 49), c, Color.TRANSPARENT, 18, 0)
+		var pair := recipe(id)
+		if not pair.is_empty():
+			g.cute_panel(Rect2(x - 160, 454, 320, 61), Color("18162f"), Color(c, 0.4), 12, 1)
+			g.text_center_fit(Vector2(x, 478), route_hint(g, id), 302, 16, Preview.AMBER)
+			g.text_center_fit(Vector2(x, 501), pair[5 if en else 4], 302, 15, Color("edeaff"))
+		g.cute_panel(Rect2(x - 133, 533, 266, 49), c, Color.TRANSPARENT, 18, 0)
 		var action: = ("Upgrade" if en else "강화") if ranks.has(id) else ("Learn" if en else "획득")
-		g.text_center_at(Vector2(x, 506), ("%d   " % (i + 1) if not g.touch.enabled else "") + action, 19, Color("231e38"))
-	if pending > 1: g.centered(608, ("Picks left   %d" if en else "남은 선택   %d회") % pending, 21, Color("ffe1a4"))
+		g.text_center_at(Vector2(x, 564), ("%d   " % (i + 1) if not g.touch.enabled else "") + action, 19, Color("231e38"))
+	if pending > 1: g.centered(645, ("Picks left   %d" if en else "남은 선택   %d회") % pending, 21, Color("ffe1a4"))

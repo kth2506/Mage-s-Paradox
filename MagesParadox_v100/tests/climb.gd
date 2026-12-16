@@ -100,7 +100,7 @@ func run():
 		assert(first.route == route)
 		if route > 0:
 			assert(g.state == "clone_growth" and g.chest_ult == g.ACTIVE_ULTIMATES[route])
-		else: assert(g.state == "first_spell")
+		else: assert(g.state == "play" and g.chest_ult == g.ACTIVE_ULTIMATES[0])
 	await check_entry_cost(g)
 	await check_swaps(g)
 	g.restart(true)
@@ -182,6 +182,7 @@ func run():
 	await check_duel(g)
 	await check_skins(g)
 	await check_lessons(g)
+	await check_retry(g)
 	print("PASS climb")
 	quit()
 
@@ -917,6 +918,7 @@ func check_summits(g):
 		g.journey_boss_reinforce = 100
 		for i in g.crown.goal:
 			var mode: int = s.rule(g)
+			assert(g.cues.retry_tip(g).size() == 2)
 			g.player = s.hub
 			g.double_position = s.hub
 			assert(not s.update(g, boss, 0.05))
@@ -990,3 +992,33 @@ func check_summits(g):
 			g.step(0.03, 0.03)
 			assert(g.crown.count == i + 1, "F%d step %d" % [n, i])
 		assert(not g.seal_locked and g.boss_exposure > 0)
+
+func check_retry(g):
+	var first = g.title_menu.first_spell
+	for i in 3:
+		first.begin(g)
+		assert(first.preview_index() < 0)
+		g.queue_redraw()
+		await process_frame
+		await process_frame
+		press_key(g, KEY_1 + i)
+		assert(g.ACTIVE_ULTIMATES[first.preview_index()] == first.Page.PICKS[i])
+		first.begin(g)
+		click_box(g, first.Page.pick_box(i))
+		assert(first.preview_index() >= 0 and g.ACTIVE_ULTIMATES[first.preview_index()] == first.Page.PICKS[i])
+	g.restart(true, false, false, false, 0, 17, 2)
+	var spells = g.spells.duplicate(true)
+	g.finish(false)
+	assert(g.state == "dead")
+	g.queue_redraw()
+	await process_frame
+	await process_frame
+	click_box(g, g.RESULT_RETRY)
+	assert(g.state == "play" and g.tower_floor() == 1 and g.past_mage.fallen)
+	assert(g.chest_ult == 17 and g.chest_focus == 2 and g.spells == spells)
+	g.finish(false)
+	press_key(g, KEY_ENTER)
+	assert(g.state == "play" and g.chest_ult == 17 and g.chest_focus == 2)
+	g.finish(false)
+	click_box(g, g.RESULT_CHEST)
+	assert(g.state == "first_spell" and first.preview_index() < 0)

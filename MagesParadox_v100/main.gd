@@ -1335,11 +1335,10 @@ func retry_result():
 	if start_region() > 0:
 		title_menu.first_spell.begin(self, start_region(), chest_ult, chest_focus)
 		return
-	retry_climb()
 	if chest_retry_available():
-		var index := ACTIVE_ULTIMATES.find(chest_ult)
-		if chest_focus >= 0: title_menu.first_spell.styles[index] = chest_focus
-		title_menu.first_spell.approach(index)
+		restart(true, false, false, false, 0, chest_ult, chest_focus)
+	else:
+		retry_climb()
 
 func retry_climb():
 	title_menu.first_spell.begin(self, start_region())
@@ -1850,7 +1849,7 @@ func dispatch_input(event):
 		if event is InputEventKey and event.pressed and event.keycode in [KEY_UP, KEY_DOWN]:
 			set_catalog_row(row + (-1 if event.keycode == KEY_UP else 1))
 			return
-	if state == "title" and event is InputEventKey and event.pressed and event.keycode == KEY_F9:
+	if OS.is_debug_build() and state == "title" and event is InputEventKey and event.pressed and event.keycode == KEY_F9:
 		get_tree().change_scene_to_file("res://art_lab.tscn")
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -1991,6 +1990,7 @@ func dispatch_input(event):
 		if event.keycode == KEY_ENTER:
 			if state == "dead" and endless_mode:
 				retry_result()
+				return
 			elif state in ["dead", "win"]: state = "title"
 		if state == "service":
 			if event.keycode == KEY_ESCAPE:
@@ -8064,7 +8064,7 @@ func draw_menu():
 		if chest:
 			var upper_start := start_region() > 0
 			cute_button(RESULT_CHEST, ("Change ultimate" if en else "궁극기 변경") if upper_start else ("Choose a chest" if en else "다른 상자 고르기"))
-			cute_button(RESULT_RETRY, retry_label if upper_start else ("Review last chest" if en else "이전 상자 다시 선택"), true, true, "Enter")
+			cute_button(RESULT_RETRY, retry_label if upper_start else ("Retry · Same chest" if en else "같은 상자로 재도전"), true, true, "Enter")
 			draw_fusion_icon(RESULT_RETRY.get_center() - Vector2(159, 0), chest_ult, 40)
 			cute_button(RESULT_EDIT, "마법 편성")
 			cute_button(RESULT_LOG, "등반 일지")
@@ -8075,7 +8075,9 @@ func draw_menu():
 		first_climb.draw_result(self)
 		if show_score_parts: tower_echo.results(self)
 		else: collection.rewards.result(self)
-		if reunion and not show_score_parts: return
+		if reunion and not show_score_parts:
+			cues.draw_retry_tip(self)
+			return
 		var memory_box: = Rect2(864, 556, 235, 113)
 		cute_panel(memory_box, Color("32263d"), Color("ca9f78"), 18, 1)
 		text_center_fit(Vector2(981, 581), "다음 등반 · 과거의 나", 215, 16, Color("ffda92"))

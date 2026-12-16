@@ -140,3 +140,35 @@ func recap(now: float) -> String:
 		if h.time >= now - 2.0: total += h.amount
 	if total <= 0: return ""
 	return "마지막 피해 · %s    /    최근 2초  −%d HP" % [last_source, ceili(total)]
+
+func retry_tip(g) -> Array:
+	var en: bool = g.options84.english
+	if g.summit.live(g):
+		match g.summit.rule(g):
+			g.summit.FORGE: return ["Swap before impact", "Leave clone on anvil"] if en else ["망치가 닿기 전 교대해", "모루에 분신을 남겨요"]
+			g.summit.TIDE: return ["Clone on blue", "Hide behind it"] if en else ["파란 발판에 분신을 두고", "그 뒤에 숨어요"]
+			g.summit.CLOCK: return ["Stand on both pads", "Swap on green"] if en else ["양쪽 발판에 선 뒤", "바늘이 초록일 때 교대"]
+			g.summit.MOON: return ["Watch the moons", "Step in that order"] if en else ["달이 빛난 순서대로", "직접 밟아 보세요"]
+			g.summit.FLEET: return ["Clone at the center", "Aim the beam"] if en else ["중앙에 분신을 두고", "빛으로 조준해요"]
+			g.summit.REWRITE: return ["Reverse the swap", "from the clock trial"] if en else ["시계에서 했던 교대를", "거꾸로 해 보세요"]
+	if g.seal_locked:
+		if g.crown == g.upper and g.upper.k == 16:
+			return ["Center + matching rune", "Swap between them"] if en else ["중앙과 같은 글자에", "하나씩 서서 교대해요"]
+		match g.tower_floor():
+			3: return ["Leave your clone", "under the hammer"] if en else ["망치가 떨어질 곳에", "분신만 남겨요"]
+			6: return ["Hide behind your clone", "until the book hits"] if en else ["책이 날아올 때까지", "분신 뒤에 숨어요"]
+			9: return ["Lure the ember", "Swap through the boss"] if en else ["혼불을 분신에게 넘기고", "교대로 보스를 관통해요"]
+	if g.swap_casts == 0:
+		if g.touch.enabled: return ["Place behind a foe", "Tap Swap"] if en else ["적 뒤에 분신을 배치하고", "분신 버튼을 눌러요"]
+		return ["Q · Place behind foe", "R · Swap through"] if en else ["Q로 적 뒤에 분신 배치", "R로 교대해 관통해요"]
+	if g.echo_best_line < 2:
+		return ["Line up two enemies", "Pierce both in one swap"] if en else ["적 둘을 한 줄로 유인해", "한 번에 관통해 보세요"]
+	return ["Pierce to charge", "Swap at full charge"] if en else ["관통으로 충전을 채우고", "한 번 더 교대해요"]
+
+func draw_retry_tip(g):
+	if not g.options84.hints: return
+	var lines := retry_tip(g)
+	g.cute_panel(Rect2(864, 556, 235, 113), Color("24203b"), Color("756999"), 18, 1)
+	g.text_center_fit(Vector2(981, 583), "Next attempt" if g.options84.english else "다음 도전의 힌트", 213, 17, TINT)
+	for i in 2:
+		g.text_center_fit(Vector2(981, 618 + 25 * i), lines[i], 213, 17, Color("ece6ff"))

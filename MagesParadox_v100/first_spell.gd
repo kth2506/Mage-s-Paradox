@@ -202,6 +202,9 @@ func handle(g, event):
 		arrow_input(g, event)
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
+			KEY_1, KEY_2, KEY_3:
+				if phase == BROWSE and preview_index() < 0:
+					approach(g.ACTIVE_ULTIMATES.find(Page.PICKS[event.keycode - KEY_1]))
 			KEY_ESCAPE: g.state = "title"
 			KEY_E, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE: open(g)
 			KEY_TAB: change_style(g, -1 if event.shift_pressed else 1)
@@ -216,7 +219,13 @@ func handle(g, event):
 		if phase == WALK:
 			if OPEN.has_point(point) or Rect2(306, 8, 244, 212).has_point(point): open(g)
 			return
-		if preview_index() >= 0:
+		if preview_index() < 0:
+			for i in Page.PICKS.size():
+				if Page.pick_box(i).has_point(point):
+					approach(g.ACTIVE_ULTIMATES.find(Page.PICKS[i]))
+					return
+			if STYLE.has_point(point) or OPEN.has_point(point): return
+		else:
 			if Page.slot_box(g.atelier.flex_slot(g.ACTIVE_ULTIMATES[preview_index()])).has_point(point):
 				change_style(g)
 				return

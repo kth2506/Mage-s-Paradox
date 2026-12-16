@@ -66,12 +66,6 @@ static func browse_box(side: int) -> Rect2:
 static func slot_box(slot: int) -> Rect2:
 	return Rect2(X - 159 + slot * 86, 361, 60, 60)
 
-static func arrows(g, center: Vector2):
-	for side in [-1, 1]:
-		var p: = center + Vector2(side * 19, 0)
-		g.cute_panel(Rect2(p - Vector2.ONE * 15, Vector2.ONE * 30), INK, Color("9988b9"), 8, 1)
-		g.button_arrow(p, GOLD, side < 0)
-
 static func action(g, title: String, enter: bool):
 	var hot: bool = g.button_hot(OPEN)
 	var r: = OPEN
@@ -147,24 +141,48 @@ static func preview(g, v):
 		g.text_center_fit(Vector2(X, 495), "Grow your spells to awaken it" if en else "네 주문을 키우면 궁극기가 깨어나요", 354, 18, GOLD)
 		if v.phase == v.WALK: action(g, "Enter tower" if en else "탑으로 입장", true)
 
+const Art := preload("res://awakening_scene.gd")
+const PICKS := [17, 1, 15]
+
+static func pick_box(i: int) -> Rect2:
+	return Rect2(X - 170, 330 + 74 * i, 340, 65)
+
+static func welcome(g):
+	var en: bool = g.options84.english
+	var t := fposmod(g.anim_time * 0.48, 1.0) if g.options84.skill_fx else 0.52
+	var center := Vector2(X, 186)
+	var feet := center + Vector2(0, 33)
+	var offset := Vector2(104 * (1 - 2 * smoothstep(0.21, 0.49, t)), 0)
+	g.text_center_fit(Vector2(X, 113), "Pierce enemies with a swap" if en else "분신과 교대해 적을 관통하세요", 350, 21, CREAM)
+	Art.stage(g, center, Art.MINT, t, true)
+	if t < 0.63:
+		Art.beam(g, feet - Vector2(104, 16), feet + Vector2(104, -16), t, Art.MINT, t > 0.21)
+	if t < 0.36: Art.foe(g, feet, t)
+	elif t < 0.68: Art.spark(g, feet - Vector2(0, 16), (t - 0.36) / 0.32, GOLD)
+	Art.mage(g, feet + offset, true, offset.x > 0, t)
+	Art.mage(g, feet - offset, false, offset.x < 0, t)
+	var controls := "Q  Place clone    R  Swap" if en else "Q  분신 배치     R  교대"
+	if g.touch.enabled: controls = "Place → Swap" if en else "배치 → 분신 탭"
+	g.text_center_fit(Vector2(X, 269), controls, 344, 18, Art.MINT)
+	g.text_center_fit(Vector2(X, 313), "Your future self recommends" if en else "미래의 내가 추천하는 궁극기", 350, 19, GOLD)
+	var effects := ["First swap blasts both ends", "Freeze foes and shots", "Heal and block shots"] if en else ["첫 교대에 양끝 폭발", "적과 탄환을 얼려요", "체력 회복과 탄환 방어"]
+	for i in PICKS.size():
+		var box := pick_box(i)
+		var hot: bool = g.button_hot(box)
+		var pos := box.get_center()
+		g.cute_panel(box, Color("3c3058") if hot else Color("241f41"), GOLD if hot else Color("635784"), 12, 1)
+		g.draw_fusion_icon(pos - Vector2(136, 0), PICKS[i], 44)
+		g.label_fit(pos - Vector2(100, 3), g.ui_text(g.ULT_NAMES[PICKS[i]]), 218, 19, CREAM)
+		g.label_fit(pos + Vector2(-100, 20), effects[i], 220, 16, LILAC)
+		if g.touch.enabled: g.button_arrow(pos + Vector2(143, 0), GOLD)
+		else: key(g, pos + Vector2(143, 0), str(i + 1))
+	g.text_center_fit(Vector2(X, 581), "Tap any chest" if g.touch.enabled and en else "상자를 터치해도 돼요" if g.touch.enabled else "WASD · Walk to any chest" if en else "WASD · 다른 상자도 둘러보세요", 350, 17, LILAC)
+
 static func draw(g, v):
 	header(g, v)
 	var en: bool = g.options84.english
 	if v.preview_index() >= 0: preview(g, v)
-	else:
-		halo(g, Vector2(X, 199), Color("83bfff"))
-		v.gait.draw(g, Vector2(X + 3, 244 + sin(g.anim_time * 2) * 4), 128.0 / 440.0, Color(0.76, 1.6, 2, 0.94), v.gait.IDLE, true, v.gait.SIDE)
-		g.text_center_fit(Vector2(X, 329), "Your future self" if en else "미래의 나", 345, 26, CREAM)
-		g.text_center_fit(Vector2(X, 383), "“Take one of my spells." if en else "“내 마법 하나를 가져가.", 355, 22, LILAC)
-		g.text_center_fit(Vector2(X, 418), "This time, reach the top.”" if en else "이번엔 꼭 정상까지 가.”", 355, 22, LILAC)
-		glint(g, Vector2(X, 466), 6, GOLD)
-		if g.touch.enabled:
-			g.text_center_fit(Vector2(X, 528), "Tap a chest" if en else "상자를 터치하세요", 342, 20, GOLD)
-		else:
-			arrows(g, Vector2(X - 91, 517))
-			g.label_fit(Vector2(X - 40, 524), "Tap to browse" if en else "짧게 눌러 상자 선택", 205, 19, GOLD)
-			key(g, Vector2(X - 91, 563), "WASD")
-			g.label_fit(Vector2(X - 40, 570), "Walk or hold arrows" if en else "또는 방향키로 걷기", 205, 19, LILAC)
+	else: welcome(g)
 	if v.phase == v.BROWSE and v.has_build(g):
 		var hot: bool = g.button_hot(CUSTOM)
 		if hot: g.cute_panel(CUSTOM, Color("31284f"), Color.TRANSPARENT, 12, 0)

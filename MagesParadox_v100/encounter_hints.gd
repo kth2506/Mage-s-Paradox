@@ -29,7 +29,9 @@ func start(g, id: String, line: String, pos: Vector2, seconds: float):
 
 
 func teaching(g) -> bool:
-	if not g.seal_locked or not g.first_climb.eligible(g): return false
+	# The player may reach each guardian for the first time on a different run.
+	if not g.seal_locked or not g.endless_mode or g.replay_id >= 0: return false
+	if not g.options84.tutorial or not g.options84.hints: return false
 	match g.tower_floor():
 		3: return not g.meta.seal_lesson_complete
 		6: return not g.meta.lessons.has("book_block")

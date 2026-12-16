@@ -67,7 +67,7 @@ func draw_chest_room(g):
 		gait.draw(g, spirit, 0.17, Color("92ecff", t), gait.frame, false)
 		for i in 8: Page.glint(g, spirit + Vector2.from_angle(TAU * i / 8 + time) * t * 65, 5, GOLD)
 	g.draw_texture_rect(g.SOFT81, Rect2(pos - Vector2(38, 12), Vector2(76, 24)), false, Color("130d28de"))
-	gait.draw(g, pos, 0.21, Color.WHITE, gait.frame, gait.left)
+	g.skins.walk(g, gait, pos, 0.21)
 	var prompt := ("Walk to the chest · E / Space" if en else "상자로 걸어가거나 E / Space를 눌러 여세요")
 	if g.touch.enabled: prompt = "Tap the chest" if en else "상자를 눌러 여세요"
 	g.cute_panel(Rect2(360, 586, 560, 57), Color("17132ff2"), Color("766993"), 15, 2)
@@ -123,7 +123,7 @@ func draw_stairs(g):
 			Page.glint(g, Vector2(640, y + 8), 6 + 2 * sin(time * 4 + i), GOLD)
 	g.draw_texture_rect(g.GLOW_ART, Rect2(528, 108, 224, 122), false, Color("ffe0aa"))
 	g.draw_texture_rect(g.SOFT81, Rect2(pos - Vector2(38, 12), Vector2(76, 24)), false, Color("130d28de"))
-	gait.draw(g, pos, lerpf(0.16, 0.22, inverse_lerp(TOP, BASE, pos.y)), Color.WHITE, gait.frame, gait.left)
+	g.skins.walk(g, gait, pos, lerpf(0.16, 0.22, inverse_lerp(TOP, BASE, pos.y)))
 	g.cute_panel(Rect2(367, 592, 546, 52), Color("17132ff2"), Color("766993"), 16, 2)
 	var prompt := ("Drag up or tap the landing" if en else "위로 드래그하거나 계단 꼭대기를 누르세요") if g.touch.enabled else ("W / ↑  ·  Walk up to the altar" if en else "W / ↑  ·  계단을 올라 제단으로 이동하세요")
 	g.centered(625, prompt, 20, GOLD)
@@ -335,7 +335,7 @@ func draw(g):
 			g.draw_texture_rect_region(g.UPGRADE_PIXEL_ICONS, Rect2(icon - Vector2.ONE * 21, Vector2.ONE * 42), g.icon_cell(c.icon(g, id)))
 	g.draw_texture_rect(g.SOFT81, Rect2(pos - Vector2(38, 12), Vector2(76, 24)), false, Color("130d28de"))
 	g.collection.rewards.companion(g, escort.position(pos), 2.25, lift if lift > 0 else -1.0)
-	gait.draw(g, pos, 90.0 / 440.0, Color.WHITE, gait.frame, gait.left)
+	g.skins.walk(g, gait, pos, 90.0 / 440.0)
 	if not committed:
 		var half: = 208 if g.touch.enabled else 224
 		g.cute_panel(Rect2(640 - half, 579, 2 * half, 54), Color("17132ff2"), Color("584775"), 18, 1)

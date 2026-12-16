@@ -103,7 +103,7 @@ func opening_step(g, dt: float) -> bool:
 	if g.stage != 0 and g.cues.lesson.remaining > 0 and g.cues.teaching(g): return true
 
 
-	if hammer_tries == 1 and g.tower_floor() == 3 and eligible(g):
+	if hammer_tries == 1 and g.tower_floor() == 3 and g.options84.tutorial and g.options84.hints:
 		if g.boss_release.rebound.is_finite(): return true
 		if g.teaching_seal() and not g.boss_counter_regions.is_empty():
 			var mark: Dictionary = g.boss_counter_regions.front()

@@ -334,7 +334,7 @@ func draw(g):
 	var feet: = (pos + Vector2(0, 23)).round()
 	g.draw_texture_rect(g.SOFT81, Rect2(feet - Vector2(33, 10), Vector2(66, 22)), false, Color("100e25cf"))
 	g.collection.rewards.companion(g, escort.position(feet), 2.25, opening if phase == LOOT else -1.0)
-	gait.draw(g, feet, 90.0 / 440.0, Color.WHITE, gait.frame, gait.left)
+	g.skins.walk(g, gait, feet, 90.0 / 440.0)
 	if selected >= 0 and phase <= LOOT: treasure(g, selected)
 	Page.draw(g, self)
 	if phase == ENTER: g.draw_rect(Rect2(0, 0, 1280, 720), Color("e1faff", smoothstep(0, CROSS, opening)))

@@ -108,7 +108,8 @@ var reforge_cache: Dictionary = {}
 var run_slot_cap = 4
 
 var first_climb: = preload("res://first_climb.gd").new()
-var meta: Dictionary = {"lessons": {}, "seen_cues": {}, "legacy_ranks": {}, "legacy_capacity": 0, "checkpoint": "", "royal_claims": {}, "high_best": [0, 0], "sky_crowned": false, "ink_crowned": false, "dream_best": 0, "counter_casts": {}, "counter_wins": {}, "counter_margin": {}, "counter_target": 0, "counter_patterns": {}, "charm_target": -1, "mission_claims": {}, "mission_bests": {}, "shop_pins": [], "spire_unlocked": false, "spire_best": 0, "dream_crowned": false, "tower_crowned": false, "archipelago_unlocked": false, "archipelago_best": 0, "climb_stamps": {}, "climb_pin": "", "climb_trail": -1, "climb_pal": -1, "seen_pals": 0, "seal_lesson_complete": false, "form_bests": {}, "reaction_bests": {}, "favorite_kit": {}, "climb_percent": 100, "twin_strikes": 0, "retired_stamps": 0, "mirror_medals": [], "mirror_charm": -1, "mirror_drills": {}, "mirror_unlocks": [], "endless_journal": [], "story_seen": [], "perks46": [], "equipped46": [], "migration46": false, "wins": 0, "hard_wins": 0, "used_ults": [], "highest_spell": 0, "low_hp_win": false, "four_element_win": false, "paradox_win": false, "shards": 0, "cores": 0, "ranks": [0, 0, 0, 0, 0, 0], "unlocked": [true, false, false, false], "start": 0, "perks": [true, false, false, false], "perk": 0, "best": 0, "runs": 0, "history": [], "endings": [], "endless_best_round": 0, "endless_best_score": 0, "endless_best_floor": 0, "sanctuary_gold": 0, "starter_kit_unlocked": false, "starter_kit_active": false, "starter_selection": [], "solo_attack_type": "", "kit_attack_types": ["", "", "", ""]}
+var skins := preload("res://skin_shop.gd").new()
+var meta: Dictionary = {"skins": [0], "skin": 0, "lessons": {}, "seen_cues": {}, "legacy_ranks": {}, "legacy_capacity": 0, "checkpoint": "", "royal_claims": {}, "high_best": [0, 0], "sky_crowned": false, "ink_crowned": false, "dream_best": 0, "counter_casts": {}, "counter_wins": {}, "counter_margin": {}, "counter_target": 0, "counter_patterns": {}, "charm_target": -1, "mission_claims": {}, "mission_bests": {}, "shop_pins": [], "spire_unlocked": false, "spire_best": 0, "dream_crowned": false, "tower_crowned": false, "archipelago_unlocked": false, "archipelago_best": 0, "climb_stamps": {}, "climb_pin": "", "climb_trail": -1, "climb_pal": -1, "seen_pals": 0, "seal_lesson_complete": false, "form_bests": {}, "reaction_bests": {}, "favorite_kit": {}, "climb_percent": 100, "twin_strikes": 0, "retired_stamps": 0, "mirror_medals": [], "mirror_charm": -1, "mirror_drills": {}, "mirror_unlocks": [], "endless_journal": [], "story_seen": [], "perks46": [], "equipped46": [], "migration46": false, "wins": 0, "hard_wins": 0, "used_ults": [], "highest_spell": 0, "low_hp_win": false, "four_element_win": false, "paradox_win": false, "shards": 0, "cores": 0, "ranks": [0, 0, 0, 0, 0, 0], "unlocked": [true, false, false, false], "start": 0, "perks": [true, false, false, false], "perk": 0, "best": 0, "runs": 0, "history": [], "endings": [], "endless_best_round": 0, "endless_best_score": 0, "endless_best_floor": 0, "sanctuary_gold": 0, "starter_kit_unlocked": false, "starter_kit_active": false, "starter_selection": [], "solo_attack_type": "", "kit_attack_types": ["", "", "", ""]}
 var echo_record: Dictionary = {}
 var contracts: Array = []
 var archive_index = 0
@@ -1761,6 +1762,7 @@ func dispatch_input(event):
 	if forge.handle(self, event): return
 	if title_menu.handle(self, event) or sanctuary.handle(self, event): return
 	if merchant.handle(self, event): return
+	if skins.handle(self, event): return
 	if upgrade_guide.handle(self, event): return
 	if collection.handle(self, event): return
 	if atelier.handle(self, event): return
@@ -4815,7 +4817,7 @@ func project_ground(point: Vector2) -> Vector2:
 	return point + dungeon_camera_offset()
 
 func update_dungeon_lighting(dt: float = 0.0):
-	var show_ground: bool = state not in ["merchant_book", "upgrade_guides", "journal", "field_map", "worldmap86", "settings84", "lore", "story", "reforge_slot", "reforge_element", "reforge_shape", "reforge_recipe", "reforge_confirm", "general_change", "grimoire", "title", "meta", "loadout", "archive", "dead", "win"]
+	var show_ground: bool = state not in ["merchant_book", "skins", "upgrade_guides", "journal", "field_map", "worldmap86", "settings84", "lore", "story", "reforge_slot", "reforge_element", "reforge_shape", "reforge_recipe", "reforge_confirm", "general_change", "grimoire", "title", "meta", "loadout", "archive", "dead", "win"]
 	dungeon_backdrop.visible = show_ground
 	var in_opening_room: = is_intro_cellblock()
 	var zoom: = 0.94 if in_opening_room else TOP_DOWN_ZOOM
@@ -5244,6 +5246,7 @@ func draw_actor(pos: Vector2, kind: String, scale_factor: float, flip: bool, fla
 	if mage:
 		draw_target.draw_texture_rect(SOFT81, Rect2(pos + Vector2(-35, -16), Vector2(70, 32)), false, Color("9055cb", 0.28))
 	var tint: = Color.WHITE.lerp(TORCH_COLORS[stage].lightened(0.55), torch_bounce * 0.24)
+	if mage: tint *= skins.tint(self)
 	if flash and mage:
 		tint = Color("96ecff") if feedback.guarded else Color(1.55, 0.44, 0.52)
 		if options84.shake: pose.y += sin(hit_flash * TAU / 0.18) * 4
@@ -5259,6 +5262,7 @@ func draw_actor(pos: Vector2, kind: String, scale_factor: float, flip: bool, fla
 		else:
 			draw_target.draw_set_transform(anchor, pose.x, Vector2(-1 if gait.flipped() else 1, 1))
 			gait.draw(draw_target, Vector2.ZERO, MAGE_ART_SCALE, tint)
+		if not flash: skins.charm(self, Vector2.ZERO, MAGE_ART_SCALE, meta.skin)
 	elif kind in moon_guardians.BOSSES:
 		moon_guardians.paint(self, kind, phase, attack_pose, tint, flip)
 	elif kind in lantern_mobs.KINDS:
@@ -5825,6 +5829,10 @@ func draw_screen():
 	if state == "merchant_book":
 		draw_offset83 = Vector2.ZERO
 		merchant.draw(self)
+		return
+	if state == "skins":
+		draw_offset83 = Vector2.ZERO
+		skins.draw(self)
 		return
 	if state == "upgrade_guides":
 		draw_offset83 = Vector2.ZERO
@@ -7688,6 +7696,7 @@ func load_meta():
 		meta[currency] = int(meta[currency])
 	climb_save.floor_no = climb_save.unpack(self).get("floor", 0)
 	collection.rewards.normalize(self)
+	skins.normalize(self)
 	meta.perks46 = saved_ids(meta.perks46, PERK_NAMES.size())
 	if not meta.lessons is Dictionary: meta.lessons = {}
 
@@ -8044,6 +8053,7 @@ func draw_menu():
 			cute_button(Rect2(95, 325, 140, 60), "이전", false, archive_index > 0)
 			cute_button(Rect2(1045, 325, 140, 60), "다음", false, archive_index < meta.history.size() - 1)
 	elif state == "meta":
+		cute_button(skins.OPEN, "Skins" if options84.english else "스킨 상점")
 		cute_button(upgrade_guide.OPEN, "추천 강화" if upgrade_guide.selected < 0 else upgrade_guide.BUILDS[upgrade_guide.selected][0])
 		for j in range(catalog_rows() * 2):
 			var pos: = meta_top_row * 2 + j
@@ -10172,7 +10182,7 @@ func setting_rows84() -> Array:
 		0: return [["mode", "화면 모드", "창모드 / 독점 전체화면 / 테두리 없는 전체화면"], ["resolution", "창모드 해상도", "화면 크기에 맞게 자동 축소될 수 있습니다"], ["english", "언어 / Language", "한국어 · English"]]
 		1: return [["particles", "전투 입자 수", "명중 및 궁극기 입자 밀도"], ["fog", "환경 안개", "던전 내부의 부드러운 안개"], ["glow", "추가 발광 / 섬광", "명중 화면 섬광과 상호작용 오브젝트 발광"], ["spell_opacity", "내 스킬 이펙트", "0%면 내 주문과 궁극기가 숨겨져요. 적 공격은 그대로 보여요."]]
 		2: return [["master", "전체 볼륨", "전체 사운드 크기"], ["music", "배경음악", "던전 배경음악"], ["sfx", "효과음", "모든 효과음"], ["repeat_sfx", "반복 효과음", "일반 공격 · 명중 · 동전"]]
-		_: return [["numbers", "피해 숫자 표시", "전투 중 피해 및 획득 숫자"], ["hitstop", "히트스톱", "교대 적중과 궁극기 등의 순간 감속"], ["hints", "전투 단서", "전투 중 조작과 위험 표시"], ["tutorial", "첫 등반 안내", "첫 판에만 분신 사용법을 배워요 · 3층, 6층, 9층"], ["shake", "화면 흔들림", "교대 적중과 궁극기 등의 화면 흔들림"]]
+		_: return [["numbers", "피해 숫자 표시", "전투 중 피해 및 획득 숫자"], ["hitstop", "히트스톱", "교대 적중과 궁극기 등의 순간 감속"], ["hints", "전투 단서", "전투 중 조작과 위험 표시"], ["tutorial", "첫 등반 안내", "3·6·9층 봉인을 풀 때까지 분신 사용법 안내"], ["shake", "화면 흔들림", "교대 적중과 궁극기 등의 화면 흔들림"]]
 
 func setting_value84(key84: String) -> String:
 	match key84:

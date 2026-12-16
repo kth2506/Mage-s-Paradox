@@ -90,11 +90,13 @@ func line(g) -> String:
 	match g.stage:
 		0:
 			if not cue.over_hammer: return "Watch for the hammer" if en else "망치가 떨어질 자리를 봐"
+			if cue.action == cue.WAIT: return "Wait for the swap signal" if en else "교대 신호가 뜰 때까지 기다려"
 			if cue.action == cue.LEAVE: return "Move out. Leave your clone there" if en else "분신만 남기고 밖으로 나와!"
 			if cue.action == cue.OK: return "Your clone will take the hit" if en else "그대로! 분신이 망치를 대신 맞아"
 			if cue.action == cue.PLACE: return place + (" · Put your clone under the hammer" if en else " · 망치 밑에 분신을 놓아")
 			return swap + (" · Swap out and leave your clone" if en else " · 네 자리에 분신을 남기고 피해!")
 		1:
+			if g.paper_hit: return g.cues.lesson_line(g)
 			if g.book_guarded(): return "Stay behind your clone" if en else "분신 뒤에서 책이 올 때까지 기다려"
 			if cue.action == cue.SWAP: return swap + (" · Swap through the book" if en else " · 날아오는 책을 가로질러!")
 			if cue.action == cue.PLACE: return place + (" · Block the book with your clone" if en else " · 날아오는 책 앞에 분신을 세워")
@@ -107,6 +109,8 @@ func line(g) -> String:
 
 func banner(g):
 	var text: = line(g)
+	if g.stage == 2:
+		text = ("2/2  " if g.boss_link.ember > 0 else "1/2  ") + text
 	var size: = 21 if g.touch.enabled else 19
 	var width: = clampf(g.font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + 68, 264, 566)
 	var box: = Rect2(640 - width / 2, 82, width, 43)

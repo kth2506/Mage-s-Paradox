@@ -124,9 +124,13 @@ func layout(g, reset: bool):
 			rows[0].append(book.ORDER)
 			list_rows(mini(16, book.visible_goods(g).size() - 4 * book.row), 4, book.box)
 			if first_list_row >= 0: start.y = first_list_row
+		"skins":
+			grid(g.skins.PRICES.size(), 4, g.skins.card)
+			rows.append([g.skins.ACTION, s.BACK])
+			start.x = g.skins.selected
 		"meta", "perks":
 			var meta: = page == "meta"
-			if meta: rows.append([s.FILTER, g.upgrade_guide.OPEN, s.META_LINK])
+			if meta: rows.append([s.FILTER, g.upgrade_guide.OPEN, g.skins.OPEN, s.META_LINK])
 			else:
 				grid(s.PERKS.size(), s.PERKS.size(), func(i): return s.filter_rect(false, i))
 				rows[0].append(g.forge.EXPAND)

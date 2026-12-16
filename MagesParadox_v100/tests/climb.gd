@@ -190,6 +190,8 @@ func run():
 	await check_golem(g)
 	check_evolutions(g)
 	await check_duel(g)
+	await check_skins(g)
+	await check_lessons(g)
 	print("PASS climb")
 	quit()
 
@@ -414,3 +416,113 @@ func check_duel(g):
 	g.past_mage.challenge(g)
 	g.past_mage.update(g, 10.1)
 	assert(g.past_mage.duel == -1 and g.past_mage.inherited < 0)
+
+func click_box(g, box: Rect2):
+	var click := InputEventMouseButton.new()
+	click.position = g.get_global_transform_with_canvas() * box.get_center()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	g.dispatch_input(click)
+
+func check_skins(g):
+	g.state = "meta"
+	var shop = g.skins
+	g.meta.shards = 150
+	click_box(g, shop.OPEN)
+	assert(g.state == "skins")
+	click_box(g, shop.card(3))
+	click_box(g, shop.ACTION)
+	assert(g.meta.skin == 0 and g.meta.shards == 150)
+	click_box(g, shop.card(1))
+	assert(g.meta.skin == 0 and g.meta.shards == 150)
+	g.queue_redraw()
+	await process_frame
+	await process_frame
+	click_box(g, shop.ACTION)
+	assert(g.meta.skin == 1 and g.meta.shards == 0)
+	for id in [0, 1, 1]:
+		click_box(g, shop.card(id))
+		click_box(g, shop.ACTION)
+		assert(g.meta.skin == id and g.meta.shards == 0)
+	click_box(g, g.sanctuary.BACK)
+	assert(g.state == "meta")
+	g.meta.skin = 0
+	g.meta.skins = [0]
+	g.load_meta()
+	assert(g.meta.skin == 1 and g.meta.skins == [0, 1] and g.meta.shards == 0)
+	g.meta.shards = 500
+	g.climb_save.blocked = true
+	shop.selected = 3
+	shop.equip(g)
+	assert(shop.failed and g.meta.skin == 1 and not g.meta.skins.has(3) and g.meta.shards == 500)
+	g.climb_save.blocked = false
+
+func press_key(g, code: Key):
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.pressed = true
+	g.dispatch_input(event)
+	event.pressed = false
+	g.dispatch_input(event)
+
+func check_lessons(g):
+	g.meta.runs = 4
+	g.meta.lessons = {"started": true}
+	g.meta.seal_lesson_complete = false
+	for floor_no in [3, 6, 9]:
+		g.restart(true)
+		assert(not g.first_climb.inaugural)
+		g.endless_round = floor_no
+		g.enter_endless_round()
+		g.enemies.clear()
+		g.boss_cycle_elapsed = 60
+		g.update_room_spawns(0.01)
+		var boss = g.enemies[0]
+		boss.hp = boss.max * g.boss_thresholds()[0] - 1
+		g.step(0.03, 0.03)
+		assert(g.seal_locked and g.cues.teaching(g))
+		g.options84.tutorial = false
+		assert(not g.cues.teaching(g))
+		g.options84.tutorial = true
+		for i in 45:
+			g._process(0.03)
+			if g.phase_guard <= 0 and g.cues.lesson.remaining > 0: break
+		g.seal_prompt.refresh(g)
+		assert(g.cues.lesson.remaining > 0 and not g.cues.lesson.line(g).is_empty())
+		g.queue_redraw()
+		await process_frame
+		await process_frame
+		match floor_no:
+			3:
+				assert(g.boss_counter_regions[0].lesson)
+				press_key(g, KEY_R)
+				for i in 75:
+					g.step(0.03, 0.03)
+					if not g.seal_locked: break
+				assert(g.meta.seal_lesson_complete)
+			6:
+				var guard: Vector2 = g.book_guard_point()
+				assert(guard.is_finite())
+				if not g.book_guarded(): press_key(g, KEY_Q)
+				assert(g.book_guarded())
+				for i in 50:
+					g.step(0.03, 0.03)
+					if not g.seal_locked: break
+				assert(g.meta.lessons.has("book_block"))
+			9:
+				press_key(g, KEY_R)
+				assert(g.boss_link.lure > 0)
+				for i in 70:
+					g.step(0.03, 0.03)
+					if g.boss_link.ember > 0: break
+				assert(g.boss_link.ember > 0)
+				g.player = g.boss_link.ember_exit(g, g.double_position)
+				assert(g.player.is_finite())
+				press_key(g, KEY_R)
+				assert(g.meta.lessons.has("ember_swap"))
+		assert(not g.seal_locked)
+		g.seal_locked = true
+		assert(not g.cues.teaching(g))
+		g.seal_locked = false
+		g.save_meta()
+		g.load_meta()

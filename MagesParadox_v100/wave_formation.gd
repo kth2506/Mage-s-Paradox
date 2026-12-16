@@ -60,6 +60,17 @@ func plan(g, count: int, layout: int, first_side: int) -> PackedVector2Array:
 		angle = g.player.direction_to(g.TOP_DOWN_ROOM_CENTER).angle()
 
 
+	# Start with a line the player can cut through in a single swap.
+	if g.tower_floor() == 1 and g.replay_id < 0 and g.wave_batch_index == 0 and g.room_spawns == 0 and count == 3 and not g.exit_open:
+		for turn in [0, 1, -1, 2]:
+			var dir := Vector2.from_angle(angle + turn * PI / 2)
+			for i in count:
+				var seat: Vector2 = g.player + dir * (270 + i * 56)
+				if not clear_route(g, seat, portal) or not free_slot(g, seat, occupied): break
+				result.append(seat)
+			if result.size() == count: return result
+			result.clear()
+
 	var district: int = posmod((g.tower_floor() - 1) / 3, 60)
 	var wings: int = [1, 2, 4][layout]
 	var turn: = 1 if district % 2 == 0 else -1

@@ -23,7 +23,48 @@ var stars: = 0
 var glow: = 0.0
 var trails: Array[Dictionary] = []
 
+# One challenge per three-floor encounter. Only actual swaps count.
+const GOALS := [2, 4, 6, 8]
+var pierced := 0
+var prize_left := 0.0
+var prize_text := ""
+
+func goal(g) -> int:
+	if not g.endless_mode or g.replay_id >= 0 or g.boss_spawned or g.exit_open or g.room_clear: return 0
+	var index := floori((g.tower_floor() - 1) / 3.0)
+	return GOALS[index] if index >= 0 and index < GOALS.size() else 0
+
+func mastery_slot(g) -> int:
+	var id: int = g.chest_ult
+	if id < 0 or id in g.fused_ults or not g.guidebook.gaps(g, id, g.spells).is_empty(): return -1
+	var levels: Array = g.mastery(g.spells)
+	var need: int = g.mastery_need(g.recipe_shape(id)[0])
+	var best := -1
+	for i in g.spells.size():
+		var el: int = g.spells[i].element
+		if levels[el] < need and (best < 0 or levels[el] < levels[g.spells[best].element]):
+			best = i
+	return best
+
+func pierce(g, hits: int) -> bool:
+	var limit := goal(g)
+	if hits <= 0 or pierced >= limit: return false
+	pierced = mini(limit, pierced + hits)
+	if pierced < limit: return false
+	var slot := mastery_slot(g)
+	if slot >= 0:
+		var spell: Dictionary = g.spells[slot]
+		spell["mastery_bonus"] = int(spell.get("mastery_bonus", 0)) + 1
+		prize_text = ("Mastery +1" if g.options84.english else "숙련도 +1")
+	else:
+		g.shield_hp += 8
+		prize_text = "Shield +8" if g.options84.english else "보호막 +8"
+	prize_left = 1.8
+	return true
+
 func reset():
+	pierced = 0
+	prize_left = 0
 	refund = 0
 	return_left = 0
 	stars = 0
@@ -37,6 +78,7 @@ func reset():
 	cue_pending = false
 
 func tick(dt: float):
+	prize_left = maxf(0, prize_left - dt)
 	glow = maxf(0, glow - dt)
 	return_left = maxf(0, return_left - dt)
 	if return_left == 0: refund = 0
@@ -72,7 +114,26 @@ func play_cue(g):
 		g.sfx("chain", [1.0, 1.12246, 1.25992, 1.49831][tier()])
 
 func hud(g):
-	if count < 5 or g.boss_spawned or g.exit_open or g.room_clear: return
+	if g.boss_spawned or g.exit_open or g.room_clear: return
+	var limit := goal(g)
+	var challenge: bool = g.options84.hints and pierced < limit
+	if limit > 0 and (prize_left > 0 or (challenge and count < 5)):
+		var complete := prize_left > 0
+		var tint := GOLD if complete else SKY
+		var en: bool = g.options84.english
+		var title := ("Pierce %d/%d" if en else "교대 관통 %d/%d") % [pierced, limit]
+		var detail := "Shield +8" if en else "보호막 +8"
+		if complete:
+			title = "Perfect!" if en else "관통 성공!"
+			detail = prize_text
+		elif mastery_slot(g) >= 0:
+			detail = "Mastery +1" if en else "숙련도 +1"
+		g.cute_panel(Rect2(873, 17, 131, 66), Color("191e38"), tint, 16, 1)
+		g.text_center_fit(Vector2(938, 43), title, 116, 17, tint)
+		g.text_center_fit(Vector2(938, 62), detail, 115, 14, Color("fff1ce"))
+		g.draw_hud_resource(Rect2(888, 70, 101, 4), float(pierced) / limit, tint)
+		return
+	if count < 5: return
 	var accent: = Color(TINT[tier()])
 	var pulse: = maxf(0, (flash - 0.54) / 0.26)
 	var box: = Rect2(873, 17, 131, 66)
@@ -84,7 +145,9 @@ func hud(g):
 		detail = "보스  −%.1f초" % saved
 	elif count >= peak:
 		detail = "다음  ×%d" % ((floori(count / 10.0) + 1) * 10)
-	if stars < STAR_CAP and not (flash > 0 and saved >= 0.05):
+	if challenge:
+		detail = ("Pierce %d/%d" if g.options84.english else "교대 관통 %d/%d") % [pierced, limit]
+	elif stars < STAR_CAP and not (flash > 0 and saved >= 0.05):
 		detail = ("Next star  ×%d" if g.options84.english else "다음 별  ×%d") % ((floori(count / 5.0) + 1) * 5)
 	g.text_center_fit(center + Vector2(0, 12), detail, 115, 13, Color("fff1ce"))
 	g.draw_hud_resource(Rect2(888, 70, 101, 4), remaining / WINDOW, accent)

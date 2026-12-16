@@ -79,6 +79,14 @@ func draw(g, twin):
 	var tail: = clampf((age - TAIL) / TRAVEL, 0, 1)
 	var fade: = 1.0 - smoothstep(TRAVEL, LIFE, age)
 	var direction: = origin.direction_to(landing)
+	# Flash along the real damage line immediately, then let the two trails separate.
+	if age < 0.14:
+		var strength := 1.0 - smoothstep(0, 0.14, age)
+		var breadth := 6.0 + mini(5, twin.targets.size()) * 1.6
+		var center := origin.lerp(landing, 0.5)
+		var wing := normal * breadth * strength
+		d.draw_colored_polygon(PackedVector2Array([origin, center + wing, landing, center - wing]), Color(GOLD if twin.full or twin.paired else BLUE, 0.62 * strength))
+		d.draw_line(origin, landing, Color("fffde5", strength), 3.0)
 	if g.options84.particles > 0:
 		for hit in twin.targets:
 
@@ -94,6 +102,11 @@ func draw(g, twin):
 			d.draw_line(start, at + extent, Color(INK, 0.8 * alpha), 7)
 			d.draw_line(start, at + extent, Color(tint, alpha), 4)
 			twin.star(d, at + extent * time, 9 - 6 * time, Color(tint, alpha))
+			if twin.targets.size() >= 3 or twin.paired:
+				var radius := 7 + 26 * sqrt(time)
+				for side in [-1, 1]:
+					var ray: Vector2 = axis.rotated(side * 0.65)
+					d.draw_line(at + ray * radius, at + ray * (radius + 12 * alpha), Color("fff3bc", alpha), 2)
 	if u <= tail: return
 	for hero in [true, false]:
 		var color: = GOLD if hero else BLUE
@@ -132,7 +145,11 @@ func sound() -> AudioStreamWAV:
 		v += 0.26 * sin(TAU * 293.66 * t) * exp(-17 * t)
 		v += 0.22 * sin(TAU * 440 * age) * exp(-21 * age)
 		v += 0.12 * sin(TAU * (860 * t - 1550 * t * t) + sin(2850 * t)) * exp(-34 * t)
+		# A short falling thump and two staggered metallic transients.
+		v += 0.35 * sin(TAU * (54 * t + 1.3 * (1 - exp(-95 * t)))) * exp(-24 * t)
+		v += 0.21 * sin(TAU * 1270 * t + 2.4 * sin(9300 * t)) * exp(-78 * t)
+		v += 0.17 * sin(TAU * 745 * age) * exp(-43 * age)
 		var edge: = minf(1, t * 510) * minf(1, (n - i) / 640.0)
-		frames.encode_s16(2 * i, roundi(21400 * v * edge))
+		frames.encode_s16(2 * i, roundi(29000 * tanh(0.82 * v) * edge))
 	wav.data = frames
 	return wav

@@ -164,14 +164,23 @@ func resolve(g, a: Vector2, b: Vector2, el: int, hits: int, filled: bool, bonus:
 			foe.flash = 0.16
 			foe.last_element = el
 		g.add_player_visual(a, el, "field", radius, 0.46)
-	if (full or paired) and g.hit_pause_cd81 <= 0 and g.options84.hitstop:
-		g.hit_pause81 = 0.064 if paired else 0.033
+	var connected: bool = swapped and hits > 0 and not g.seal_locked
+	var weight := clampf((hits - 1) / 4.0, 0.0, 1.0)
+	if connected:
+		if g.options84.shake or g.options84.glow:
+			g.impact_pulse = maxf(g.impact_pulse, 0.38 + weight * 0.46)
+		if g.touch.enabled and (hits >= 3 or paired): g.touch.buzz(g)
+	if (connected or full or paired) and g.hit_pause_cd81 <= 0 and g.options84.hitstop:
+		var duration := 0.036 + weight * 0.032 if connected else 0.033
+		g.hit_pause81 = maxf(g.hit_pause81, 0.074 if paired else duration)
 		g.hit_pause_cd81 = 0.22
 
 	if g.boss_release.broken > 0 or g.boss_link.strike_time > 0: return
+	if connected and (full or paired or g.star_lane.armed(g)):
+		g.sfx("crossing", 0.91 - 0.1 * weight)
 	if g.star_lane.armed(g): g.sfx("star_lane")
 	elif paired or full: g.sfx("twin" if paired else "primed")
-	elif swapped and hits > 0: g.sfx("crossing", 1.0 + 0.025 * mini(hits - 1, 3))
+	elif connected: g.sfx("crossing", 1.06 - 0.22 * weight)
 	else: g.sfx("swap", 1.0 + 0.035 * mini(hits, 3))
 
 

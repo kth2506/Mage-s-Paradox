@@ -59,7 +59,15 @@ func clear_room():
 	twin_delay = 0
 
 func milestone(g, cleared: int, start: = false):
-	if cleared <= cleared_floor or cleared % g.TOWER_SPAN != 0 or g.replay_id >= 0 or not g.endless_mode: return
+	if cleared <= cleared_floor or g.replay_id >= 0 or not g.endless_mode: return
+	# A first build choice after the Warden. Upper starts keep their catch-up picks.
+	if cleared == 3 and not start:
+		cleared_floor = cleared
+		pending = 1
+		offers = [TRAIL, COLLAPSE, FREEZE]
+		g.state = "clone_growth"
+		return
+	if cleared % g.TOWER_SPAN != 0: return
 	cleared_floor = cleared
 	in_vault = not start
 	vault.reset()
@@ -462,7 +470,10 @@ func draw(g):
 	g.draw_menu_backdrop()
 	var en: bool = g.options84.english
 	g.MoonUI.heading(g, 91, "Clone Awakening" if en else "분신 각성", 36)
-	g.centered(137, ("Floor %d cleared" if en else "%d층 돌파") % (cleared_floor - (pending - 1) * g.TOWER_SPAN), 19, Color("c8bfdf"))
+	var subtitle := ("Floor %d cleared" if en else "%d층 돌파") % (cleared_floor - (pending - 1) * g.TOWER_SPAN)
+	if cleared_floor == 3:
+		subtitle = "Choose a swap effect for this climb" if en else "3층 돌파 · 이번 등반에서 교대할 때 발동할 능력을 고르세요"
+	g.centered(137, subtitle, 19, Color("c8bfdf"))
 	var focus: = 0
 	for i in offers.size():
 		if g.button_hot(rect(i)): focus = i

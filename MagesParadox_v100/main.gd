@@ -2178,7 +2178,7 @@ func step(dt, combat_seconds: float = -1.0):
 		bloom.update(self, dt)
 		for spell in spells:
 			spell.clock -= dt
-			if spell.clock <= 0.0:
+			if spell.clock <= 0.0 and not first_climb.holding_first_cast(self):
 				spell.clock = cast_period85(int(spell.power))
 				cast(spell)
 	update_time_double(dt)
@@ -3015,7 +3015,8 @@ func begin_time_double(landing: Vector2 = Vector2.INF):
 		enemy.last_element = element
 		if not crossing_fx:
 			add_player_visual(enemy.p - Vector2(0, 12), element, "impact", 30.0, 0.25)
-	var opening_combo: = guided and player != origin
+	var opening_combo := guided and player != origin and hits > 0
+	var earned_charge := player != origin and not started_locked and rhythm.pierce(self, hits)
 	var bounces: = rhythm.discharge(self, origin, end, hits, element, power, bonus)
 	swap_path.recent = hits
 	swap_path.recent_time = swap_path.RECENT_DURATION
@@ -3027,7 +3028,7 @@ func begin_time_double(landing: Vector2 = Vector2.INF):
 		if endless_mode and replay_id < 0: tower_echo.release(self, origin, end, power)
 		altar.after_burst(self)
 	else:
-		echo_charge = ECHO_CAPACITY if opening_combo else mini(ECHO_CAPACITY, echo_charge + hits + loop_hits)
+		echo_charge = ECHO_CAPACITY if opening_combo or earned_charge else mini(ECHO_CAPACITY, echo_charge + hits + loop_hits)
 		if echo_charge == ECHO_CAPACITY: charged_slot = echo_slot
 	treats.collect(self, origin, end)
 	if exit_open and player != origin: portal_guide.collect(self, origin, end, width)
@@ -10169,7 +10170,7 @@ func setting_rows84() -> Array:
 		0: return [["mode", "화면 모드", "창모드 / 독점 전체화면 / 테두리 없는 전체화면"], ["resolution", "창모드 해상도", "화면 크기에 맞게 자동 축소될 수 있습니다"], ["english", "언어 / Language", "한국어 · English"]]
 		1: return [["particles", "전투 입자 수", "명중 및 궁극기 입자 밀도"], ["fog", "환경 안개", "던전 내부의 부드러운 안개"], ["glow", "추가 발광 / 섬광", "명중 화면 섬광과 상호작용 오브젝트 발광"], ["spell_opacity", "내 스킬 이펙트", "0%면 내 주문과 궁극기가 숨겨져요. 적 공격은 그대로 보여요."]]
 		2: return [["master", "전체 볼륨", "전체 사운드 크기"], ["music", "배경음악", "던전 배경음악"], ["sfx", "효과음", "모든 효과음"], ["repeat_sfx", "반복 효과음", "일반 공격 · 명중 · 동전"]]
-		_: return [["numbers", "피해 숫자 표시", "전투 중 피해 및 획득 숫자"], ["hitstop", "히트스톱", "치명타와 궁극기의 순간 감속"], ["hints", "전투 단서", "전투 중 조작과 위험 표시"], ["tutorial", "첫 등반 안내", "첫 판에만 분신 사용법을 배워요 · 3층, 6층, 9층"], ["shake", "화면 흔들림", "치명타 및 궁극기 카메라 흔들림"]]
+		_: return [["numbers", "피해 숫자 표시", "전투 중 피해 및 획득 숫자"], ["hitstop", "히트스톱", "교대 적중과 궁극기 등의 순간 감속"], ["hints", "전투 단서", "전투 중 조작과 위험 표시"], ["tutorial", "첫 등반 안내", "첫 판에만 분신 사용법을 배워요 · 3층, 6층, 9층"], ["shake", "화면 흔들림", "교대 적중과 궁극기 등의 화면 흔들림"]]
 
 func setting_value84(key84: String) -> String:
 	match key84:

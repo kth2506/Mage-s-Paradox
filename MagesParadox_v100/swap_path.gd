@@ -453,6 +453,9 @@ func projected_charge(g) -> int:
 	if not enabled or g.double_recharge > 0: return 0
 
 	if aiming and g.double_active: return 0
+	if g.double_active and not g.seal_locked and g.echo_charge < g.ECHO_CAPACITY:
+		var remaining: int = g.rhythm.goal(g) - g.rhythm.pierced
+		if remaining > 0 and hits >= remaining: return g.ECHO_CAPACITY - g.echo_charge
 	return hits + (g.star_loop.preview if g.double_active else 0)
 
 func mark_shots(g):

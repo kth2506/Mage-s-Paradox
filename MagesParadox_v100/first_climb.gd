@@ -51,6 +51,28 @@ func begin(g):
 	inaugural = g.tower_floor() == 1 and int(g.meta.runs) == 0 and not g.meta.lessons.has("started") and not g.meta.lessons.has("seal_lens")
 	g.meta.lessons.started = true
 
+	if opening(g) and not g.double_active:
+		place_partner(g)
+		if partner: g.floor_intro = 0.0
+
+func place_partner(g):
+	var spot: Vector2 = g.double_landing()
+	if g.player.distance_to(spot) >= 64 and g.enemies.any( func(e): return g.swap_path.crosses(e, g.player, spot, false, 6.0 * g.training.rank("width"))):
+		g.double_position = spot
+		g.double_faces_left = spot.x > g.player.x
+		g.double_shot_clock = 1.6
+		g.double_active = true
+		g.add_player_visual(spot, 1, "cast", 55, 0.4)
+		g.sfx("cast")
+		partner = true
+		rest = 0
+		prompt = "swap"
+		age = 0
+
+func holding_first_cast(g) -> bool:
+	# Give a new player a short chance to hit the line before auto-fire does.
+	return partner and g.elapsed < 1.6 and opening(g)
+
 func eligible(g) -> bool:
 	return inaugural and g.tower_floor() <= 9 and g.endless_mode and g.replay_id < 0 and g.options84.tutorial and g.options84.hints
 
@@ -124,18 +146,7 @@ func opening_step(g, dt: float) -> bool:
 		partner = false
 		return false
 	if not g.double_active and not g.swap_path.directing and g.elapsed >= 3.0 and g.touch.finger < 0 and not blocked(g):
-		var spot: Vector2 = g.double_landing()
-		if g.player.distance_to(spot) >= 64 and g.enemies.any( func(e): return g.swap_path.crosses(e, g.player, spot, false, 6.0 * g.training.rank("width"))):
-			g.double_position = spot
-			g.double_faces_left = spot.x > g.player.x
-			g.double_shot_clock = 1.4
-			g.double_active = true
-			g.add_player_visual(spot, 1, "cast", 55, 0.4)
-			g.sfx("cast")
-			partner = true
-			rest = 0
-			prompt = "swap"
-			age = 0
+		place_partner(g)
 
 	return g.level == 1 and g.kills > 0 and (partner or not g.double_active)
 

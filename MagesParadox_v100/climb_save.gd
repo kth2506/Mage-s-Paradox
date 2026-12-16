@@ -92,6 +92,7 @@ const LIVE: = {
 	"altar": "crossed time_left",
 	"clone_growth": "explosions shards",
 	"clone_growth.vault": "climbing pos",
+	"rhythm": "pierced",
 	"first_climb": "showcase_left showcase_slot showcase_power old_radius partner returning first_trail finish_left reveal_left trail_from trail_to trail_element beats prompt age rest retry_at hammer_tries show_result cheapest affordable",
 	"pure_surge": "element power center flight wait_left",
 	"ult_traits": "patches ages clock well past shade glint contact blocks exchanged",

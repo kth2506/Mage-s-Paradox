@@ -13,6 +13,19 @@ func run():
 	root.add_child(g)
 	g.set_process(false)
 	g.rng.seed = 42
+	for id in g.ACTIVE_ULTIMATES:
+		g.meta.lessons.clear()
+		g.restart(true, false, false, false, 0, id)
+		assert(g.first_climb.partner and g.double_active)
+		for i in 36: g._process(1.0 / 30.0)
+		assert(g.first_climb.prompt == "swap" and g.kills == 0)
+		g.begin_time_double()
+		assert(g.swap_hits == 3 and g.twin.full and g.first_climb.returning)
+		assert(g.rhythm.pierced == 2)
+	g.meta.lessons.clear()
+	g.restart(true)
+	for i in 100: g._process(1.0 / 30.0)
+	assert(not g.first_climb.holding_first_cast(g) and g.kills > 0)
 	for key in ["archipelago_unlocked", "spire_unlocked", "tower_crowned", "dream_crowned", "sky_crowned"]:
 		g.meta[key] = true
 	var first = g.title_menu.first_spell
@@ -45,6 +58,7 @@ func run():
 		assert(g.state == "first_spell" and first.route == route)
 		first.start_climb(g)
 		assert(g.tower_floor() == 1 + route * 30)
+	await check_swaps(g)
 	g.restart(true)
 	assert(g.crowd.mob_health(1, "Rat", false) == 28)
 	assert(g.crowd.mob_health(1, "Rat", true) == 70)
@@ -75,7 +89,20 @@ func run():
 		await process_frame
 		g.interact83()
 		if n == 3:
-			assert(g.tower_floor() == 4 and g.state == "play")
+			assert(g.tower_floor() == 4 and g.state == "clone_growth")
+			var growth = g.clone_growth
+			assert(growth.offers == [growth.TRAIL, growth.COLLAPSE, growth.FREEZE])
+			g.queue_redraw()
+			await process_frame
+			await process_frame
+			g.climb_save.resume_run(g)
+			assert(g.state == "clone_growth" and growth.pending == 1)
+			growth.claim(g, 1)
+			assert(g.state == "play" and growth.ranks.has(growth.COLLAPSE))
+			growth.milestone(g, 3)
+			assert(growth.pending == 0)
+			g.climb_save.resume_run(g)
+			assert(g.state == "pause" and growth.ranks.has(growth.COLLAPSE))
 			continue
 		var v = g.clone_growth.vault
 		assert(v.climbing and g.tower_floor() == n)
@@ -119,3 +146,49 @@ func run():
 		assert(g.state == "pause" and g.clone_growth.offers.is_empty())
 	print("PASS climb")
 	quit()
+
+func check_swaps(g):
+	g.restart(true, false, false, false, 0, 0)
+	assert(g.enemies.size() == 3)
+	g.double_active = true
+	g.double_position = g.double_landing()
+	for foe in g.enemies:
+		assert(g.swap_path.crosses(foe, g.player, g.double_position, false))
+	var before: Array = g.mastery(g.spells)
+	g.begin_time_double()
+	assert(g.swap_hits == 3 and g.twin.full and g.twin.rush.active)
+	assert(g.hit_pause81 > 0.04 and g.impact_pulse > 0)
+	assert(g.rhythm.pierced == 2 and g.rhythm.prize_left > 0)
+	var el: int = g.spells[0].element
+	assert(g.mastery(g.spells)[el] == before[el] + 1)
+	g.queue_redraw()
+	await process_frame
+	await process_frame
+	assert(g.climb_save.capture(g))
+	g.climb_save.resume_run(g)
+	assert(g.rhythm.pierced == 2 and not g.rhythm.pierce(g, 3))
+	assert(g.mastery(g.spells)[el] == before[el] + 1)
+	g.restart(true)
+	g.enemies.clear()
+	g.double_active = true
+	g.double_position = g.player + Vector2.RIGHT * 140
+	g.begin_time_double()
+	assert(g.rhythm.pierced == 0 and g.hit_pause81 == 0)
+	g.options84.hitstop = false
+	g.options84.shake = false
+	g.options84.glow = false
+	g.double_recharge = 0
+	g.spawn_enemy(false)
+	g.enemies.back().p = g.player.lerp(g.double_position, 0.5)
+	g.begin_time_double()
+	assert(g.rhythm.pierced == 1 and g.hit_pause81 == 0 and g.impact_pulse == 0)
+	g.options84.hitstop = true
+	g.options84.shake = true
+	g.options84.glow = true
+	assert(g.rhythm.pierce(g, 1) and g.shield_hp == 8)
+	assert(not g.rhythm.pierce(g, 5) and g.shield_hp == 8)
+	for n in [4, 7, 10, 13, 31]:
+		g.endless_round = n
+		g.enter_endless_round()
+		assert(g.rhythm.pierced == 0)
+		assert(g.rhythm.goal(g) == {4:4, 7:6, 10:8, 13:0, 31:0}[n])

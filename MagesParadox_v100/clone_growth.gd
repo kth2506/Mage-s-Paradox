@@ -162,6 +162,13 @@ const EVOLUTIONS := [
 	[BLINK, LINK + 7, "귀환 폭발", "Backdraft", "2.6초 안에 출발점으로 다시 교대하면 폭발", "Swap back within 2.6s to detonate your mark"],
 	[SPAWN, LINK + 2, "분신 군단", "Echo Legion", "교대 3회마다 착지점에 7초간 추가 사수 소환", "Every third swap posts a gunner for 7s"]
 ]
+# Each row joins two evolution owners. No separate unlock is stored.
+const LINKS := [
+	[LINK, BLINK, "균열 역류", "Rift Reflux", "벽이 사라지기 전에 귀환하면 벽 전체가 폭발", "Return before the wall fades to detonate its length"],
+	[TRAIL, COLLAPSE, "서리 추격", "Frost Pursuit", "교대 후 첫 빙하 균열에 잔상과 쌍둥이가 추가 사격", "First shatter per swap fires a bonus twin volley"],
+	[FEED, SAVE, "생명의 별", "Vital Star", "핏빛 공명으로 회복할 때 반격용 별 1개 충전", "Blood Pact healing stores one counter star"],
+	[MIRROR, SPAWN, "군단 합창", "Legion Choir", "궁극기 중 교대하면 고정 사수도 모든 주문 복제", "Swap during an ultimate to echo all spells from the gunner"]
+]
 const PAIRS: = [
 	[TWIN, LINK, "삼각형으로 이어지는 광선", "Triangle of beams"],
 	[TWIN, COLLAPSE, "세 변에서 폭발 12번", "12 blasts on three edges"],
@@ -218,8 +225,10 @@ func draw_cues(g):
 	for key in cues:
 		var cue: Dictionary = cues[key]
 		var alpha := 1.0 - smoothstep(0.55, 0.86, cue.age)
-		var ink := Color(Preview.palette(self, key), alpha)
-		var label: String = recipe(key)[3 if g.options84.english else 2] + cue.suffix
+		var combo: bool = cue.has("link")
+		var ink := Color(Preview.AMBER if combo else Preview.palette(self, key), alpha)
+		var data: Array = cue.link if combo else recipe(key)
+		var label: String = data[3 if g.options84.english else 2] + cue.suffix
 		if cue.hits > 1: label += " ×%d" % cue.hits
 		var offset := Vector2(-g.font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x / 2, -88 - 23 * row - 22 * cue.age)
 		g.upright98(cue.point)
@@ -247,6 +256,29 @@ func match_for(id: int) -> Array:
 		if id == pair[1] and ranks.has(pair[0]): return pair
 	return []
 
+func link_for(id: int) -> Array:
+	var pair := recipe(id)
+	if pair.is_empty(): return []
+	for link in LINKS:
+		if pair[0] == link[0] or pair[0] == link[1]: return link
+	return []
+
+func companion(id: int) -> int:
+	var link := link_for(id)
+	return -1 if link.is_empty() else partner_id(link, recipe(id)[0])
+
+func advances_link(id: int) -> bool:
+	var other := companion(id)
+	return other >= 0 and not ranks.has(id) and active(other)
+
+func signal_link(g, owner: int, point: Vector2):
+	var link := link_for(owner)
+	var key: String = link[3]
+	activations[key] = activations.get(key, 0) + 1
+	if not g.options84.skill_fx: return
+	cues[key] = {"point": point, "age": 0.0, "hits": 1, "suffix": "", "link": link}
+	g.sfx("fusion")
+
 func deal(g):
 	offers.clear()
 	var pool: = []
@@ -261,9 +293,13 @@ func deal(g):
 		var slots := 2
 		if matches.is_empty():
 			slots = 1
-			matches = pool.filter(func(id): return not match_for(id).is_empty())
+			matches = pool.filter(advances_link)
+			if matches.is_empty(): matches = pool.filter(func(id): return not match_for(id).is_empty())
 		for i in mini(slots, matches.size()):
-			var pick: int = matches.pop_at(g.rng.randi_range(0, matches.size() - 1))
+			var preferred := matches.filter(advances_link)
+			var choices := matches if preferred.is_empty() else preferred
+			var pick: int = choices[g.rng.randi_range(0, choices.size() - 1)]
+			matches.erase(pick)
 			offers.append(pick)
 			pool.erase(pick)
 	while offers.size() < 3 and not pool.is_empty():
@@ -320,6 +356,7 @@ func cross_frozen(g, e: Dictionary) -> bool:
 	return true
 
 func on_swap(g, a: Vector2, b: Vector2):
+	styles.frost_ready = styles.allowed(g) and active(TRAIL) and active(COLLAPSE)
 	styles.swap(g, a, b)
 	if ranks.has(SHIELD): g.shield_hp = maxf(g.shield_hp, 12)
 	if ranks.has(FEED):
@@ -333,6 +370,11 @@ func on_swap(g, a: Vector2, b: Vector2):
 		var casts := 0
 		for spell in g.spells:
 			if fire(g, g.double_position, 0.45, spell): casts += 1
+		if styles.guard_left > 0 and styles.allowed(g) and active(SPAWN):
+			var volley := false
+			for spell in g.spells:
+				if fire(g, styles.guard_pos, 0.3, spell): volley = true
+			if volley: signal_link(g, MIRROR, styles.guard_pos)
 		if casts > 0: signal_evolution(g, MIRROR, g.double_position, " ×%d" % casts)
 	if ranks.has(FREEZE):
 		for e in g.enemies:
@@ -549,6 +591,10 @@ func tick(g, dt: float):
 				if cross_frozen(g, e):
 					signal_evolution(g, COLLAPSE, e.p)
 					e.freeze = 0.0
+					if styles.frost_ready and trail_left > 0 and styles.allowed(g):
+						styles.frost_ready = false
+						var fired := fire(g, trail_pos, 0.65)
+						if fire(g, twin_pos(g), 0.65) or fired: signal_link(g, TRAIL, point)
 				if e.hp > 0: g.training.strike(g, e, g.spell_damage(g.echo_spell()) * 0.6)
 	if trail_left > 0:
 		trail_delay -= dt
@@ -666,6 +712,18 @@ func pause_row(g):
 		g.draw_texture_rect_region(g.UPGRADE_PIXEL_ICONS, box.grow(-2), g.icon_cell(icon(g, id)))
 		if box.has_point(g.ui_cursor.position):
 			var hint := route_hint(g, id)
+			var link := link_for(id)
+			if active(id) and not link.is_empty():
+				var en: bool = g.options84.english
+				var title: String = link[3 if en else 2]
+				var detail: String = link[5 if en else 4]
+				if active(companion(id)):
+					title += (" · %d triggers" if en else " · 발동 %d회") % activations.get(link[3], 0)
+				else:
+					title = "+ " + recipe(companion(id))[3 if en else 2] + " → " + title
+				g.cute_panel(Rect2(437, 502, 406, 66), Color("16182f"), Preview.AMBER, 14, 1)
+				g.text_center_fit(Vector2(640, 528), title, 382, 18, Preview.AMBER)
+				g.text_center_fit(Vector2(640, 552), detail, 382, 16, Color.WHITE)
 			var extra := 22 if not hint.is_empty() else 0
 			g.cute_panel(Rect2(start - Vector2(157, 108 + extra), Vector2(314, 88 + extra)), Color("16182f"), COLORS[id % 5], 14, 1)
 			g.text_center_fit(start - Vector2(0, 84 + extra), name_for(g, id), 300, 18, Preview.palette(self, id))
@@ -738,4 +796,13 @@ func draw(g):
 		var action: = ("Upgrade" if en else "강화") if ranks.has(id) else ("Learn" if en else "획득")
 		if not ranks.has(id) and not evolution(id).is_empty(): action = "Evolve" if en else "진화"
 		g.text_center_at(Vector2(x, 564), ("%d   " % (i + 1) if not g.touch.enabled else "") + action, 19, Color("231e38"))
+	if cleared_floor == 9 and pending == 1:
+		var first := evolution(offers[0])
+		if not first.is_empty():
+			var link := link_for(first[0])
+			var idx := 3 if en else 2
+			var route: String = first[idx] + " + " + recipe(companion(first[0]))[idx] + "  →  " + link[idx]
+			g.cute_panel(Rect2(320, 622, 640, 80), Color("18162f"), Color(Preview.AMBER, 0.6), 16, 1)
+			g.text_center_fit(Vector2(640, 654), ("Next link · " if en else "다음 연계 · ") + route, 608, 20, Preview.AMBER)
+			g.text_center_fit(Vector2(640, 682), link[5 if en else 4], 608, 17, Color.WHITE)
 	if pending > 1: g.centered(645, ("Picks left   %d" if en else "남은 선택   %d회") % pending, 21, Color("ffe1a4"))

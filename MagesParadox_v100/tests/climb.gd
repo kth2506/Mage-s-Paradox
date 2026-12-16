@@ -191,6 +191,7 @@ func run():
 	await check_golem(g)
 	await check_evolutions(g)
 	await check_clone_styles(g)
+	await check_evolution_links(g)
 	await check_runes(g)
 	await check_sequences(g)
 	await check_summits(g)
@@ -1541,4 +1542,72 @@ func check_clone_styles(g):
 	g.seal_locked = true
 	s.tick(g, 0.1)
 	assert(s.guard_left == 0 and s.line_left == 0)
+	g.restart(true)
+
+func check_evolution_links(g):
+	var c = g.clone_growth
+	for pair in c.EVOLUTIONS:
+		g.restart(true)
+		c.acquire(g, pair[0])
+		c.acquire(g, pair[1])
+		var other: int = c.companion(pair[1])
+		assert(c.companion(other) == pair[0])
+		for floor_no in [30, 60]:
+			g.endless_round = floor_no
+			g.enter_endless_round()
+			c.milestone(g, floor_no)
+			var id: int = c.offers[0]
+			assert(c.advances_link(id) and c.recipe(id)[0] == other)
+			assert(c.offers.find(c.offers[1]) == 1 and c.offers.find(c.offers[2]) == 2)
+			c.claim(g, 0)
+			assert(c.active(other) == (floor_no == 60))
+		g.climb_save.resume_run(g)
+		assert(c.active(other) and c.active(pair[0]))
+
+	g.restart(true)
+	g.state = "play"
+	g.double_active = true
+	g.enemies.clear()
+	g.spawn_enemy(false)
+	var foe = g.enemies[0]
+	var a: Vector2 = g.player
+	var b := a + Vector2.RIGHT * 300
+	g.double_position = b
+	foe.hp = 10000
+	foe.p = b
+	var s = c.styles
+	for id in [c.LINK, c.BLINK, c.TRAIL, c.COLLAPSE, c.SAVE, c.FEED, c.MIRROR, c.SPAWN]:
+		c.acquire(g, id)
+		c.acquire(g, c.recipe(id)[1])
+	# A late return still explodes locally, but cannot hit the far end.
+	s.swap(g, a, b)
+	s.tick(g, 2.1)
+	s.swap(g, b, a)
+	assert(foe.hp == 10000 and not c.activations.has("Rift Reflux"))
+	s.swap(g, a, b)
+	s.swap(g, b, a)
+	assert(foe.hp < 10000 and c.activations["Rift Reflux"] == 1)
+	foe.p = a + Vector2.RIGHT * 30
+	g.hp = g.max_hp - 10
+	s.drain(g, foe)
+	assert(c.stored == 1 and c.activations["Vital Star"] == 1)
+	s.drain(g, foe)
+	assert(c.stored == 1)
+	g.spells[0].shape = "Bolt"
+	g.ult_fx = 1
+	s.swaps = 2
+	c.swapped(b)
+	c.on_swap(g, b, a)
+	assert(c.activations["Legion Choir"] == 1)
+	for i in 10: c.tick(g, 0.03)
+	assert(c.activations["Frost Pursuit"] == 1 and not s.frost_ready)
+	g.queue_redraw()
+	await process_frame
+	await process_frame
+	assert(g.climb_save.capture(g))
+	g.climb_save.resume_run(g)
+	for link in c.LINKS: assert(c.activations[link[3]] == 1)
+	g.seal_locked = true
+	c.on_swap(g, a, b)
+	for link in c.LINKS: assert(c.activations[link[3]] == 1)
 	g.restart(true)

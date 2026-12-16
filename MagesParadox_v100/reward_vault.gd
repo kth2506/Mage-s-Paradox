@@ -96,6 +96,8 @@ func draw_stairs(g):
 	var pair: Array = growth.evolution(reward)
 	if not pair.is_empty() and growth.ranks.get(reward) == 1:
 		result = ("Evolved · " if en else "진화 완료 · ") + pair[3 if en else 2]
+		if growth.active(growth.companion(reward)):
+			result = ("Linked · " if en else "연계 완성 · ") + growth.link_for(reward)[3 if en else 2]
 	g.text_center_fit(Vector2(640, 609), result + "  ·  " + label, 526, 23, GOLD)
 	g.centered(643, "Walk up or tap the moon" if en else "W / ↑ 로 올라가거나 달을 눌러 이동하세요", 18, Color("e7e3ff"))
 
@@ -281,6 +283,15 @@ func draw(g):
 			g.text_center_fit(Vector2(1095, 173), "Q · Change form" if en else "Q · 주문 형태 변경", 180, 16, GOLD)
 	if lift == 0:
 		var choice: int = c.offers[selected]
+		if c.advances_link(choice):
+			var link: Array = c.link_for(choice)
+			var caption_link: String = ("Link · " if en else "연계 · ") + link[3 if en else 2]
+			if c.evolution(choice).is_empty(): caption_link += "  3/4"
+			else: caption_link += "  4/4"
+			var center_x := 640 if shortcut else 1011
+			g.cute_panel(Rect2(center_x - 179, 54, 358, 100), Color("14112dee"), GOLD, 18, 2)
+			g.text_center_fit(Vector2(center_x, 96), caption_link, 336, 22, GOLD)
+			g.text_center_fit(Vector2(center_x, 130), link[5 if en else 4], 336, 16, Color.WHITE)
 		var tint: Color = c.Preview.palette(c, choice)
 		g.cute_panel(Rect2(256, 562, 768, 151), Color("17132ff2"), tint, 20, 2)
 		c.Preview.draw(g, Vector2(430, 637), choice, true)
@@ -306,6 +317,7 @@ func draw(g):
 		var title: String = c.name_for(g, id)
 		if not c.ranks.has(id) and not c.evolution(id).is_empty(): title = ("Evolve · " if en else "진화 · ") + title
 		g.cute_panel(Rect2(p.x - 141, 225, 282, 40), Color("191633"), GOLD if hot else color, 14, 2)
+		if c.advances_link(id): title = ("Link · " if en else "연계 · ") + c.name_for(g, id)
 		g.text_center_fit(Vector2(p.x + 10, 252), title, 222, 20, GOLD if hot else color)
 		if not g.touch.enabled: Page.key(g, Vector2(p.x - 117, 245), str(i + 1), hot)
 		g.draw_texture_rect(g.GLOW_ART, Rect2(p - Vector2(112, 125), Vector2(224, 211)), false, Color(color, 0.74 if hot else 0.26))

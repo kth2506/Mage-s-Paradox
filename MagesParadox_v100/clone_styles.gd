@@ -10,6 +10,7 @@ const DRAIN_RANGE := 140.0
 const VIOLET := Color("ca99ff")
 const FLAME := Color("ff986b")
 const JADE := Color("6afcd9")
+var frost_ready := false
 var line_left := 0.0
 var pulse := 0.0
 var line_a := Vector2.ZERO
@@ -23,6 +24,7 @@ var guard_clock := 0.0
 var guard_pos := Vector2.ZERO
 
 func clear():
+	frost_ready = false
 	line_left = 0
 	return_left = 0
 	drain_cd = 0
@@ -38,12 +40,25 @@ func drain(g, enemy: Dictionary):
 	var before: float = g.hp
 	g.heal(4.0 * g.sustain_factor())
 	drain_cd = 2.0
+	var c = g.clone_growth
+	if g.hp > before and c.active(c.FEED) and c.stored < c.BANK_CAP:
+		c.stored += 1
+		c.signal_link(g, c.FEED, g.double_position)
 	g.clone_growth.signal_evolution(g, g.clone_growth.SAVE, g.player, " +%s" % snappedf(g.hp-before, 0.1))
 	g.add_player_visual(g.player, 3, "impact", 55, 0.3)
 
 func swap(g, a: Vector2, b: Vector2):
 	if not allowed(g) or a.is_equal_approx(b): return
 	var c = g.clone_growth
+	# Resolve against the previous wall before replacing it with the return path.
+	if line_left > 0 and return_left > 0 and b.distance_to(anchor) <= RETURN_RADIUS:
+		var damage: float = g.spell_damage(g.echo_spell()) * 1.2
+		for e in g.enemies:
+			if e.hp <= 0: continue
+			var near := Geometry2D.get_closest_point_to_segment(e.p, line_a, line_b)
+			if near.distance_to(e.p) <= WIDTH + e.r: g.training.strike(g, e, damage)
+		for i in 6: g.add_player_visual(line_a.lerp(line_b, i / 5.0), 0, "field", WIDTH, 0.34)
+		c.signal_link(g, c.LINK, line_a.lerp(line_b, 0.5))
 	if c.active(c.LINK):
 		line_a = a
 		line_b = b
@@ -74,6 +89,7 @@ func swap(g, a: Vector2, b: Vector2):
 func tick(g, dt: float):
 	drain_cd = maxf(0, drain_cd-dt)
 	if not allowed(g):
+		frost_ready = false
 		line_left = 0
 		return_left = 0
 		guard_left = 0
@@ -117,6 +133,8 @@ func draw(g):
 	if return_left > 0:
 		var ready: bool = g.double_position.distance_to(anchor) <= RETURN_RADIUS
 		var tint := JADE if ready else FLAME
+		if line_left > 0:
+			d.draw_arc(anchor, RETURN_RADIUS + 6, -PI/2, -PI/2 + TAU*line_left/LINE_TIME, 48, VIOLET, 4)
 		d.draw_circle(anchor, RETURN_RADIUS, Color(FLAME, 0.12))
 		d.draw_arc(anchor, RETURN_RADIUS, -PI/2, -PI/2+TAU*return_left/RETURN_TIME, 48, tint, 4)
 		for j in 8:

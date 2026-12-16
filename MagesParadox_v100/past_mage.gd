@@ -31,6 +31,13 @@ const ROSE: = Color("ff939f")
 const LIMIT: = 10.0
 var duel: = -1
 var inherited: = -1
+var chosen := -1
+var skin := 0
+# The current climb and the previous climb must survive checkpoints independently.
+var best_count := 0
+var best_angle := 0.0
+var recalled_count := 0
+var recalled_axis := Vector2.RIGHT
 var damage_at_start := -1.0
 var flawless := false
 var legacy_casts: = 0
@@ -69,7 +76,7 @@ func offered(g) -> bool:
 	return not teamed and duel < 0 and reunion > 0 and inherited < 0 and g.state in ["play", "memory_room"] and not g.room_clear and not g.seal_locked and not g.exit_open and not g.boss_spawned
 
 func prize() -> int:
-	return strongest(build)
+	return chosen if chosen >= 0 and chosen < build.size() else strongest(build)
 
 func strongest(spells: Array) -> int:
 	var slot: = 0
@@ -85,6 +92,8 @@ func draw_invitation(g):
 	var title: String = ("F%d · Memory Room" if en else "%d층 기억의 방에서 다시 만나자") % g.tower_floor()
 	var name_text: String = g.ELEMENTS[el] + " " + spell.shape if en else g.atelier.NAMES[el][g.ATTACK_TYPES.find(spell.shape)]
 	var detail: String = ("Team up or duel for %s Lv.%d" if en else "협력하거나 결투에서 이겨 %s Lv.%d 계승") % [name_text, spell.power]
+	if g.spells.size() > 1:
+		detail = ("Team up or duel for one of %d spells" if en else "협력하거나 결투에서 이겨 주문 %d개 중 하나를 계승하세요") % g.spells.size()
 	var p: = Vector2(341, 120)
 	g.draw_target.draw_texture_rect(g.SOFT81, Rect2(p - Vector2.ONE * 70, Vector2.ONE * 140), false, Color(GOLD, 0.38))
 	g.draw_target.draw_texture_rect_region(g.MOON_MAGE, Rect2(p - Vector2(54, 43), Vector2(102, 86)), g.MAGE_REGIONS[0], Color(1.75, 1.35, 0.68, 0.94))
@@ -152,7 +161,13 @@ func on_swap(g, a: Vector2, b: Vector2, charged: bool):
 		else:
 			sidestep(g, a, b)
 			# Counter the old landing after a visible wind-up. Move to line up the return.
-			hazard = {"field": true, "counter": true, "age": 0.0, "center": b, "el": build[prize()].element, "radius": 78.0}
+			var spell := build[prize()]
+			hazard = {"field": true, "counter": true, "age": 0.0, "center": b, "el": spell.element, "radius": 78.0}
+			if g.state == "memory_room":
+				hazard.shape = spell.shape
+				hazard.axis = recalled_axis
+				pose = 0.3
+				next = prize()
 			cooldown = 1.1
 			g.double_recharge = minf(g.double_recharge, 0.55)
 			g.sfx("snap")
@@ -198,8 +213,25 @@ func tick_inherited(g, dt: float):
 
 func in_field(pos: Vector2, margin := 0.0) -> bool:
 	if not hazard.get("field", false): return false
-	var delta: Vector2 = (pos - hazard.center).abs()
-	return delta.x + delta.y <= hazard.radius + margin
+	var delta: Vector2 = pos - hazard.center
+	match hazard.get("shape", ""):
+		"Bolt":
+			if recalled_count > 0:
+				return absf(delta.dot(hazard.axis)) <= BEAM_LENGTH + margin and absf(delta.cross(hazard.axis)) <= BEAM_WIDTH + margin
+		"Orbit":
+			for center in counter_orbs():
+				if pos.distance_to(center) <= ORB_RADIUS + margin: return true
+			return false
+	return absf(delta.x) + absf(delta.y) <= hazard.radius + margin
+
+const BEAM_LENGTH := 88.0
+const BEAM_WIDTH := 33.0
+const ORB_RADIUS := 42.0
+
+func counter_orbs() -> Array[Vector2]:
+	var center: Vector2 = hazard.center
+	var wing: Vector2 = hazard.axis.orthogonal() * 81
+	return [center - wing, center, center + wing]
 
 func guide_goal(g) -> Vector2:
 	if duel < 0 or not g.double_active or not g.options84.hints or g.swap_path.aiming:
@@ -212,8 +244,9 @@ func guide_goal(g) -> Vector2:
 		goals.append(point + ray * scale)
 	if danger:
 		# Include short escapes when the rival backs into a wall.
-		for i in 8:
-			goals.append(hazard.center + Vector2.from_angle(i * PI / 4) * (hazard.radius + 18))
+		for distance in [72, 100, 146, 175]:
+			for i in 24:
+				goals.append(hazard.center + Vector2.from_angle(i * TAU / 24) * distance)
 	var best := Vector2.INF
 	for goal in goals:
 		if in_field(goal, 12) or not room.walkable(g, goal, 14): continue
@@ -326,22 +359,34 @@ func draw_hazard(g):
 	var t: float = hazard.age
 	if hazard.field:
 		var p: Vector2 = hazard.center
-		var corners: = PackedVector2Array()
-		for i in 4:
-			var v: = Vector2.from_angle(i * PI / 2) * float(hazard.radius)
-			corners.append(p + v)
-		d.draw_colored_polygon(corners, Color(c, 0.15 + 0.22 * t / FIELD_TIME))
-		corners.append(corners[0])
-		d.draw_polyline(corners, Color("36142c"), 6)
-		d.draw_polyline(corners, ROSE, 2)
-		for i in 4:
-			var at: = corners[i].lerp(p, t / FIELD_TIME)
-			g.twin.star(d, at, 8, c.lightened(0.5))
+		var shape: String = hazard.get("shape", "Field")
+		var fill := Color(c, 0.15 + 0.22 * t / FIELD_TIME)
+		if shape == "Orbit":
+			for center in counter_orbs():
+				d.draw_circle(center, ORB_RADIUS, fill)
+				d.draw_circle(center, ORB_RADIUS, Color("36142c"), false, 6)
+				d.draw_circle(center, ORB_RADIUS, ROSE, false, 2)
+				g.twin.star(d, center + Vector2.from_angle(t * TAU / FIELD_TIME) * ORB_RADIUS, 8, c.lightened(0.5))
+		else:
+			var corners := PackedVector2Array()
+			if shape == "Bolt" and recalled_count > 0:
+				var ray: Vector2 = hazard.axis * BEAM_LENGTH
+				var edge: Vector2 = hazard.axis.orthogonal() * BEAM_WIDTH
+				corners = PackedVector2Array([p-ray-edge, p+ray-edge, p+ray+edge, p-ray+edge])
+			else:
+				for i in 4: corners.append(p + Vector2.from_angle(i * PI / 2) * float(hazard.radius))
+			d.draw_colored_polygon(corners, fill)
+			corners.append(corners[0])
+			d.draw_polyline(corners, Color("36142c"), 6)
+			d.draw_polyline(corners, ROSE, 2)
+			for i in 4:
+				var at := corners[i].lerp(p, t / FIELD_TIME)
+				g.twin.star(d, at, 8, c.lightened(0.5))
 		if hazard.get("counter", false):
 			var ring := ROSE if in_field(g.player) else Color("80ffe2")
 			d.draw_arc(p, 23, 0, TAU, 40, Color("191328"), 7, true)
 			d.draw_arc(p, 23, -PI / 2, TAU * (1.0 - t / FIELD_TIME) - PI / 2, 40, ring, 4, true)
-		g.draw_skill_icon(p, hazard.el, "Field", 30)
+		g.draw_skill_icon(p, hazard.el, shape, 30)
 	else:
 		for i in 3:
 			var at: = orbit_at(t, i)
@@ -423,6 +468,12 @@ func hud(g):
 		g.draw_hud_resource(Rect2(box.position + Vector2(36, 24), Vector2(94, 3)), meter, GOLD)
 
 func begin_run(game):
+	chosen = -1
+	skin = 0
+	best_count = 0
+	best_angle = 0
+	recalled_count = 0
+	recalled_axis = Vector2.RIGHT
 	legacy_casts = 0
 	legacy_damage = 0
 	legacy_kills = 0
@@ -441,6 +492,14 @@ func begin_run(game):
 	if not record is Dictionary or not record.get("build") is Array: return
 	fallen = record.has("floor") and not record.get("retired", false) and not record.get("won", false)
 	floor_number = game.journal_floor(record) if record.has("floor") else 1
+	var outfit = record.get("skin", 0)
+	if typeof(outfit) in [TYPE_INT, TYPE_FLOAT] and outfit >= 0 and outfit < game.skins.TINT.size():
+		skin = int(outfit)
+	var count = record.get("cross_count", 0)
+	var angle = record.get("cross_angle", null)
+	if typeof(count) in [TYPE_INT, TYPE_FLOAT] and count > 0 and typeof(angle) in [TYPE_INT, TYPE_FLOAT] and is_finite(angle):
+		recalled_count = int(count)
+		recalled_axis = Vector2.from_angle(angle)
 	for entry in record.build:
 		if not entry is Array or entry.size() < 3: continue
 		if typeof(entry[0]) not in [TYPE_INT, TYPE_FLOAT] or typeof(entry[2]) not in [TYPE_INT, TYPE_FLOAT]: continue
@@ -578,7 +637,13 @@ func draw(game):
 	var bob: = sin(game.anim_time * 4.0) * 2.0
 	canvas.draw_texture_rect(game.SOFT81, Rect2(p - Vector2(50, 70), Vector2(100, 100)), false, Color(GOLD, 0.42 * fade))
 	game.upright98(p, 0, Vector2(-1 if facing_left else 1, 1))
-	game.draw_moon_mage(2 if pose > 0.17 else (3 if pose > 0.04 else 0), bob - 4, Color(1.9, 0.54, 0.85, fade) if duel >= 0 else Color(1.75, 1.35, 0.68, fade * 0.88))
+	var tint: Color = game.skins.TINT[skin]
+	if duel >= 0:
+		canvas.draw_arc(Vector2.ZERO, 30, 0, TAU, 32, ROSE, 3)
+	else:
+		tint = tint.lerp(Color(1.75, 1.35, 0.68), 0.36)
+	game.draw_moon_mage(2 if pose > 0.17 else (3 if pose > 0.04 else 0), bob - 4, Color(tint, fade))
+	game.skins.charm(game, Vector2.ZERO, 0.18, skin)
 	for i in range(5):
 		var angle: float = game.anim_time * 2.5 + i * TAU / 5
 		var mote: = Vector2(cos(angle) * 27, sin(angle) * 7 - 5)

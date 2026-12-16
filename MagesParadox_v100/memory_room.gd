@@ -14,6 +14,8 @@ var hit := false
 var paused := false
 var target := Vector2.INF
 var flash := 0.0
+const TRANSFER := 0.48
+var transfer_left := 0.0
 var trace_time := 0.0
 var trace_start := Vector2.ZERO
 var trace_end := Vector2.ZERO
@@ -28,6 +30,7 @@ func reset():
 	target = Vector2.INF
 	flash = 0
 	trace_time = 0
+	transfer_left = 0
 	sparks.clear()
 	stride.reset()
 
@@ -36,8 +39,11 @@ func walkable(g, p: Vector2, radius: float) -> bool:
 
 func start(g):
 	origin = {"player": g.player, "clone": g.double_position, "active": g.double_active, "charge": g.double_recharge}
-	g.player = Vector2(474, 368)
-	g.double_position = Vector2(806, 368)
+	# Replay the direction at arena scale, keeping both ends in reach.
+	var axis: Vector2 = g.past_mage.recalled_axis
+	var reach := lerpf(166, 120, absf(axis.y))
+	g.player = FIELD.get_center() - axis * reach
+	g.double_position = FIELD.get_center() + axis * reach
 	g.double_active = true
 
 func leave(g):
@@ -59,6 +65,9 @@ func struck(g):
 	flash = 0.22
 	g.sfx("hit")
 
+func slot(index: int, count: int) -> Rect2:
+	return Rect2(640 + (index - count * 0.5) * 92 + 4, 239, 84, 82)
+
 func handle(g, event):
 	var key: int = event.keycode if event is InputEventKey and event.pressed and not event.echo else KEY_NONE
 	var click: bool = event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT
@@ -66,6 +75,11 @@ func handle(g, event):
 	var p: Vector2 = g.make_input_local(event).position if click else Vector2.INF
 	var past = g.past_mage
 	if origin.is_empty():
+		for i in past.build.size():
+			if key == KEY_1 + i or slot(i, past.build.size()).has_point(p):
+				past.chosen = i
+				g.sfx("tap")
+				return
 		if key == KEY_F or DUEL.has_point(p): past.challenge(g)
 		elif key in [KEY_E, KEY_ESCAPE] or TEAM.has_point(p): leave(g)
 	elif past.duel < 0:
@@ -91,10 +105,16 @@ func swap(g):
 	trace_start = from
 	trace_end = g.player
 	trace_time = 0.65
+	if connected and g.past_mage.inherited >= 0 and g.options84.skill_fx:
+		transfer_left = TRANSFER
 
 func tick(g, dt: float):
 	var past = g.past_mage
-	if paused or past.duel < 0: return
+	if paused: return
+	if transfer_left > 0:
+		transfer_left = maxf(0, transfer_left - dt)
+		return
+	if past.duel < 0: return
 	flash = maxf(0, flash - dt)
 	trace_time = maxf(0, trace_time - dt)
 	for spark in sparks: spark.life -= dt
@@ -129,6 +149,9 @@ func draw(g):
 		g.draw_arc(mid, r, 0, TAU, 96, Color("51426c"), 2)
 	for i in 12:
 		g.MoonUI.glint(g, mid + Vector2.from_angle(TAU * i / 12) * 145, 5, GOLD)
+	if transfer_left > 0:
+		draw_transfer(g, en)
+		return
 	if past.duel < 0 or paused:
 		draw_choice(g, en)
 		return
@@ -156,12 +179,18 @@ func draw(g):
 	past.draw(g)
 	g.skins.walk(g, stride, g.player, 0.19)
 	if flash > 0: g.draw_circle(g.player, 32, ROSE, false, 4)
-	g.text_center_fit(past.point - Vector2(0, 87), "Past self" if en else "과거의 나", 154, 18, ROSE)
+	var name_at: Vector2 = past.point - Vector2(0, 100)
+	name_at.y = maxf(155, name_at.y)
+	g.text_center_fit(name_at, "Past self" if en else "과거의 나", 154, 18, ROSE)
 	g.cute_button(PAUSE, "Pause" if en else "일시정지")
 	g.centered(119, ("%.1fs    ·    Cross %d/2    ·    Power %d%%" if en else "남은 시간 %.1f초    ·    관통 %d/2    ·    계승 위력 %d%%") % [past.remaining, past.duel, 65 if hit else 100], 20, GOLD)
 	var tip := "Move to line up your past self" if en else "과거의 나가 교대 경로에 오도록 이동하세요"
 	if past.in_field(g.player):
 		tip = "Dodge the counter!" if en else "반격 범위 밖으로 피하세요!"
+		if past.hazard.get("shape") == "Bolt" and past.recalled_count > 0:
+			tip = "Step off your old swap line!" if en else "지난 교대선 옆으로 피하세요!"
+		elif past.hazard.get("shape") == "Orbit":
+			tip = "Dodge the three orbs!" if en else "세 구슬의 범위를 벗어나세요!"
 		if trace_time > 0 and connected: tip = ("Hit!  " if en else "관통 성공!  ") + tip
 		color = ROSE
 	elif aligned:
@@ -177,11 +206,35 @@ func draw(g):
 	if not g.touch.enabled: action = "R · " + action
 	g.cute_button(SWAP, action if g.double_recharge <= 0 else "%.1fs" % (ceilf(g.double_recharge * 10) / 10), true, g.double_recharge <= 0)
 
+func draw_transfer(g, en: bool):
+	var past = g.past_mage
+	var sp: Dictionary = past.build[past.inherited]
+	var hue: Color = g.COLORS[sp.element]
+	var t := 1.0 - transfer_left / TRANSFER
+	var u := smoothstep(0.12, 0.88, t)
+	var a: Vector2 = past.point - Vector2(0, 32)
+	var b: Vector2 = g.player - Vector2(0, 32)
+	var crest := a.lerp(b, 0.5) + Vector2.UP * 115
+	crest.y = maxf(FIELD.position.y + 30, crest.y)
+	var orb := a.bezier_interpolate(crest, crest, b, u)
+	g.draw_line(trace_start, trace_end, Color(GOLD, 1.0 - t), 12 * (1.0 - t))
+	g.draw_arc(a, 30 + 78 * t, 0, TAU, 48, Color(hue, 1.0 - t), 5)
+	stride.draw(g, past.point, 0.19, Color(g.skins.TINT[past.skin], 1.0 - u), stride.IDLE, true)
+	stride.draw(g, g.double_position, 0.19, Color(0.55, 1.75, 2.2, 0.55), stride.IDLE, true)
+	g.skins.walk(g, stride, g.player, 0.19)
+	if g.options84.particles > 0:
+		for i in range(1, 8):
+			var at := a.bezier_interpolate(crest, crest, b, maxf(0, u - i * 0.045))
+			g.MoonUI.glint(g, at, 10 - i, GOLD if i % 2 else hue)
+	g.MoonUI.medallion(g, orb, 25 + 8 * sin(PI * u), hue, true)
+	g.draw_skill_icon(orb, sp.element, sp.shape, 39)
+	g.centered(640, ("Spell inherited · %d%%" if en else "주문 계승 · 위력 %d%%") % past.inherited_power(), 25, GOLD)
+
 func draw_choice(g, en: bool):
 	var past = g.past_mage
 	var spell: Dictionary = past.build[past.prize()]
 	var name: String = g.ELEMENTS[spell.element] + " " + spell.shape if en else g.atelier.NAMES[spell.element][g.ATTACK_TYPES.find(spell.shape)]
-	var title := "You fell here last time" if en else "지난번 이 층에서 쓰러진 과거의 나와 마주쳤다"
+	var title := "Choose a spell to inherit" if en else "과거의 나에게서 계승할 주문 선택"
 	var line := "Swap through your past self twice in 10s to inherit the spell" if en else "결투는 10초 안에 교대로 과거의 나를 두 번 관통하면 승리해요"
 	var detail := "Or team up for 12s and swap for a joint volley" if en else "협력하면 12초 동안 함께 싸우고 교대할 때 합동 마법을 써요"
 	if paused:
@@ -192,12 +245,50 @@ func draw_choice(g, en: bool):
 		title = ("Spell inherited!" if en else "결투 승리 · 주문 계승!") if won else ("Time up" if en else "시간 종료 · 계승 실패")
 		line = ("Full swap casts at %d%%" if en else "완충 교대 시 계승 주문을 %d%% 위력으로 시전해요") % past.inherited_power() if won else ("The spell stays in memory" if en else "이번에는 주문을 계승하지 못했어요")
 		detail = "Return to the same floor with your HP intact" if en else "기존 체력 그대로 같은 층에서 모험을 이어가요"
-	g.centered(198, title, 25, GOLD)
-	stride.draw(g, Vector2(390, 366), 0.32, g.skins.tint(g), stride.IDLE)
-	stride.draw(g, Vector2(890, 366), 0.32, Color(1.95, 0.59, 0.88), stride.IDLE, true)
-	g.MoonUI.medallion(g, Vector2(640, 291), 44, g.COLORS[spell.element], true)
-	g.draw_skill_icon(Vector2(640, 291), spell.element, spell.shape, 58)
-	g.text_center_fit(Vector2(640, 378), "%s Lv.%d" % [name, spell.power], 340, 22, GOLD)
+	g.centered(180, title, 25, GOLD)
+	var hero := Vector2(318, 348)
+	var rival := Vector2(962, 348)
+	for at in [hero, rival]:
+		var hue := MINT if at == hero else ROSE
+		g.draw_arc(at, 52, 0, TAU, 48, Color(hue, 0.25), 2)
+		g.draw_line(at - Vector2(62, 0), at + Vector2(62, 0), hue, 3)
+	stride.draw(g, hero, 0.29, g.skins.tint(g), stride.IDLE)
+	g.skins.charm(g, hero, 0.29, g.meta.skin)
+	stride.draw(g, rival, 0.29, g.skins.TINT[past.skin], stride.IDLE, true)
+	g.skins.charm(g, rival, 0.29, past.skin)
+	g.text_center_fit(hero + Vector2(0, 34), "You" if en else "현재의 나", 188, 18, MINT)
+	g.text_center_fit(rival + Vector2(0, 34), "Past self" if en else "과거의 나", 188, 18, ROSE)
+	if origin.is_empty():
+		var record := "Last run · Fell here" if en else "지난 등반에서 쓰러진 층"
+		if past.recalled_count > 0:
+			record = ("Last swap record · %d pierced" if en else "지난 등반 최고 기록 · 한 번에 %d마리 관통") % past.recalled_count
+		g.centered(215, record, 17, Color("d3cce8"))
+		if past.recalled_count > 0:
+			var axis: Vector2 = past.recalled_axis
+			var tip := Vector2(962, 188) + axis * 16
+			g.draw_line(tip - axis * 32, tip, GOLD, 3)
+			for side in [-1, 1]:
+				g.draw_line(tip, tip - axis.rotated(side * 0.6) * 11, GOLD, 3)
+		for i in past.build.size():
+			var sp: Dictionary = past.build[i]
+			var box := slot(i, past.build.size())
+			var active: bool = i == past.prize()
+			var shade: Color = g.COLORS[sp.element]
+			var rim := GOLD if active else Color("73689b")
+			g.cute_panel(box, Color("211c38").lerp(shade, 0.26 if active else 0.07), rim, 12, 3 if active else 1)
+			g.draw_skill_icon(box.get_center() - Vector2(0, 8), sp.element, sp.shape, 41)
+			g.text_center_fit(box.get_center() + Vector2(0, 29), "Lv.%d" % sp.power, 70, 16, rim)
+			if not g.touch.enabled: g.text_center_fit(box.position + Vector2(13, 19), str(i+1), 15, 14, Color.WHITE)
+			if active: g.MoonUI.glint(g, box.end - Vector2(7, 74), 8, GOLD)
+		var pattern := "Diamond" if en else "마름모 반격"
+		if spell.shape == "Bolt" and past.recalled_count > 0: pattern = "Swap line" if en else "교대선 반격"
+		if spell.shape == "Orbit": pattern = "Three orbs" if en else "세 구슬 반격"
+		g.text_center_fit(Vector2(640, 359), name, 340, 22, GOLD)
+		g.text_center_fit(Vector2(640, 391), pattern, 340, 18, ROSE)
+	else:
+		g.MoonUI.medallion(g, Vector2(640, 282), 44, g.COLORS[spell.element], true)
+		g.draw_skill_icon(Vector2(640, 282), spell.element, spell.shape, 58)
+		g.text_center_fit(Vector2(640, 378), "%s Lv.%d" % [name, spell.power], 340, 22, GOLD)
 	g.centered(438, line, 22, Color.WHITE)
 	g.centered(482, detail, 19, MINT)
 	if origin.is_empty():

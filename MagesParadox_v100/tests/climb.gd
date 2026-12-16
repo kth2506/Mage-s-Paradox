@@ -197,6 +197,7 @@ func run():
 	check_upper_poses(g)
 	check_lower_poses(g)
 	await check_duel(g)
+	check_memory_replay(g)
 	await check_skins(g)
 	await check_lessons(g)
 	await check_retry(g)
@@ -1285,3 +1286,86 @@ func check_swap_chain(g):
 	assert(not g.audio_next.has("swap_ready"))
 	g.update_time_double(g.twin.WINDOW)
 	assert(not g.twin.ready(g) and not g.twin.queued)
+
+func check_memory_replay(g):
+	var journal: Array = g.meta.endless_journal.duplicate(true)
+	var skin: int = g.meta.skin
+	g.meta.endless_journal.clear()
+	g.restart(true)
+	var past = g.past_mage
+	g.meta.skin = 3
+	g.double_active = true
+	g.double_position = g.double_landing()
+	var first: Vector2 = g.player.direction_to(g.double_position)
+	g.begin_time_double()
+	assert(past.best_count == 3)
+	g.save_endless_summary()
+	g.meta.skin = skin
+	g.restart(true)
+	assert(past.skin == 3 and past.recalled_count == 3 and past.best_count == 0)
+	assert(past.recalled_axis.is_equal_approx(first))
+	var record: Dictionary = g.meta.endless_journal[0]
+	record.build = [[0, "Bolt", 2], [1, "Orbit", 3], [2, "Field", 5], [4, "Bolt", 1]]
+	for index in 3:
+		for step in 24:
+			record.cross_angle = TAU * step / 24
+			past.begin_run(g)
+			g.state = "play"
+			assert(past.meet(g) and past.prize() == 2)
+			if step == 0:
+				click_box(g, past.room.slot(index, 4))
+			else:
+				tap(g, KEY_1 + index)
+			assert(past.prize() == index)
+			tap(g, KEY_F)
+			assert(g.player.direction_to(g.double_position).is_equal_approx(past.recalled_axis))
+			tap(g, KEY_R)
+			assert(past.duel == 1 and past.in_field(g.player))
+			if index == 0:
+				var wing: Vector2 = past.recalled_axis.orthogonal()
+				assert(not past.in_field(g.player + wing * 34))
+				assert(past.in_field(g.player + past.recalled_axis * 80))
+			if index == 1:
+				for orb in past.counter_orbs(): assert(past.in_field(orb))
+			var goal: Vector2 = past.guide_goal(g)
+			assert(goal.is_finite() and not past.in_field(goal) and past.aligned(goal, g.double_position), str([index,step]))
+			assert(g.player.distance_to(goal) < 305 * past.FIELD_TIME)
+			past.room.target = goal
+			for i in 19: past.room.tick(g, 0.05)
+			tap(g, KEY_R)
+			assert(past.flawless and past.inherited == index and past.report().shape == record.build[index][1])
+			past.room.leave(g)
+	g.restart(true)
+	assert(past.meet(g))
+	tap(g, KEY_2)
+	tap(g, KEY_F)
+	tap(g, KEY_R)
+	assert(g.climb_save.capture(g))
+	g.climb_save.resume_run(g)
+	assert(past.room.paused and past.hazard.shape == "Orbit" and past.prize() == 1)
+	tap(g, KEY_ESCAPE)
+	for i in 20: past.room.tick(g, 0.05)
+	assert(past.room.hit)
+	past.room.target = past.guide_goal(g)
+	for i in 16: past.room.tick(g, 0.05)
+	tap(g, KEY_R)
+	assert(past.inherited == 1 and past.report().strength == 65)
+	past.room.leave(g)
+	record.erase("skin")
+	record.erase("cross_count")
+	record.erase("cross_angle")
+	g.restart(true)
+	assert(past.skin == 0 and past.recalled_axis == Vector2.RIGHT and past.prize() == 2)
+	g.meta.endless_journal = journal
+	g.restart(true)
+	g.double_active = true
+	g.double_position = g.player + Vector2(36, -24)
+	g.enemies.clear()
+	g.spawn_enemy(false)
+	g.enemies.back().p = g.player.lerp(g.double_position, 0.5)
+	g.begin_time_double()
+	assert(past.best_count == 1 and is_equal_approx(past.best_angle, Vector2(36, -24).angle()))
+	assert(g.climb_save.capture(g))
+	g.climb_save.resume_run(g)
+	assert(past.best_count == 1 and is_equal_approx(past.best_angle, Vector2(36, -24).angle()))
+	g.restart(true)

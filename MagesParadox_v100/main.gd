@@ -3074,6 +3074,9 @@ func begin_time_double(landing: Vector2 = Vector2.INF):
 	swap_path.recent_time = swap_path.RECENT_DURATION
 	swap_path.arrived = player != origin
 	echo_best_line = maxi(echo_best_line, hits)
+	if player != origin and not started_locked and hits > past_mage.best_count:
+		past_mage.best_count = hits
+		past_mage.best_angle = (end - origin).angle()
 	if hits >= 4: collection.record(self, "line")
 	if charged:
 		release_echo(end, element, power, bonus)
@@ -4415,7 +4418,8 @@ func save_endless_summary(won: = false):
 	for mask in pair_uses:
 		if pair_uses[mask] > pair_uses.get(top_pair, 0): top_pair = mask
 	var logbook: Array = meta.endless_journal
-	logbook.push_front({"inherited_spell": past_mage.report(), "won": won, "retired": retired, "top_spell": top_hit_spell(), "past_damage": roundi(past_damage), "double_damage": roundi(double_damage), "high_start": high_start, "dream_start": dream_start, "spire_start": spire_start, "island_start": island_start, "score": run_score, "floor": endless_round, "elapsed": elapsed, "level": level,
+	logbook.push_front({"skin": meta.skin, "cross_count": past_mage.best_count, "cross_angle": past_mage.best_angle,
+		"inherited_spell": past_mage.report(), "won": won, "retired": retired, "top_spell": top_hit_spell(), "past_damage": roundi(past_damage), "double_damage": roundi(double_damage), "high_start": high_start, "dream_start": dream_start, "spire_start": spire_start, "island_start": island_start, "score": run_score, "floor": endless_round, "elapsed": elapsed, "level": level,
 		"kills": kills, "streak": rhythm.peak, "bosses": bosses_killed, "fastest": fastest_boss, "flawless": flawless_bosses,
 		"healed": total_healed, "absorbed": total_absorbed, "gold": total_gold, "buys": shop_purchases,
 		"rerolls": shop_rerolls, "swaps": swap_casts, "hits": swap_hits, "bursts": echo_bursts, "best_line": echo_best_line, "ults": ult_uses,

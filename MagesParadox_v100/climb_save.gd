@@ -78,7 +78,7 @@ const FIELDS: = {
 
 
 const LIVE: = {
-	"game": """exit_open exit_position portal_batches journey_boss_reinforce
+	"game": """contact_cooldown exit_open exit_position portal_batches journey_boss_reinforce
 	boss_spawned boss_phase boss_clock boss_start_time boss_start_damage boss_hit_grace
 	boss_health_trail phase_guard boss_pending boss_counter_regions boss_pattern_hit
 	boss_exposure guardian_volley_pending warden_charge_time warden_charge_hit
@@ -91,6 +91,7 @@ const LIVE: = {
 	choices held_choice chain_pick awakening facing_left""",
 	"altar": "crossed time_left",
 	"clone_growth": "explosions shards",
+	"clone_growth.vault": "climbing pos",
 	"first_climb": "showcase_left showcase_slot showcase_power old_radius partner returning first_trail finish_left reveal_left trail_from trail_to trail_element beats prompt age rest retry_at hammer_tries show_result cheapest affordable",
 	"pure_surge": "element power center flight wait_left",
 	"ult_traits": "patches ages clock well past shade glint contact blocks exchanged",
@@ -270,5 +271,5 @@ func resume_run(g):
 	g.floor_intro = 0
 	g.update_combat_camera(2)
 	g.pause_return = data.screen if data.get("screen") in ["upgrade", "awakening"] else "play"
-	g.state = "pause" if g.clone_growth.offers.is_empty() else "clone_growth"
+	g.state = "pause" if g.clone_growth.offers.is_empty() and not g.clone_growth.vault.climbing else "clone_growth"
 	restoring = false

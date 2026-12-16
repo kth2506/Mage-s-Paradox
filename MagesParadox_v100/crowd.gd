@@ -14,24 +14,22 @@ func budget(g) -> int:
 
 
 
+const ELITE_HP := 2.5
+
+func mob_health(floor_number: int, variant: String, elite: bool) -> float:
+	var base := 28.0 + 12.0 * sqrt(float(maxi(0, floor_number - 1)))
+	if variant in ["Golem", "Knight"]: base *= 1.4
+	return base * (ELITE_HP if elite else 1.0)
+
 func prepare(g, foe: Dictionary):
 	if not g.endless_mode or foe.boss: return
-	var ramp: = clampf((g.endless_round - 3) / 15.0, 0, 1)
-	var levels: = clampf((g.level - 1) / 100.0, 0, 1.5)
-	var invested: = 0
-	for spell in g.spells: invested += maxi(0, int(spell.power) - 1)
-	var build: = levels * 1.25 + minf(invested * 0.022, 0.86) + clampf((g.damage_mult - 1) * 0.3, 0, 0.85)
-	var growth: = 1.0 + ramp * (build + 0.004 * maxi(0, g.endless_round - 16))
-	foe.max *= growth
-	foe.hp = foe.max
-	foe["force"] = 1.0 + minf(0.26, 0.085 * ramp * build)
+	var ramp := clampf((g.difficulty_round() - 3) / 15.0, 0, 1)
+	foe["force"] = 1.0 + 0.22 * ramp
 	if foe.elite: promote(g, foe)
 
 func promote(g, foe: Dictionary):
 	if not g.endless_mode: return
-	var ramp: = clampf((g.endless_round - 1) / 14.0, 0, 1)
-	foe.max *= lerpf(1.4, 2.15, ramp)
-	foe.hp = foe.max
+	var ramp := clampf((g.difficulty_round() - 1) / 14.0, 0, 1)
 	foe.speed *= 1.1
 	foe["force"] = foe.get("force", 1.0) * (1.1 + 0.15 * ramp)
 
@@ -51,9 +49,6 @@ func reserve(g, requested: int) -> int:
 		foe.pressure = old + add
 		foe.force = foe.get("force", 1.0) + 0.24 * add
 		foe.speed *= (1.0 + 0.13 * foe.pressure) / (1.0 + 0.13 * old)
-		if foe.hp == foe.max:
-			foe.max *= (1.0 + foe.pressure) / (1.0 + old)
-			foe.hp = foe.max
 	return seats
 
 func magnet(g, point: Vector2):

@@ -54,7 +54,9 @@ func back(g):
 	g.dispatch_input(key)
 
 func interaction(g) -> String:
-	if g.at_portal(): return "포탈"
+	if g.at_portal():
+		if g.portal_guide.vault(g): return "Stairs" if g.options84.english else "계단"
+		return "포탈"
 	for i in g.services.size():
 		if g.services[i] != "" and g.player.distance_to(g.SERVICE_POINTS[i]) <= g.SERVICE_REACH:
 			return {"Shop": "상점", "Spring": "회복", "Reforge": "주문 교체"}.get(g.services[i], "사용")
@@ -232,7 +234,7 @@ func draw(g, u: int, magic_label: String, tone: Color):
 			var tip: Vector2 = FLANK + Vector2(side * 22, -10)
 			g.draw_polyline(PackedVector2Array([tip + Vector2(side * 8, -7), tip, tip + Vector2(side * 8, 7)]), place_color, 3)
 		var place_text: = "Flank" if g.options84.english else "협공 배치"
-		if portal: place_text = "To portal" if g.options84.english else "포탈 배치"
+		if portal: place_text = g.portal_guide.placement(g)
 		elif net: place_text = "Cast net" if g.options84.english else "그물 펼치기"
 		elif reflect: place_text = "Reflect" if g.options84.english else "분신 반사"
 		elif socket: place_text = "Place" if g.options84.english else "분신 배치"

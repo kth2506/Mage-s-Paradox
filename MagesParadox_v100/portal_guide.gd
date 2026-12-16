@@ -52,6 +52,7 @@ func next_area(g, next: int) -> String:
 
 func destination(g) -> String:
 	if not g.endless_mode or g.replay_id >= 0: return "Portal" if g.options84.english else "포탈"
+	if vault(g): return "Stairs · Clone altar" if g.options84.english else "계단 · 분신 강화 제단"
 	var next: int = g.tower_floor() + 1
 	var name: = next_area(g, next)
 	return ("%dF  " % next if g.options84.english else "%d층  " % next) + g.ui_text(name)
@@ -171,6 +172,21 @@ const CROWN: = [
 func vault(g) -> bool:
 	return g.endless_mode and g.replay_id < 0 and g.tower_floor() % g.TOWER_SPAN == 0
 
+
+func placement(g) -> String:
+	if vault(g): return "To stairs" if g.options84.english else "계단 배치"
+	return "To portal" if g.options84.english else "포탈 배치"
+
+func stairs(g):
+	var d = g.draw_target
+	for i in 6:
+		var half := 24 + i * 4
+		var y := -60 + i * 10
+		d.draw_rect(Rect2(-half, y, half * 2, 10), Color("33254e"))
+		d.draw_rect(Rect2(-half, y, half * 2, 6), Color("a397c5"))
+		d.draw_rect(Rect2(-13, y, 26, 9), Color("663455"))
+		for side in [-1, 1]:
+			d.draw_rect(Rect2(side * 13, y, 2, 10), GOLD)
 
 func arch(g):
 	var d = g.draw_target

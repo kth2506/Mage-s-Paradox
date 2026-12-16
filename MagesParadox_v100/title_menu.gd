@@ -110,10 +110,7 @@ func new_run(g):
 	confirm_until = 0
 	if not enabled(g, selected): return
 	g.replay_id = -1
-	if selected == 0:
-		first_spell.begin(g)
-		return
-	g.restart(true, selected == 1, selected == 2, selected == 3, selected if selected >= 4 else 0)
+	first_spell.begin(g, selected)
 
 func adjust(g, delta: int):
 	var value: = clampi(int(g.meta.climb_percent) + delta, 75, 200)

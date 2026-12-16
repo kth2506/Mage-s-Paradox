@@ -536,6 +536,7 @@ var formation: = preload("res://wave_formation.gd").new()
 var rush_start: = -1
 var room_kill_start = 0
 var phase_guard = 0.0
+var contact_cooldown := 0.0
 var seal_mob_grace: = 0.0
 var duels: = preload("res://tower_duels.gd").new()
 var dream_lights: = preload("res://dream_lights.gd").new()
@@ -1067,6 +1068,7 @@ func enter_room(continue_from_player: bool = false):
 	boss_health_trail = 1.0
 	boss_trail_delay = 0.0
 	boss_hit_grace = 0.0
+	contact_cooldown = 0.0
 	seal_mob_grace = 0.0
 	destination = Vector2.INF
 	reset_time_double()
@@ -1185,7 +1187,7 @@ func enter_room(continue_from_player: bool = false):
 func quota_for_wave() -> int:
 	var base_quota: int
 	if endless_mode:
-		base_quota = 14 + endless_round * 4
+		base_quota = 14 + difficulty_round() * 4
 	elif is_intro_cellblock():
 		base_quota = 9 if wave == 1 else 11
 	else:
@@ -1254,8 +1256,15 @@ func open_exit(position: Vector2):
 	else:
 		announce83("포탈 개방")
 
-func enter_exit():
+func enter_exit(climbed := false):
 	if not exit_open or player.distance_to(exit_position) > EXIT_REACH: return
+	if portal_guide.vault(self) and not climbed:
+		clone_growth.in_vault = true
+		clone_growth.vault.reset()
+		clone_growth.vault.climbing = true
+		state = "clone_growth"
+		climb_save.capture(self)
+		return
 	exit_open = false
 	room_clear = true
 	gems.clear()
@@ -1297,26 +1306,31 @@ func enter_exit():
 
 const TOWER_SPAN: = 30
 
+func start_region() -> int:
+	return high_start if high_start else 3 if dream_start else 2 if spire_start else 1 if island_start else 0
+
 func chest_retry_available() -> bool:
-	return chest_ult in ACTIVE_ULTIMATES and not (island_start or spire_start or dream_start or high_start > 0)
+	return chest_ult in ACTIVE_ULTIMATES
 
 func retry_result():
 	replay_id = -1
+	retry_climb()
 	if chest_retry_available():
-
-
-		restart(true, false, false, false, 0, chest_ult, chest_focus)
-	else:
-		retry_climb()
+		var index := ACTIVE_ULTIMATES.find(chest_ult)
+		if chest_focus >= 0: title_menu.first_spell.styles[index] = chest_focus
+		title_menu.first_spell.approach(index)
 
 func retry_climb():
-	if not (island_start or spire_start or dream_start or high_start > 0):
-		title_menu.first_spell.begin(self)
-	else:
-		restart(true, island_start, spire_start, dream_start, high_start)
+	title_menu.first_spell.begin(self, start_region())
+
+# A shortcut skips encounters and their XP. Give it a bounded head start
+# on the combat curve without changing floor IDs, rewards or boss timing.
+func difficulty_round() -> int:
+	var region := start_region()
+	return endless_round + (3 + 3 * region if region > 0 else 0)
 
 func tower_floor() -> int:
-	return endless_round + TOWER_SPAN * (high_start if high_start else 3 if dream_start else 2 if spire_start else (1 if island_start else 0))
+	return endless_round + TOWER_SPAN * start_region()
 
 func best_tower_floor() -> int:
 	var best: = maxi(tower_floor(), int(meta.endless_best_floor))
@@ -1383,26 +1397,26 @@ const PORTAL_XP_CHANCE: = 0.15
 func wave_batch_size() -> int:
 	if endless_mode:
 
-		if endless_round <= 3:
-			var local_time: = boss_cycle_elapsed + clear_bonus - (endless_round - 1) * BOSS_CYCLE_SECONDS / 3.0
-			return 1 + 2 * endless_round + int(local_time >= 10.0)
-		return 9 + floori((endless_round - 4) * 0.68)
+		if difficulty_round() <= 3:
+			var local_time: = boss_cycle_elapsed + clear_bonus - (difficulty_round() - 1) * BOSS_CYCLE_SECONDS / 3.0
+			return 1 + 2 * difficulty_round() + int(local_time >= 10.0)
+		return 9 + floori((difficulty_round() - 4) * 0.68)
 	return 4 if is_intro_cellblock() else 6
 
 func endless_boss_tier() -> int:
-	return mini(3, floori(float(endless_round) / 6.0))
+	return mini(3, floori(float(difficulty_round()) / 6.0))
 
 func tower_boss_hp_weight() -> float:
 
-	var climb: = 1.0 + 0.025 * (endless_round - 1)
+	var climb: = 1.0 + 0.025 * (difficulty_round() - 1)
 
 
-	climb *= lerpf(1.65, 2.5, clampf((endless_round - 3) / 27.0, 0, 1))
+	climb *= lerpf(1.65, 2.5, clampf((difficulty_round() - 3) / 27.0, 0, 1))
 	if tower_floor() % TOWER_SPAN == 0:
 		return TOWER_FINAL_WEIGHT * climb
 
 
-	var ramp: = clampf((endless_round - 3) / 12.0, 0.0, 1.0)
+	var ramp: = clampf((difficulty_round() - 3) / 12.0, 0.0, 1.0)
 	var endurance: float = archipelago.ENDURANCE[island_region] if island_region >= 0 else [1.2, 1.32, 1.38, 1.35, 1.42][stage]
 	var weight: float = BOSS_HP_WEIGHTS[stage]
 	if crown.id >= 0 and stage == 0: weight *= 3.0
@@ -1457,12 +1471,12 @@ func update_room_spawns(dt: float):
 	if boss_spawned:
 		journey_boss_reinforce -= dt
 		if journey_boss_reinforce > 0.0: return
-		var count: = 2 + (floori(float(endless_round) / 6.0) if endless_mode else 0)
+		var count: = 2 + (floori(float(difficulty_round()) / 6.0) if endless_mode else 0)
 		var pressing: = seal_locked and endless_mode and tower_floor() > 3
 
 
 		if pressing:
-			count = 2 + boss_phase + floori(sqrt(float(mini(endless_round, level))) / 3.0)
+			count = 2 + boss_phase + floori(sqrt(float(mini(difficulty_round(), level))) / 3.0)
 		count = crowd.reserve(self, count)
 		var seats: = formation.plan(self, count, 2, room_spawns % 4)
 		for i in range(count):
@@ -1515,7 +1529,7 @@ func update_room_spawns(dt: float):
 	spawn_wave_batch()
 
 func reinforcement_timeout() -> float:
-	return maxf(1.5, 3.6 - (endless_round - 1) * 0.12) if endless_mode else REINFORCEMENT_TIMEOUT
+	return maxf(1.5, 3.6 - (difficulty_round() - 1) * 0.12) if endless_mode else REINFORCEMENT_TIMEOUT
 
 func reinforcements_ready() -> bool:
 	if wave_spawned == rush_start: return spawn_clock <= 0.0
@@ -1525,7 +1539,7 @@ func reinforcements_ready() -> bool:
 	return spawn_clock <= 0.0 or (enemies.size() <= threshold and spawn_clock <= reinforcement_timeout() - REINFORCEMENT_GRACE)
 
 func combat_depth() -> int:
-	if endless_mode: return clampi(floori(float(endless_round - 1) / 5.0), 0, 3)
+	if endless_mode: return clampi(floori(float(difficulty_round() - 1) / 5.0), 0, 3)
 	return 4 if replay_id >= 0 else clampi(rooms_cleared, 0, 2)
 
 func node86() -> int:
@@ -2185,6 +2199,7 @@ func step(dt, combat_seconds: float = -1.0):
 			elif mirror.bait > 0 and double_position.distance_to(boss_pending.p) < boss_pending.radius: mirror.resolve(self, double_position, int(boss_pending.element))
 			burst(boss_pending.p, boss_pending.radius, Color("ff556e"))
 			boss_pending.clear()
+	tick_contact(dt)
 	var neighborhoods: = enemy_neighborhoods()
 	for e in enemies:
 		if e.hp <= 0: continue
@@ -2724,7 +2739,7 @@ func spawn_enemy(boss, event_spawn: bool = false, side: int = -1, formation_inde
 		var ranged: bool = (formation_index + wave_batch_index) % 3 == 2 if side >= 0 else rng.randf() < 0.35
 		familiar = (familiars.DREAM_START + dream.index * 2 if dream.index >= 0 else island_region * 2) + int(ranged)
 		variant = familiars.profile(familiar)[2]
-	if variant in ["Golem", "Knight"]: health *= 2.0
+	if boss and variant in ["Golem", "Knight"]: health *= 2.0
 	var opening_tome: bool = endless_mode and stage == 0 and tower_floor() <= 3 and elapsed >= 7.0 and side >= 0 and not (boss or event_spawn or portal_reinforcement or boss_spawned) and room_spawns % 8 == 0
 	if opening_tome: variant = "Tome"
 	var elite = false
@@ -2732,8 +2747,11 @@ func spawn_enemy(boss, event_spawn: bool = false, side: int = -1, formation_inde
 		if not event_spawn and not portal_reinforcement:
 			room_spawns += 1
 			elite = (wave == wave_total and wave_spawned == wave_quota - 1) if stage == 0 and room == 0 else (room_spawns % 16 == 0 or (wave == wave_total and wave_spawned == wave_quota - 1))
-		if elite: health *= 3.0 if stage == 0 and room == 0 else 4.8
-		else: health *= 1.65 if stage == 0 and room == 0 else 2.35
+		if endless_mode:
+			# One curve for every wave, including boss rooms and reinforcements.
+			health = crowd.mob_health(tower_floor(), variant, elite)
+		else:
+			health *= (3.0 if elite else 1.35) * (1.4 if variant in ["Golem", "Knight"] else 1.0)
 	if boss:
 		if endless_mode:
 			health *= tower_boss_hp_weight()
@@ -2741,10 +2759,8 @@ func spawn_enemy(boss, event_spawn: bool = false, side: int = -1, formation_inde
 			health *= (11.0 + depth86 * 6.0) if replay_id >= 0 else BOSS_HP_WEIGHTS[stage]
 		if guardian_started: health *= 0.33
 		elif room != LAST_ZONE83 and not is_intro_cellblock(): health *= 0.32
-	else:
-		health *= pow(1.38, depth86) * (1.0 + 0.08 * room)
-	if endless_mode:
-		health *= 1.0 + log(1.0 + (endless_round - 1) * 0.11)
+		if endless_mode:
+			health *= 1.0 + log(1.0 + (difficulty_round() - 1) * 0.11)
 	health *= (1.25 if perk(26) else 1.0)
 	health *= (1.0 + threat_stacks * 0.15) * run_difficulty
 	if exit_open and not boss: health *= 1.2
@@ -3221,8 +3237,8 @@ var recovery_pressure: = false
 
 
 func climb_damage(base: float, boss_attack: bool) -> float:
-	if not endless_mode or endless_round <= 16: return base
-	var extra: = base * (endless_round - 16) / (40.0 if boss_attack else 60.0)
+	if not endless_mode or difficulty_round() <= 16: return base
+	var extra: = base * (difficulty_round() - 16) / (40.0 if boss_attack else 60.0)
 
 	return base + minf(extra, max_hp * (0.12 if boss_attack else 0.045))
 
@@ -3515,6 +3531,20 @@ func hit(e, damage, spell: Dictionary, heading: = Vector2.ZERO):
 		burst(e.p, 65, COLORS[element], true)
 		for other in enemies:
 			if other != e and other.hp > 0 and other.p.distance_to(e.p) < 65: damage_with_leech(other, damage * 0.3, leech)
+
+# Use the strongest overlap once per interval, regardless of crowd size.
+func tick_contact(dt: float):
+	contact_cooldown = maxf(0, contact_cooldown - dt)
+	if contact_cooldown > 0 or room_clear or clone_growth.grace > 0 or seal_mob_grace > 0: return
+	var damage := 0.0
+	for foe in enemies:
+		if foe.boss or foe.hp <= 0 or foe.get("freeze", 0.0) > 0: continue
+		var reach: float = foe.r + 13.0
+		if player.distance_squared_to(foe.p) <= reach * reach:
+			damage = maxf(damage, (8.0 if foe.elite else 4.0) * foe.get("force", 1.0))
+	if damage > 0:
+		contact_cooldown = 0.65
+		take_damage(damage, -1, false, "접촉 피해")
 
 func enemy_attack_reach(enemy: Dictionary) -> float:
 	match enemy.type:
@@ -5152,7 +5182,7 @@ func take_damage(amount: float, element: int = -1, boss_attack: bool = false, so
 	elif absorbed >= 1.0: sfx("ward")
 	damage_taken += actual
 
-	if endless_mode and endless_round > 30 and actual > 0 and amount >= 1.0:
+	if endless_mode and difficulty_round() > 30 and actual > 0 and amount >= 1.0:
 		recovery_pressure = recent_hit_time > 0
 		recent_hit_time = RECOVERY_WINDOW
 	if actual > 0.0:
@@ -5636,7 +5666,10 @@ func draw_dungeon_world():
 		elif item.kind == "exit":
 			upright98(exit_position, 0, boss_release.portal_scale(self))
 			feedback.portal(self)
-			props.prop(self, "Portal", exit_position, at_portal())
+			if portal_guide.vault(self):
+				portal_guide.stairs(self)
+			else:
+				props.prop(self, "Portal", exit_position, at_portal())
 			portal_guide.arch(self)
 			transform83(Vector2.ZERO)
 		elif item.kind == "past_mage":
@@ -6150,7 +6183,7 @@ func field_places() -> Array:
 		places.append([SERVICE_POINTS[i], title, kind])
 	if replay_id < 0: places.append([ULT_SHRINE_POSITION, "합성 제단", "Shrine"])
 	if has_region_device() and not gimmick_used83: places.append([gimmick_position83(), device_name(), "Device"])
-	if exit_open: places.append([exit_position, "다음 층 포탈", "Portal"])
+	if exit_open: places.append([exit_position, "분신 강화 제단 계단" if portal_guide.vault(self) else "다음 층 포탈", "Portal"])
 	return places
 
 func field_row(i: int) -> Rect2:
@@ -6529,7 +6562,7 @@ func draw_hud():
 			swap_tint = boss_link.MINT
 		elif exit_open and options84.hints and portal_guide.offer(self):
 			swap_key = "Q"
-			swap_label = "To portal" if options84.english else "포탈 배치"
+			swap_label = portal_guide.placement(self)
 			swap_tint = portal_guide.MINT
 		elif swap_path.strike_ready:
 			swap_key = "R"
@@ -7962,7 +7995,7 @@ func draw_menu():
 		cute_button(RESULT_STATS, "최종 빌드")
 		if chest:
 			cute_button(RESULT_CHEST, "Choose a chest" if en else "다른 상자 고르기")
-			cute_button(RESULT_RETRY, "Retry with same chest" if en else "같은 상자로 재도전", true, true, "Enter")
+			cute_button(RESULT_RETRY, "Review last chest" if en else "이전 상자 다시 선택", true, true, "Enter")
 			draw_fusion_icon(RESULT_RETRY.get_center() - Vector2(159, 0), chest_ult, 40)
 			cute_button(RESULT_EDIT, "마법 편성")
 			cute_button(RESULT_LOG, "등반 일지")
@@ -9967,7 +10000,7 @@ func interact83():
 			var foe83: Dictionary = enemies[-1]
 			foe83.p = safe_spawn(gimmick_position83() + Vector2(0, -110))
 			if not foe83.elite:
-				foe83.hp *= 2.8
+				foe83.hp *= crowd.ELITE_HP
 				foe83.max = foe83.hp
 				crowd.promote(self, foe83)
 			foe83.elite = true

@@ -34,7 +34,13 @@ var opening: = 0.0
 var escort: = preload("res://journal_pals.gd").Escort.new()
 var gait: = preload("res://mage_stride.gd").new()
 
-func begin(g):
+var route := 0
+
+func start_climb(g, recipe := -1):
+	g.restart(true, route == 1, route == 2, route == 3, route if route >= 4 else 0, recipe, focus if recipe >= 0 else -1)
+
+func begin(g, start_route := 0):
+	route = start_route
 	phase = BROWSE
 	tap_arrow = KEY_NONE
 	styles.clear()
@@ -139,7 +145,7 @@ func tick(g, dt: float):
 		pos = pos.move_toward(GATE - Vector2(0, 54), dt * 260)
 		gait.advance(pos - before)
 		if opening >= CROSS:
-			g.restart(true, false, false, false, 0, g.ACTIVE_ULTIMATES[near], focus)
+			start_climb(g, g.ACTIVE_ULTIMATES[near])
 		return
 	var move: Vector2 = g.move_input()
 	if phase == BROWSE and tap_arrow != KEY_NONE:
@@ -196,7 +202,7 @@ func handle(g, event):
 			KEY_E, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE: open(g)
 			KEY_TAB: change_style(g, -1 if event.shift_pressed else 1)
 			KEY_B:
-				if phase == BROWSE and has_build(g): g.restart(true)
+				if phase == BROWSE and has_build(g): start_climb(g)
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		tap_arrow = KEY_NONE
 		var point: Vector2 = g.make_input_local(event).position
@@ -218,7 +224,7 @@ func handle(g, event):
 			change_style(g, -1 if point.x < STYLE.position.x + 58 else 1)
 			return
 		if has_build(g) and CUSTOM.has_point(point):
-			g.restart(true)
+			start_climb(g)
 			return
 		if OPEN.has_point(point):
 			open(g)

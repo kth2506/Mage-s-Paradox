@@ -30,7 +30,7 @@ static func header(g, v):
 			g.draw_line(p - Vector2(sx * 6, 0), p - Vector2(sx * 35, 0), GOLD, 2)
 			g.draw_line(p - Vector2(0, sy * 6), p - Vector2(0, sy * 35), GOLD, 2)
 			glint(g, p, 6, GOLD)
-	g.label_fit(Vector2(877, 69), "Vault of Echoes" if g.options84.english else "기억의 보물방", 215, 21, GOLD)
+	g.label_fit(Vector2(877, 69), ("%dF · Ultimate" if g.options84.english else "%d층 · 궁극기 선택") % (1 + v.route * g.TOWER_SPAN), 215, 21, GOLD)
 	if v.phase in [v.BROWSE, v.WALK]:
 		var hot: bool = g.button_hot(BACK)
 		if hot: g.cute_panel(BACK, Color("403263"), Color("9279b8"), 13, 1)

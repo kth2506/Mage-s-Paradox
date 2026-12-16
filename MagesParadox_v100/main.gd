@@ -856,8 +856,13 @@ func set_start_magic(treasure: int, focus: int):
 	support_training[0] = spell_supports(spells[0]).size()
 
 func restart(start_endless: bool = false, start_at_islands: bool = false, start_at_spire: bool = false, start_at_dream: bool = false, start_high: int = 0, treasure: int = -1, focus: int = -1):
-	var paid_start: bool = start_endless and start_high == 5 and not climb_save.restoring and replay_id < 0
-	if paid_start and (state != "shortcut_fee" or not meta.sky_crowned or meta.shards < title_menu.ENTRY_COST): return
+	var fee := 0
+	if start_endless and not climb_save.restoring and replay_id < 0:
+		var route := start_high if start_high > 0 else (3 if start_at_dream else (2 if start_at_spire else int(start_at_islands)))
+		if route > 0:
+			if state != "shortcut_fee" or route != title_menu.pending_route or not title_menu.enabled(self, route): return
+			fee = title_menu.ENTRY_COSTS[route]
+			if meta.shards < fee: return
 	pending_cast_sounds = 0
 	next_cast_sound = 0
 	audio_next.clear()
@@ -1047,9 +1052,9 @@ func restart(start_endless: bool = false, start_at_islands: bool = false, start_
 			first_climb.begin(self)
 			clone_growth.milestone(self, tower_floor(), true)
 		# Commit the entry fee and new checkpoint in the same profile write.
-		if paid_start: meta.shards -= title_menu.ENTRY_COST
-		if not climb_save.capture(self) and paid_start:
-			meta.shards += title_menu.ENTRY_COST
+		meta.shards -= fee
+		if not climb_save.capture(self) and fee > 0:
+			meta.shards += fee
 			state = "title"
 		return
 	enter_room()
@@ -8036,16 +8041,17 @@ func draw_menu():
 			record_label += "   ·   직전 등반 대비 %+d점" % (run_score - int(prior.score))
 		if show_score_parts or run_score > previous_best_score: centered(457, record_label, 17, Color("ffdfaa"))
 		cute_button(RESULT_STATS, "최종 빌드")
+		var retry_label := ("Retry · %d shards" if en else "재도전 · 파편 %d개") % title_menu.ENTRY_COSTS[start_region()]
 		if chest:
 			var upper_start := start_region() > 0
 			cute_button(RESULT_CHEST, ("Change ultimate" if en else "궁극기 변경") if upper_start else ("Choose a chest" if en else "다른 상자 고르기"))
-			cute_button(RESULT_RETRY, ("Return to sanctuary" if en else "성소에서 다시 시작") if upper_start else ("Review last chest" if en else "이전 상자 다시 선택"), true, true, "Enter")
+			cute_button(RESULT_RETRY, retry_label if upper_start else ("Review last chest" if en else "이전 상자 다시 선택"), true, true, "Enter")
 			draw_fusion_icon(RESULT_RETRY.get_center() - Vector2(159, 0), chest_ult, 40)
 			cute_button(RESULT_EDIT, "마법 편성")
 			cute_button(RESULT_LOG, "등반 일지")
 		else:
 			cute_button(RESULT_KIT, "마법 편성")
-			cute_button(RESULT_RETRY, "다시 등반", true, true, "Enter")
+			cute_button(RESULT_RETRY, retry_label if start_region() > 0 else "다시 등반", true, true, "Enter")
 			cute_button(JOURNAL_OPEN, "등반 일지")
 		first_climb.draw_result(self)
 		if show_score_parts: tower_echo.results(self)

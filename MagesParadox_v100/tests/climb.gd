@@ -31,20 +31,22 @@ func run():
 	var first = g.title_menu.first_spell
 	var previous := 0
 	var menu = g.title_menu
-	g.meta.shards = 2 * menu.ENTRY_COST
+	assert(menu.ENTRY_COSTS == [0, 50, 125, 225, 350, 500])
 	for route in 6:
+		var price: int = menu.ENTRY_COSTS[route]
+		g.meta.shards = 2 * price
 		g.state = "title"
 		g.title_menu.selected = route
 		g.title_menu.confirm_until = Time.get_ticks_msec() + 4000
 		g.title_menu.new_run(g)
-		assert(g.meta.shards == 2 * menu.ENTRY_COST)
-		if route == 5:
+		assert(g.meta.shards == 2 * price)
+		if route > 0:
 			assert(g.state == "shortcut_fee")
 			g.queue_redraw()
 			await process_frame
 			await process_frame
 			click_box(g, menu.PAY)
-			assert(g.meta.shards == menu.ENTRY_COST)
+			assert(g.meta.shards == price)
 		if route == 0:
 			assert(g.state == "first_spell")
 			first.approach(0)
@@ -81,12 +83,15 @@ func run():
 			g.enter_exit()
 			await check_sanctuary(g, 2)
 			assert(g.tower_floor() == 61 and g.clone_growth.ranks.size() == 2)
+		assert(g.meta.shards == price)
 		g.state = "dead"
 		g.retry_result()
-		if route == 5:
-			assert(g.state == "shortcut_fee" and g.meta.shards == menu.ENTRY_COST)
+		if route > 0:
+			assert(g.state == "shortcut_fee" and menu.pending_route == route and g.meta.shards == price)
 			click_box(g, menu.PAY)
 			assert(g.meta.shards == 0)
+			menu.start(g)
+			assert(g.tower_floor() == route * 30 and g.meta.shards == 0)
 		assert(first.route == route)
 		if route > 0:
 			assert(g.state == "clone_growth" and g.chest_ult == g.ACTIVE_ULTIMATES[route])
@@ -595,6 +600,12 @@ func check_sanctuary(g, index: int):
 func check_entry_cost(g):
 	var menu = g.title_menu
 	var checkpoint: String = g.meta.checkpoint
+	var history: Array = g.meta.endless_journal
+	g.meta.endless_journal = [{"floor": 0, "spire_start": true, "build": [[1, "Bolt", 1]]}]
+	assert(menu.memory_hint(g, 2).contains("60") and menu.memory_hint(g, 2) != menu.memory_hint(g, 3))
+	g.meta.endless_journal[0].retired = true
+	assert(menu.memory_hint(g, 1).is_empty())
+	g.meta.endless_journal = history
 	g.state = "title"
 	g.load_meta()
 	assert(g.meta.shards == 0 and checkpoint == g.meta.checkpoint)
@@ -607,16 +618,29 @@ func check_entry_cost(g):
 	press_key(g, KEY_ESCAPE)
 	assert(g.state == "dead" and g.meta.checkpoint == checkpoint)
 	g.state = "title"
-	g.meta.shards = menu.ENTRY_COST
+	g.meta.shards = menu.ENTRY_COSTS[5]
 	g.climb_save.blocked = true
 	menu.new_run(g)
 	click_box(g, menu.CANCEL)
-	assert(g.state == "title" and g.meta.shards == menu.ENTRY_COST and g.meta.checkpoint == checkpoint)
+	assert(g.state == "title" and g.meta.shards == menu.ENTRY_COSTS[5] and g.meta.checkpoint == checkpoint)
 	menu.new_run(g)
 	click_box(g, menu.PAY)
-	assert(g.state == "title" and g.climb_save.failed and g.meta.shards == menu.ENTRY_COST)
+	assert(g.state == "title" and g.climb_save.failed and g.meta.shards == menu.ENTRY_COSTS[5])
 	assert(g.meta.checkpoint == checkpoint)
 	g.climb_save.blocked = false
+	g.meta.shards = menu.ENTRY_COSTS[1]
+	menu.new_run(g)
+	click_box(g, menu.PAY)
+	assert(g.state == "shortcut_fee" and g.meta.checkpoint == checkpoint)
+	g.meta.spire_unlocked = false
+	click_box(g, menu.fee_box(2))
+	assert(menu.pending_route == 5)
+	g.meta.spire_unlocked = true
+	click_box(g, menu.fee_box(1))
+	assert(menu.pending_route == 1 and g.meta.shards == menu.ENTRY_COSTS[1])
+	click_box(g, menu.PAY)
+	assert(g.state == "clone_growth" and g.tower_floor() == 30 and g.meta.shards == 0)
+	g.state = "title"
 	g.queue_redraw()
 	await process_frame
 	await process_frame

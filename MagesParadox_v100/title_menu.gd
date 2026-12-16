@@ -13,7 +13,8 @@ var confirm_until: = 0
 const BUILD := Rect2(688, 566, 124, 86)
 const LEGACIES := Rect2(820, 566, 124, 86)
 const UPGRADES := Rect2(952, 566, 124, 86)
-const ENTRY_COST := 500
+const ENTRY_COSTS := [0, 50, 125, 225, 350, 500]
+var pending_route := 0
 const PAY := Rect2(648, 471, 245, 58)
 const CANCEL := Rect2(387, 471, 245, 58)
 var previous_screen := "title"
@@ -112,7 +113,7 @@ var first_spell: = preload("res://first_spell.gd").new()
 
 func new_run(g):
 	# The paid route already confirms replacement together with the fee.
-	if selected != 5 and g.climb_save.floor_no > 0 and Time.get_ticks_msec() >= confirm_until:
+	if selected == 0 and g.climb_save.floor_no > 0 and Time.get_ticks_msec() >= confirm_until:
 		confirm_until = Time.get_ticks_msec() + 4000
 		return
 	confirm_until = 0
@@ -120,7 +121,12 @@ func new_run(g):
 	g.replay_id = -1
 	first_spell.begin(g, selected)
 
-func confirm_shortcut(g, ult: int, style: int):
+func fee_box(route: int) -> Rect2:
+	return Rect2(340 + (route - 1) * 122, 212, 112, 72)
+
+func confirm_shortcut(g, route: int, ult: int, style: int):
+	if not enabled(g, route): return
+	pending_route = route
 	previous_screen = "dead" if g.state == "dead" else "title"
 	pending_ult = ult
 	pending_focus = style
@@ -133,21 +139,54 @@ func fee_input(g, event):
 	var p: Vector2 = g.make_input_local(event).position if left else Vector2.INF
 	if key == KEY_ESCAPE or CANCEL.has_point(p) or (click and event.button_index == MOUSE_BUTTON_RIGHT):
 		g.state = previous_screen
-	elif PAY.has_point(p) and g.meta.shards >= ENTRY_COST and enabled(g, 5):
-		g.restart(true, false, false, false, 5, pending_ult, pending_focus)
+		return
+	for route in range(1, ENTRY_COSTS.size()):
+		if fee_box(route).has_point(p) and enabled(g, route):
+			pending_route = route
+			g.sfx("tap")
+			return
+	var route := pending_route
+	if PAY.has_point(p) and g.meta.shards >= ENTRY_COSTS[route] and enabled(g, route):
+		first_spell.route = route
+		g.restart(true, route == 1, route == 2, route == 3, route if route >= 4 else 0, pending_ult, pending_focus)
+
+func memory_hint(g, route: int) -> String:
+	if g.meta.endless_journal.is_empty(): return ""
+	var record = g.meta.endless_journal[0]
+	if not record is Dictionary or not record.has("floor") or not record.get("build") is Array or record.build.is_empty(): return ""
+	if record.get("retired", false) or record.get("won", false): return ""
+	var floor_no: int = g.journal_floor(record)
+	var en: bool = g.options84.english
+	if floor_no < route * g.TOWER_SPAN:
+		return ("This start skips the F%d Memory Room" if en else "이 층에서 시작하면 %d층 기억의 방을 건너뛰어요") % floor_no
+	return ("Meet your past self on F%d" if en else "%d층 기억의 방에서 과거의 나를 만날 수 있어요") % floor_no
 
 func draw_fee(g):
 	var en: bool = g.options84.english
-	var balance: int = g.meta.shards - ENTRY_COST
+	var fee: int = ENTRY_COSTS[pending_route]
+	var balance: int = g.meta.shards - fee
 	g.draw_menu_backdrop()
-	g.MoonUI.page(g, Rect2(300, 133, 680, 454))
-	g.MoonUI.heading(g, 215, "Start on floor 150" if en else "150층에서 출발", 31)
-	g.centered(271, ("Each new start costs %d shards" if en else "새로 출발할 때마다 파편 %d개를 사용해요") % ENTRY_COST, 21, CREAM)
-	g.draw_currency_value(Rect2(493, 300, 294, 48), g.Currency.SHARD, ("%d  →  %d" % [g.meta.shards, balance]) if balance >= 0 else str(g.meta.shards), 26, g.MOON_GOLD)
+	g.MoonUI.page(g, Rect2(278, 96, 724, 490))
+	g.MoonUI.heading(g, 169, ("Start on floor %d" if en else "%d층에서 출발") % (pending_route * g.TOWER_SPAN), 31)
+	for i in range(1, ENTRY_COSTS.size()):
+		var r := fee_box(i)
+		var unlocked := enabled(g, i)
+		var active := i == pending_route
+		var tint: Color = TINTS[i] if unlocked else Color("9287a4")
+		panel(g, r, Color("473356") if active else Color("211b39"), g.MOON_GOLD if active else Color("63547f"), 13, unlocked and g.button_hot(r))
+		g.text_center_fit(r.get_center() - Vector2(0, 8), ("%dF" if en else "%d층") % (i * g.TOWER_SPAN), 96, 19, tint)
+		if unlocked:
+			var ink: Color = CREAM if g.meta.shards >= ENTRY_COSTS[i] else Color("ffada5")
+			g.draw_currency_value(Rect2(r.position + Vector2(0, 35), Vector2(112, 30)), g.Currency.SHARD, str(ENTRY_COSTS[i]), 17, ink)
+		else: g.text_center_fit(r.get_center() + Vector2(0, 20), "Locked" if en else "잠김", 96, 15, tint)
+	g.centered(328, ("Each new start costs %d shards" if en else "새 출발과 재도전마다 파편 %d개를 사용해요") % fee, 20, CREAM)
+	g.draw_currency_value(Rect2(493, 340, 294, 48), g.Currency.SHARD, ("%d  →  %d" % [g.meta.shards, balance]) if balance >= 0 else str(g.meta.shards), 26, g.MOON_GOLD)
 	var note := "Resuming a saved run is free" if en else "저장한 등반은 무료로 이어갈 수 있어요"
 	if g.climb_save.floor_no > 0: note = ("Replaces your F%d save" if en else "기존 %d층 이어하기 기록을 덮어써요") % g.climb_save.floor_no
 	if balance < 0: note = ("Need %d more shards" if en else "파편이 %d개 부족해요") % -balance
-	g.centered(399, note, 20, Color("ffada5") if balance < 0 else Color("e1d3ff"))
+	var memory := memory_hint(g, pending_route)
+	g.centered(410 if not memory.is_empty() else 424, note, 19, Color("ffada5") if balance < 0 else Color("e1d3ff"))
+	if not memory.is_empty(): g.text_center_fit(Vector2(640, 443), memory, 612, 17, g.MOON_GOLD)
 	g.cute_button(CANCEL, "Back" if en else "돌아가기")
 	g.cute_button(PAY, "Pay & start" if en else "파편 사용 후 출발", true, balance >= 0)
 
@@ -265,7 +304,10 @@ func draw_route(g, i: int):
 	var ink: = CREAM if unlocked else Color("bdb1d5")
 	g.text_center_fit(r.get_center() + Vector2(27, -3), ROUTES[i], 133, 18, ink)
 	var detail: = "%d층 출발" % (maxi(1, i * g.TOWER_SPAN)) if unlocked else "%d층 격파" % (i * g.TOWER_SPAN)
-	g.text_center_fit(r.get_center() + Vector2(27, 18), detail, 127, 15, color if unlocked else ink)
+	if unlocked and i > 0:
+		g.text_center_fit(r.get_center() + Vector2(-5, 18), ("%dF" if g.options84.english else "%d층") % (i * g.TOWER_SPAN), 58, 15, color)
+		g.draw_currency_value(Rect2(r.position + Vector2(126, 34), Vector2(68, 26)), g.Currency.SHARD, str(ENTRY_COSTS[i]), 14, CREAM if g.meta.shards >= ENTRY_COSTS[i] else Color("ffada5"))
+	else: g.text_center_fit(r.get_center() + Vector2(27, 18), detail, 127, 15, color if unlocked else ink)
 	if not unlocked:
 		var lock: = p + Vector2(14, 15)
 		g.draw_circle(lock, 12, Color("19142f"))
@@ -337,10 +379,13 @@ func draw_start(g):
 	var center: = face.get_center()
 	var title: = ("Start adventure" if g.options84.english else "모험 시작") if selected == 0 else ("%dF Challenge" if g.options84.english else "%d층부터 도전") % (maxi(1, selected * g.TOWER_SPAN))
 	if resume: title = ("%dF · Resume" if g.options84.english else "%d층 이어하기") % g.climb_save.floor_no
-	if selected == 5 and enabled(g, selected):
-		var cost := ("New run · %d shards" if g.options84.english else "새 출발 · 파편 %d개") % ENTRY_COST
-		if g.meta.shards < ENTRY_COST: cost += ("  (%d short)" if g.options84.english else "  (%d개 부족)") % (ENTRY_COST - g.meta.shards)
-		g.text_center_fit(Vector2(CENTER, 538), cost, 455, 16, g.MOON_GOLD)
+	if selected > 0 and enabled(g, selected):
+		var fee: int = ENTRY_COSTS[selected]
+		var cost := ("New run · %d shards   /   Owned %d" if g.options84.english else "새 출발 · 파편 %d개   /   보유 %d개") % [fee, g.meta.shards]
+		if g.meta.shards < fee: cost += ("  (%d short)" if g.options84.english else "  (%d개 부족)") % (fee - g.meta.shards)
+		g.text_center_fit(Vector2(CENTER, 538), cost, 455, 16, g.MOON_GOLD if g.meta.shards >= fee else Color("ffada5"))
+	elif selected == 0:
+		g.text_center_fit(Vector2(CENTER, 538), ("Free start   /   %d shards owned" if g.options84.english else "1층 무료 출발   /   보유 파편 %d개") % g.meta.shards, 455, 16, CREAM)
 	var sprite: = int(g.anim_time * 4) % 2 if hot else 0
 	var p: = face.position + Vector2(16 if resume else 27, 10)
 	g.draw_texture_rect_region(g.MOON_MAGE, Rect2(p, Vector2(68, 57)), g.MAGE_REGIONS[sprite])

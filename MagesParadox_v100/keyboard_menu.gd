@@ -74,7 +74,12 @@ func layout(g, reset: bool):
 			rows.append([t.resume_box(), t.NEW] if g.climb_save.floor_no > 0 else [t.START])
 			rows.append([t.BUILD, t.LEGACIES, t.UPGRADES, g.collection.ENTRY])
 			start.y = 3
-		"shortcut_fee": rows = [[g.title_menu.CANCEL, g.title_menu.PAY]]
+		"shortcut_fee":
+			var routes := []
+			for i in range(1, g.title_menu.ENTRY_COSTS.size()):
+				if g.title_menu.enabled(g, i): routes.append(g.title_menu.fee_box(i))
+			rows = [routes, [g.title_menu.CANCEL, g.title_menu.PAY]]
+			start.y = 1
 		"more":
 			rows = [[g.TITLE_ARCHIVE], [g.TITLE_GRIMOIRE], [g.TITLE_QUIT], [g.TITLE_BACK]]
 		"pause": grid(g.pause_count(), 1, g.pause_rect84)

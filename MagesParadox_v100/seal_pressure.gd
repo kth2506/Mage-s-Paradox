@@ -18,6 +18,7 @@ func begin(g):
 		g.journey_boss_reinforce = minf(g.journey_boss_reinforce, 0.8)
 
 func tick(g, dt: float):
+	if g.summit.live(g): return
 	if g.phase_guard > 0 or g.tower_floor() <= 3: return
 	clock -= dt
 	if clock > 0: return

@@ -226,6 +226,7 @@ func trial(g, c) -> int:
 	return NONE
 
 func objective(g) -> int:
+	if g.summit.live(g): return g.summit.objective(g, self)
 	var c = g.crown
 	if c == g.upper:
 		if c.k == 16 and not c.passed:
@@ -321,6 +322,9 @@ func refresh(g):
 	if not g.swap_path.aiming or entering(g): return
 
 	var dest: Vector2 = g.swap_path.target
+	if g.summit.live(g):
+		preview_ready = action == PLACE and dest.distance_to(point) < 32
+		return
 	if g.crown.id < 0 and g.island_region < 0:
 		match g.stage:
 			0:
@@ -427,7 +431,7 @@ func tap_target(g) -> Vector2:
 
 func highlight_swap(g) -> bool:
 	if action != SWAP or not g.seal_locked or g.double_recharge > 0 or g.swap_path.danger or g.swap_path.aiming: return false
-	return (g.crown == g.upper and g.upper.k in [2, 7, 9, 11, 13, 16, 17, 18, 19]) or (g.crown == g.dream_boss and g.crown.id in [2, 3]) or (g.crown.id < 0 and g.island_region in [0, 2, 3, 6, 9]) or (g.crown == g.sovereign and g.sovereign.key in [0, 4, 7, 11, 16, 19])
+	return g.summit.live(g) or (g.crown == g.upper and g.upper.k in [2, 7, 9, 11, 13, 16, 17, 18, 19]) or (g.crown == g.dream_boss and g.crown.id in [2, 3]) or (g.crown.id < 0 and g.island_region in [0, 2, 3, 6, 9]) or (g.crown == g.sovereign and g.sovereign.key in [0, 4, 7, 11, 16, 19])
 
 func release_ready(g) -> bool:
 	if not g.swap_path.aiming or g.swap_path.danger: return false

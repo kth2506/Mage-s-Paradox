@@ -178,6 +178,7 @@ func run():
 	await check_evolutions(g)
 	await check_runes(g)
 	await check_sequences(g)
+	await check_summits(g)
 	await check_duel(g)
 	await check_skins(g)
 	await check_lessons(g)
@@ -890,3 +891,102 @@ func check_sequences(g):
 	g.step(0.03, 0.03)
 	assert(g.seal_locked and not seq.live(g) and not seq.advance(g))
 	assert(not g.biome_marks82.any(func(m): return m.get("signature", false)))
+
+func check_summits(g):
+	var s = g.summit
+	for n in [30, 60, 90, 120, 150, 180, 210, 360]:
+		g.restart(true)
+		g.endless_round = n
+		g.enter_endless_round()
+		g.enemies.clear()
+		g.boss_cycle_elapsed = 60
+		g.update_room_spawns(0.03)
+		var boss = g.enemies.back()
+		g.shield_hp = 5000
+		g.phase_guard = 0
+		boss.hp = boss.max * 0.64
+		g.step(0.03, 0.03)
+		assert(g.seal_locked and not s.live(g) and g.boss_phase == 1)
+		g.complete_clone_seal()
+		g.phase_guard = 0
+		boss.hp = boss.max * 0.29
+		g.step(0.03, 0.03)
+		assert(s.live(g) and g.boss_phase == 2 and g.crown.count == 0)
+		assert(s.kind == (n / 30 - 1) % 6)
+		g.phase_guard = 0
+		g.journey_boss_reinforce = 100
+		for i in g.crown.goal:
+			var mode: int = s.rule(g)
+			g.player = s.hub
+			g.double_position = s.hub
+			assert(not s.update(g, boss, 0.05))
+			assert(g.crown.count == i)
+			if mode != s.MOON:
+				assert(s.objective(g, g.seal_prompt) in [g.seal_prompt.PLACE, g.seal_prompt.STEP])
+				assert(g.on_floor(s.hero_goal(g), 14) and g.on_floor(s.copy_goal(g), 14))
+				g.player = s.hero_goal(g)
+				g.double_position = s.copy_goal(g)
+			match mode:
+				s.FORGE:
+					assert(not s.update(g, boss, 0.03))
+					assert(s.timer > 0 and not s.accepted)
+					assert(not s.update(g, boss, 1.6) and g.crown.count == i)
+					assert(not s.update(g, boss, 0.03))
+					g.double_recharge = 0
+					g.begin_time_double()
+					assert(s.accepted and g.crown.count == i)
+					s.timer = 0.02
+				s.TIDE:
+					g.player = s.hub - s.axis(g) * 145
+					assert(not s.update(g, boss, s.PERIOD) and g.crown.count == i)
+					g.player = s.hero_goal(g)
+					assert(s.protected(g))
+					s.elapsed = s.PERIOD - 0.02
+				s.CLOCK:
+					g.double_recharge = 0
+					g.begin_time_double()
+					assert(not s.accepted)
+					g.player = s.hero_goal(g) + Vector2(13, 7)
+					g.double_position = s.copy_goal(g) + Vector2(7, 9)
+					s.elapsed = 2.1
+					g.double_recharge = 0
+					g.begin_time_double()
+					assert(s.accepted)
+				s.REWRITE:
+					assert(s.written_from.distance_to(s.written_to) > 160)
+					g.player = s.written_from
+					g.double_position = s.written_to
+					g.double_recharge = 0
+					g.begin_time_double()
+					assert(not s.accepted)
+					g.double_recharge = 0
+					g.begin_time_double()
+					assert(s.accepted)
+				s.MOON:
+					if i == 0:
+						g.player = s.moon(s.order[1])
+						assert(not s.update(g, boss, 3) and s.elapsed == 0)
+						g.player = s.hub
+						assert(not s.update(g, boss, 0.1))
+						s.elapsed = 3
+					g.player = s.moon(s.order[i])
+					assert(g.on_floor(g.player, 14))
+				s.FLEET:
+					g.player = s.hub * 2 - s.hero_goal(g)
+					assert(not s.update(g, boss, 0.6) and s.charge == 0)
+					g.player = s.hero_goal(g)
+					assert(not s.update(g, boss, 0.54))
+					g.player = s.hero_goal(g)
+			assert(g.climb_save.capture(g))
+			var clock: float = s.elapsed
+			var order: Array = s.order.duplicate()
+			g.climb_save.resume_run(g)
+			g.state = "play"
+			boss = g.mirror.boss(g)
+			assert(s.live(g) and s.elapsed == clock and s.order == order and s.rule(g) == mode)
+			g.queue_redraw()
+			await process_frame
+			await process_frame
+			g.step(0.03, 0.03)
+			assert(g.crown.count == i + 1, "F%d step %d" % [n, i])
+		assert(not g.seal_locked and g.boss_exposure > 0)

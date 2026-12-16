@@ -73,7 +73,9 @@ func keyboard(g, event) -> bool:
 		elif g.seal_locked:
 			var cue = g.seal_prompt
 			var action: int = cue.objective(g)
-			if g.crown == g.upper and g.upper.clone_pad(g).is_finite():
+			if g.summit.live(g):
+				goal = cue.point if action in [cue.PLACE, cue.CLOSER] else g.double_position
+			elif g.crown == g.upper and g.upper.clone_pad(g).is_finite():
 				pad_step = g.upper.count
 				goal = g.double_position if g.upper.clone_on_pad(g) else g.upper.clone_pad(g)
 			elif g.sovereign.trial.lava.active(g) and g.sovereign.trial.lava.partner(g).is_finite():
@@ -270,6 +272,9 @@ func landing(g, delta: Vector2) -> Vector2:
 	var p: Vector2 = g.player + offset
 	if not g.seal_locked and not g.boss_counter_regions.is_empty() and g.boss_counter_regions[0].has("royal"):
 		p = g.royal.aim(g, p)
+	elif g.summit.live(g):
+		var seat: Vector2 = g.summit.copy_goal(g)
+		if seat.is_finite() and seat.distance_to(p) < 52 and seat.distance_to(g.player) <= RANGE: p = seat
 	elif g.crown == g.upper: p = g.upper.assist(g, p)
 	elif g.sovereign.trial.lava.active(g): p = g.sovereign.trial.lava.snap(g, p)
 	elif g.seal_locked and g.crown == g.sovereign:

@@ -158,7 +158,8 @@ func draw_floor(g):
 	var jumping: bool = g.crown.id < 0 and g.island_region < 0 and g.stage == 3 and g.boss_phase == 2
 	g.boss_release.emblem(g, g.duels.pose(feet) if jumping else feet)
 	g.seal_pressure.draw_link(g)
-	if g.crown == g.upper: g.upper.draw_floor(g)
+	if g.summit.live(g): g.summit.floor_art(g)
+	elif g.crown == g.upper: g.upper.draw_floor(g)
 	elif g.crown == g.sovereign: g.sovereign.draw_floor(g)
 	elif g.crown.id < 0 and g.island_region == 8:
 		g.island_seal.sky.draw_eclipse_floor(g, g.island_seal)

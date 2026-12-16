@@ -108,6 +108,7 @@ const LIVE: = {
 	"pincer": "age element center start end arcs interceptions hit_times closing victory"
 }
 const BATTLE: = {
+	"summit": "kind written_from written_to hub order elapsed timer charge last accepted retry",
 	"duels": "left rest source impact energized_at",
 	"seal_pressure": "clock beat region empowered misses elapsed best milestone warning_left impact_left flash start end cuts",
 	"clock_echo": "start end left fired step_index force sealed",

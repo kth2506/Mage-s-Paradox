@@ -80,6 +80,9 @@ func trial_goals(g, c):
 		_: add(p)
 
 func objectives(g, boss: Dictionary):
+	if g.summit.live(g):
+		add(g.summit.hub)
+		return
 	var c = g.crown
 	if c == g.upper:
 		if c.k == 4: add(boss.p, Kind.BOSS)

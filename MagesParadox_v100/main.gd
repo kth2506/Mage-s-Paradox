@@ -543,6 +543,7 @@ var duels: = preload("res://tower_duels.gd").new()
 var dream_lights: = preload("res://dream_lights.gd").new()
 var sequences := preload("res://boss_sequences.gd").new()
 var royal: = preload("res://royal_assault.gd").new()
+var summit := preload("res://summit_seal.gd").new()
 var seal_pressure: = preload("res://seal_pressure.gd").new()
 var seal_locked: = false
 var reef_net: = preload("res://reef_net.gd").new()
@@ -1074,6 +1075,7 @@ func district_name() -> String:
 	return archipelago.REGIONS[island_region] if island_region >= 0 else THEMES[stage]
 
 func enter_room(continue_from_player: bool = false):
+	summit.kind = -1
 	districts.select(tower_floor() if endless_mode else 0)
 	cues.lesson.reset()
 	tower_echo.flash = 0
@@ -2258,7 +2260,9 @@ func step(dt, combat_seconds: float = -1.0):
 		if e.boss and endless_mode: royal.record(self, e, dt)
 		if e.boss and seal_locked:
 			if crown.id >= 0:
-				if phase_guard <= 0 and crown.update(self, e, dt):
+				if summit.live(self):
+					if phase_guard <= 0 and summit.update(self, e, dt): complete_clone_seal()
+				elif phase_guard <= 0 and crown.update(self, e, dt):
 					complete_clone_seal(sovereign.return_origin() if crown == sovereign else Vector2.INF)
 				continue
 			if island_region >= 0 and island_region != 1:
@@ -2479,7 +2483,9 @@ func step(dt, combat_seconds: float = -1.0):
 					if not double_active:
 						double_position = double_landing()
 						double_active = true
-					if crown.id >= 0: crown.begin(self, e)
+					if replay_id < 0 and tower_floor() % TOWER_SPAN == 0 and boss_phase == 2:
+						summit.begin(self, e)
+					elif crown.id >= 0: crown.begin(self, e)
 					elif island_region >= 0: island_seal.begin(self)
 					elif stage > 0: prepare_clone_seal(e)
 					seal_pressure.begin(self)
@@ -3007,9 +3013,10 @@ func begin_time_double(landing: Vector2 = Vector2.INF):
 		clone_growth.swapped(origin)
 		clock_echo.record_swap(self, origin)
 		mirror.arm(self, origin, charged)
-		if crown == upper: upper.swapped(self, origin)
+		if summit.live(self): summit.swapped(self, origin)
+		elif crown == upper: upper.swapped(self, origin)
 		elif crown.id >= 0: crown.trace.record(self, crown, origin)
-		if crown == sovereign: sovereign.swapped(self, origin)
+		if crown == sovereign and not summit.live(self): sovereign.swapped(self, origin)
 		elif seal_locked and phase_guard <= 0 and crown.id < 0 and island_region >= 0:
 			island_seal.swapped(self, origin)
 		if seal_locked or not started_locked: boss_link.swap(self, origin)
@@ -4805,7 +4812,9 @@ func update_combat_camera(dt: float, swapped: = false):
 	if not opening and (seal_locked or boss_exposure > 0 or boss_release.falling > 0):
 		var clearance: = boss_release.clearance(self, anchor.y, zoom)
 		if clearance > 0: focus.y = minf(focus.y, player.y - clearance)
-		if seal_locked and crown.id < 0 and island_region < 0 and stage == 3 and boss_phase == 2:
+		if summit.live(self):
+			focus = seal_view.keep_visible(self, focus, anchor, zoom, Rect2(summit.hub - Vector2.ONE * 198, Vector2.ONE * 396))
+		elif seal_locked and crown.id < 0 and island_region < 0 and stage == 3 and boss_phase == 2:
 			focus = duels.frame(self, focus)
 		elif seal_locked and crown == sovereign and sovereign.key == 0:
 			focus = sovereign.keep.frame(self, sovereign, focus, anchor, zoom)
@@ -4816,7 +4825,7 @@ func update_combat_camera(dt: float, swapped: = false):
 	focus = focus.clamp(min_focus, max_focus)
 	if seal_locked and crown == sovereign and sovereign.key in [2, 3]:
 		focus = sovereign.trial.keep_visible(self, focus, anchor, zoom)
-	elif seal_locked and crown == sovereign and sovereign.key == 4:
+	elif seal_locked and crown == sovereign and sovereign.key == 4 and not summit.live(self):
 		focus = sovereign.keep.frame_gate(self, sovereign, focus, anchor, zoom)
 	elif seal_locked and crown.id < 0 and island_region in [0, 1, 3]:
 		focus = island_seal.reef.frame(self, island_seal, focus, anchor, zoom)
@@ -6641,7 +6650,7 @@ func draw_hud():
 		elif star_lane.ready(self):
 			swap_label = star_lane.label(self)
 			swap_tint = star_lane.SKY
-		var show_place: bool = cues.teaching(self) or (seal_locked and (
+		var show_place: bool = summit.live(self) or cues.teaching(self) or (seal_locked and (
 			crown == upper or (crown == dream_boss and crown.id == 1)
 			or (crown == sovereign and sovereign.key in [0, 1, 2, 3, 4, 9, 19])
 			or (crown.id < 0 and island_region in [0, 1, 2, 3])
@@ -8790,6 +8799,9 @@ func draw_enemy_impact(center: Vector2, outer: float, inner: float, tint: Color,
 		draw_target.draw_line(point - direction * 4.0, point + direction * (7.0 + 8.0 * energy), tone, 1.5 + energy, true)
 
 func draw_seal_overlay():
+	if summit.live(self):
+		summit.overlay(self)
+		return
 	if crown.id >= 0:
 		for boss in enemies:
 			if boss.boss:
@@ -8841,6 +8853,7 @@ func update_echo_hazards(dt):
 const SEAL_NAMES: = ["도토리 망치", "책장의 질주", "길 잃은 혼불", "공명 회로", "뒤집힌 거울"]
 
 func seal_caption() -> String:
+	if summit.live(self): return summit.caption(self)
 	if teaching_seal(): return hammer_hint()
 	if crown.id >= 0: return crown.seal_caption()
 	if island_region == 6: return island_seal.fold.caption(self, island_seal)
@@ -8917,7 +8930,8 @@ func draw_boss_hud():
 			text_center_fit(Vector2(640, 108), caption, 282, 19 if touch.enabled else 17, accent)
 			var fraction: = 0.0
 			if seal_locked:
-				if crown.id >= 0: fraction = crown.meter()
+				if summit.live(self): fraction = summit.meter(self)
+				elif crown.id >= 0: fraction = crown.meter()
 				elif island_region >= 0: fraction = island_seal.meter(self)
 				elif stage == 4: fraction = seal_relay * 0.5 if boss_phase == 1 else seal_charge / boss_link.HOLD
 				elif stage == 3: fraction = (seal_relay + seal_charge / RELAY_HOLD) * 0.5

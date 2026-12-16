@@ -91,6 +91,7 @@ const LIVE: = {
 	choices held_choice chain_pick awakening facing_left""",
 	"altar": "crossed time_left",
 	"clone_growth": "explosions shards stone stone_age activations",
+	"clone_growth.rune": "active choosing uses",
 	"clone_growth.vault": "climbing shortcut pos selected reward",
 	"rhythm": "pierced",
 	"past_mage": "damage_at_start flawless fallen teamed",
@@ -281,7 +282,7 @@ func resume_run(g):
 			g.rng.state = data.rng
 			c.milestone(g, g.tower_floor())
 			data.rng = g.rng.state
-	if c.pending > 0 and c.cleared_floor >= g.TOWER_SPAN: c.in_vault = true
+	if c.pending > 0 and c.cleared_floor >= g.TOWER_SPAN and not c.rune.choosing: c.in_vault = true
 	g.rng.state = data.rng
 	g.floor_intro = 0
 	g.update_combat_camera(2)

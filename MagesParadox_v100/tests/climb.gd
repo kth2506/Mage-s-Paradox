@@ -176,6 +176,7 @@ func run():
 	assert(g.clone_growth.pending == 1 and not g.clone_growth.vault.climbing and g.clone_growth.offers.size() == 3)
 	await check_golem(g)
 	await check_evolutions(g)
+	await check_runes(g)
 	await check_duel(g)
 	await check_skins(g)
 	await check_lessons(g)
@@ -702,3 +703,77 @@ func check_entry_cost(g):
 	assert(g.sanctuary.expanded)
 	press_key(g, KEY_ESCAPE)
 	assert(g.state == "loadout" and not g.sanctuary.expanded)
+
+func check_runes(g):
+	g.restart(true)
+	var c = g.clone_growth
+	var rune = c.rune
+	for n in [15, 45, 75, 105, 135, 165, 195]:
+		g.endless_round = n
+		g.enter_endless_round()
+		g.boss_cycle_elapsed = 60
+		g.update_room_spawns(0.03)
+		assert(g.boss_spawned and g.enemies.back().boss)
+		g.boss_phase = g.boss_thresholds().size()
+		g.enemies.back().hp = 0
+		g.step(0.03, 0.03)
+		assert(g.exit_open and c.stone.is_finite() and g.state == "play")
+		assert(g.on_floor(c.stone, 14) and c.stone.distance_to(g.exit_position) > 112)
+		var previous: int = rune.active
+		if n != 105:
+			g.player = c.stone
+			assert(not c.collect_stone(g, 0.1))
+			assert(c.collect_stone(g, 0.8))
+			g.climb_save.resume_run(g)
+			assert(g.state == "clone_growth" and rune.choosing and not c.in_vault)
+			g.queue_redraw()
+			await process_frame
+			await process_frame
+			var id := (previous + 1) % 3
+			press_key(g, [KEY_1, KEY_2, KEY_3][id])
+			assert(g.state == "play" and rune.active == id and not rune.choosing)
+			assert(c.ranks.is_empty() and c.pending == 0)
+		g.player = g.exit_position
+		g.enter_exit()
+		assert(g.tower_floor() == n + 1 and not c.stone.is_finite())
+		if n == 105: assert(rune.active == previous)
+	for id in [rune.LANCE, rune.WARD, rune.RELAY]:
+		g.restart(true)
+		assert(rune.active == -1)
+		g.endless_round = 16
+		g.enter_endless_round()
+		g.double_active = true
+		g.double_position = g.player + Vector2.RIGHT * (150 if id == rune.WARD else 220)
+		g.enemies.clear()
+		g.shield_hp = 0
+		rune.equip(id)
+		g.seal_locked = true
+		assert(not rune.ready(g, g.player, g.double_position, 2))
+		g.seal_locked = false
+		assert(not rune.ready(g, g.player, g.double_position, 0))
+		if id == rune.LANCE: assert(not rune.ready(g, g.player, g.player + Vector2(219, 0), 1))
+		if id == rune.WARD: assert(not rune.ready(g, g.player, g.player + Vector2(151, 0), 1))
+		if id == rune.RELAY: assert(not rune.ready(g, g.player, g.double_position, 1))
+		for i in (2 if id == rune.RELAY else 1):
+			g.spawn_enemy(false)
+			g.enemies.back().p = g.player.lerp(g.double_position, 0.4 + 0.2 * i)
+			g.enemies.back().hp = 10000
+		var power: float = g.spell_damage(g.swap_spell()) * 1.65
+		g.begin_time_double()
+		assert(rune.uses == 1)
+		if id == rune.LANCE: assert(is_equal_approx(10000 - g.enemies[0].hp, power * 1.5))
+		if id == rune.WARD: assert(g.shield_hp == 6)
+		if id == rune.RELAY: assert(g.double_recharge <= 0.6)
+		g.queue_redraw()
+		await process_frame
+		await process_frame
+		assert(g.climb_save.capture(g))
+		g.climb_save.resume_run(g)
+		assert(rune.active == id and rune.uses == 1)
+		if id == rune.WARD:
+			g.shield_hp = 22
+			rune.trigger(g, g.player, g.double_position, 1)
+			assert(g.shield_hp == 24)
+			g.shield_hp = 30
+			rune.trigger(g, g.player, g.double_position, 1)
+			assert(g.shield_hp == 30 and rune.uses == 2)

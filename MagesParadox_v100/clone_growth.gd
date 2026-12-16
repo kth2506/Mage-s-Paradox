@@ -6,6 +6,7 @@ const EN: = ["Afterimage", "Twin Ultimate", "Sacrifice", "Devour", "Twins", "Spe
 const ICONS: = ["haste", "mastery", "leech", "magnet", "shots", "study", "blast", "critical", "orbit", "guard"]
 const COLORS: = [Color("7ce3df"), Color("cfa0ff"), Color("ffaca0"), Color("9ae6a9"), Color("ffda89")]
 const Preview: = preload("res://awakening_scene.gd")
+var rune := preload("res://swap_rune.gd").new()
 var vault: = preload("reward_vault.gd").new()
 var in_vault: = false
 var pending: = 0
@@ -40,6 +41,7 @@ var stone_age := 0.0
 var twin_delay: = 0.0
 
 func reset():
+	rune.reset()
 	in_vault = false
 	vault.reset()
 	ranks.clear()
@@ -52,6 +54,7 @@ func reset():
 	clear_room()
 
 func clear_room():
+	rune.flash = 0
 	cues.clear()
 	stone = Vector2.INF
 	gift = -1
@@ -69,11 +72,16 @@ func clear_room():
 func drop_stone(g, origin: Vector2):
 	stone_age = 0
 	stone = g.nearest_player_floor(origin)
-	for i in 12:
-		var dest := origin + Vector2.from_angle(i * TAU / 12) * 105
-		if g.on_floor(dest, 18) and dest.distance_to(g.exit_position) > 112 and dest.distance_to(g.player) > 70:
-			stone = dest
-			break
+	for radius in [126, 170, 215]:
+		for i in 16:
+			var dest := stone + Vector2.from_angle(i * TAU / 16) * float(radius)
+			if g.on_floor(dest, 18) and dest.distance_to(g.exit_position) > 120 and dest.distance_to(g.player) > 70:
+				stone = dest
+				break
+		if stone.distance_to(g.exit_position) > 120 and stone.distance_to(g.player) > 70: break
+	if g.tower_floor() != 3:
+		g.announce83("Pick up the swap rune" if g.options84.english else "보스가 떨어뜨린 교대 룬을 주워 보세요")
+		return
 	g.announce83("Pick up the awakening stone" if g.options84.english else "보스가 떨어뜨린 각성석을 주워 보세요")
 
 func collect_stone(g, dt: float) -> bool:
@@ -81,9 +89,10 @@ func collect_stone(g, dt: float) -> bool:
 	stone_age += dt
 	if stone_age < 0.7 or stone.distance_to(g.player) > 38: return false
 	stone = Vector2.INF
-	cleared_floor = 3
+	cleared_floor = g.tower_floor()
 	pending = 1
-	offers = [TRAIL, COLLAPSE, FREEZE]
+	rune.choosing = cleared_floor != 3
+	offers = [0, 1, 2] if rune.choosing else [TRAIL, COLLAPSE, FREEZE]
 	g.state = "clone_growth"
 	g.sfx("reward")
 	g.climb_save.capture(g)
@@ -103,9 +112,17 @@ func draw_stone(g):
 	for i in 6:
 		d.draw_colored_polygon(PackedVector2Array([outline[i], outline[i + 1], Vector2(-4, 2)]), Color(facets[i]))
 	d.draw_polyline(outline, Preview.AMBER, 3)
-	g.twin.star(d, Vector2(-4, 2), 13, Color.WHITE)
+	var label := "Awakening stone" if g.options84.english else "각성석 · 다가가서 줍기"
+	if g.tower_floor() != 3:
+		label = "Swap rune" if g.options84.english else "교대 룬 · 다가가서 줍기"
+		d.draw_circle(Vector2.ZERO, 17, Preview.INK)
+		for i in 3:
+			var point := Vector2.from_angle(g.anim_time + TAU * i / 3) * 12
+			d.draw_line(Vector2.ZERO, point, rune.COLORS[i], 3)
+			g.twin.star(d, point, 6, rune.COLORS[i])
+	else: g.twin.star(d, Vector2(-4, 2), 13, Color.WHITE)
 	g.cute_panel(Rect2(-82, -72, 164, 30), Color("191832"), Preview.AMBER, 10, 1)
-	g.text_center_fit(Vector2(0, -51), "Awakening stone" if g.options84.english else "각성석 · 다가가서 줍기", 153, 16, Preview.AMBER)
+	d.draw_string(g.font, Vector2(-80, -51), label, HORIZONTAL_ALIGNMENT_CENTER, 160, 16, Preview.AMBER)
 	g.transform83(Vector2.ZERO)
 
 func milestone(g, cleared: int, start := false):
@@ -336,7 +353,10 @@ func handle(g, event):
 func claim(g, index: int):
 	if index < 0 or index >= offers.size() or vault.climbing: return
 	var id: int = offers[index]
-	acquire(g, id)
+	if rune.choosing:
+		rune.equip(id)
+		g.announce83(("Equipped · " if g.options84.english else "교대 룬 장착 · ") + rune.NAMES[id][int(g.options84.english)])
+	else: acquire(g, id)
 	pending -= 1
 	offers.clear()
 	if in_vault:
@@ -454,6 +474,7 @@ func draw_gift(g):
 	d.draw_texture_rect_region(g.UPGRADE_PIXEL_ICONS, Rect2(p - Vector2.ONE * 19, Vector2.ONE * 38), g.icon_cell(icon(g, gift)), Color(Color.WHITE, fade))
 
 func tick(g, dt: float):
+	rune.flash = maxf(0, rune.flash - dt)
 	if not cues.is_empty():
 		for key in cues.keys():
 			cues[key].age += dt
@@ -617,6 +638,9 @@ func pair_badge(g, id: int, center: Vector2):
 	g.text_center_fit(center + Vector2(12, 6), "+ " + name, width - 36, 16, Preview.AMBER)
 
 func draw(g):
+	if rune.choosing:
+		rune.draw(g)
+		return
 	if in_vault:
 		vault.draw(g)
 		return

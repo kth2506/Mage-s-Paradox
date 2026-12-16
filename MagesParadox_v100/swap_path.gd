@@ -508,6 +508,11 @@ func path(g):
 		if active and (paired or hits > 0 or not shield_points.is_empty()): d.draw_line(a, b, Color(c, 0.19), 12 + 12 * g.training.rank("width"))
 		d.draw_line(a, b, Color("0d1126", 0.58), 5)
 		d.draw_dashed_line(a, b, Color(c, 1.0 if active else 0.4), 3 if active else 2, 10, true)
+		var rune = g.clone_growth.rune
+		if active and g.options84.hints and not danger and not aiming and rune.ready(g, g.player, to, hits):
+			var mid := a.lerp(b, 0.5)
+			d.draw_circle(mid, 11, Color("191530"))
+			g.twin.star(d, mid, 9, rune.COLORS[rune.active])
 		if active:
 			var dir: = a.direction_to(b)
 			var side: = dir.orthogonal() * 5
@@ -549,6 +554,7 @@ func draw_aim(g):
 	var dark: = Color("101329")
 	var pulse: = sin(g.anim_time * 7.0) if g.options84.skill_fx else 0.0
 	if g.options84.hints and not g.seal_locked:
+		if not danger: g.clone_growth.rune.aim_hint(g, target, hits)
 		for p in marks:
 			for side in [-1, 1]:
 				var tip: = p + Vector2(side * (20 + pulse * 2), -6)

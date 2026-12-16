@@ -1271,7 +1271,7 @@ func open_exit(position: Vector2):
 		save_meta()
 		announce83("30층 정복 · 달빛 군도 개방")
 	else:
-		if endless_mode and replay_id < 0 and cleared == 3 and clone_growth.cleared_floor < 3:
+		if endless_mode and replay_id < 0 and (cleared == 3 or cleared % TOWER_SPAN == 15) and clone_growth.cleared_floor < cleared:
 			clone_growth.drop_stone(self, position)
 		else: announce83("포탈 개방")
 
@@ -3029,6 +3029,9 @@ func begin_time_double(landing: Vector2 = Vector2.INF):
 	collection.fx_end = end
 	collection.fx_clock = anim_time
 	var power: = spell_damage(spell) * 1.65
+	var rune := clone_growth.rune
+	var rune_swap := player != origin and not started_locked
+	var lance := rune_swap and rune.lance_ready(self, origin, end)
 	swap_path.shattered = 0
 	var crossing_fx: = not started_locked and player != origin and origin.distance_to(end) >= twin.rush.MIN_DISTANCE
 	for enemy in enemies:
@@ -3039,7 +3042,7 @@ func begin_time_double(landing: Vector2 = Vector2.INF):
 		hits += 1
 		if twin.targets.size() < 12: twin.targets.append(enemy.p)
 		if player != origin and clone_growth.cross_frozen(self, enemy): swap_path.shattered += 1
-		damage_with_leech(enemy, power, minf(PASSIVE_LEECH_CAP, shop_leech_bonus + 0.001 * rank46(13)))
+		damage_with_leech(enemy, power * 1.5 if lance else power, minf(PASSIVE_LEECH_CAP, shop_leech_bonus + 0.001 * rank46(13)))
 		enemy.push_dir = origin.direction_to(end)
 		enemy.heavy_hit = charged
 		enemy.flash = 0.18
@@ -3086,6 +3089,7 @@ func begin_time_double(landing: Vector2 = Vector2.INF):
 	if training.rank("step") > 0 and double_recharge > 0:
 		double_recharge = minf(double_recharge, SWAP_COOLDOWN - 0.12 * training.rank("step"))
 		tower_echo.cooldown_factor = double_recharge / SWAP_COOLDOWN
+	if rune_swap: rune.trigger(self, origin, end, hits)
 	twin.tallying = false
 	star_lane.resolve(self, origin, end, use_lane, width)
 	if not target.is_empty() and boss_link.strike_time > 0:
@@ -5563,6 +5567,7 @@ func draw_allied_magic():
 	begin_world_pass(spell_layer)
 	pincer.draw(self)
 	clone_growth.draw_rifts(self)
+	clone_growth.rune.draw_fx(self)
 	for visual in spell_visuals:
 		if visual.get("player_fx", false) and behind_actors(visual): draw_spell_visual(visual)
 	battle_art.magic(self)
@@ -10213,6 +10218,7 @@ func pause_rect84(index84: int) -> Rect2:
 
 func draw_pause84():
 	sanctuary.pause(self)
+	clone_growth.rune.pause(self)
 	clone_growth.pause_row(self)
 
 func setting_rows84() -> Array:

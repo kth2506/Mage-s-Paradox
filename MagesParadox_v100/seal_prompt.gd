@@ -228,6 +228,13 @@ func trial(g, c) -> int:
 func objective(g) -> int:
 	var c = g.crown
 	if c == g.upper:
+		if c.k == 16 and not c.passed:
+			point = c.clone_pad(g)
+			if c.ready(g): return SWAP
+			if not c.clone_on_pad(g):
+				return PLACE if point.distance_to(g.player) <= g.swap_path.RANGE else CLOSER
+			point = c.archive.rune(c, 0) if point == c.center else c.center
+			return WAIT if g.player.distance_to(point) <= c.pad_radius() else STEP
 		if c.ready(g):
 			point = c.target if c.k == 2 else c.start if c.k == 7 else c.center
 			return SWAP

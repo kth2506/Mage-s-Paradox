@@ -1458,6 +1458,8 @@ func portal_batch_size() -> int:
 	return 8 + 3 * step_index + floori(extra * (0.55 + 0.05 * step_index))
 
 func update_room_spawns(dt: float):
+	# Keep the duel on its original floor, even at the end of a wave.
+	if past_mage.duel >= 0: return
 	if exit_open:
 		journey_boss_reinforce -= dt
 		if journey_boss_reinforce <= 0.0:
@@ -5775,7 +5777,7 @@ func draw_dungeon_world():
 		var exposed: = mirror.boss(self)
 		if not exposed.is_empty(): boss_release.emblem(self, exposed.p)
 	if helper.flash > 0 and not seal_locked: helper.badge(self, helper.id, helper.point - Vector2(0, 50 + 30 * (0.85 - helper.flash)), 47)
-	if past_mage.duel == 1: past_mage.draw_guide(self)
+	if past_mage.duel >= 0: past_mage.draw_guide(self)
 	past_mage.draw_inherited(self)
 	if past_mage.duel >= 0: past_mage.draw_hazard(self)
 	if past_mage.remaining > 0: past_mage.draw_badge(self)

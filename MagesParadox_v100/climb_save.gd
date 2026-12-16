@@ -91,8 +91,9 @@ const LIVE: = {
 	choices held_choice chain_pick awakening facing_left""",
 	"altar": "crossed time_left",
 	"clone_growth": "explosions shards",
-	"clone_growth.vault": "climbing pos",
+	"clone_growth.vault": "climbing chest_room pos",
 	"rhythm": "pierced",
+	"past_mage": "damage_at_start flawless fallen",
 	"first_climb": "showcase_left showcase_slot showcase_power old_radius partner returning first_trail finish_left reveal_left trail_from trail_to trail_element beats prompt age rest retry_at hammer_tries show_result cheapest affordable",
 	"pure_surge": "element power center flight wait_left",
 	"ult_traits": "patches ages clock well past shade glint contact blocks exchanged",
@@ -268,6 +269,10 @@ func resume_run(g):
 		for i in g.spells.size(): g.reconcile_training(i)
 	g.migrate_reforge_station()
 	g.crowd.restore(g)
+	# Convert old shortcut checkpoints without rerolling their current choices.
+	if g.clone_growth.pending > 0 and not g.clone_growth.in_vault and g.clone_growth.cleared_floor >= g.TOWER_SPAN:
+		g.clone_growth.in_vault = true
+		g.clone_growth.vault.chest_room = true
 	g.rng.state = data.rng
 	g.floor_intro = 0
 	g.update_combat_camera(2)

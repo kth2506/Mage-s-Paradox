@@ -307,8 +307,12 @@ func floor_marks(g, c, s):
 		16:
 			for i in 3:
 				var pos: Vector2 = s.rune(c, i)
-				rune(g, d, pos, s.symbol(c, i), 4.5, c.sky.near_line(p, q, pos, 45))
-			rune(g, d, h, s.symbol(c, 0), 6, true)
+				var occupied: bool = minf(p.distance_to(pos), q.distance_to(pos)) <= s.TYPE_RADIUS
+				rune(g, d, pos, s.symbol(c, i), 4.5, i == 0 and occupied)
+				if occupied and i != 0:
+					d.draw_rect(Rect2(pos - Vector2.ONE * 29, Vector2.ONE * 58), ROSE, false, 3)
+			rune(g, d, h, s.symbol(c, 0), 6, minf(p.distance_to(h), q.distance_to(h)) <= s.TYPE_RADIUS)
+			if ok: d.draw_dashed_line(h + c.direction * 39, s.rune(c, 0) - c.direction * 30, MINT, 4, 9)
 		17:
 			if s.sleeping(c): c.sky_art.dash(d, c.start, c.target, MINT)
 		18:

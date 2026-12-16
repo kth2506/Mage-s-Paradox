@@ -50,7 +50,7 @@ func label(c) -> String:
 		13: return "가로질러 한 획 더" if c.armed else "교대로 첫 획 긋기"
 		14: return "줄로 진주 건지기"
 		15: return "실을 좌우로 엮기"
-		16: return "같은 글자에 교대"
+		16: return "중앙과 같은 글자에 서서 교대"
 		17: return "교대로 책갈피 훔치기" if sleeping(c) or c.passed else "눈이 감길 때까지"
 		18:
 			if not c.armed: return "모래시계 뒤집기"
@@ -141,6 +141,8 @@ func rune(c, i: int) -> Vector2:
 func symbol(c, i: int) -> int:
 	return posmod(i + c.count * c.turn + 1, 3)
 
+const TYPE_RADIUS := 39.0
+
 func sleeping(c) -> bool:
 	return fposmod(c.timer, EYE_PERIOD) >= 1.02
 
@@ -155,7 +157,7 @@ func fits(g, c, p: Vector2, q: Vector2) -> bool:
 	match c.k:
 		11: return fold(c, p, q)
 		13: return g.boss_link.spans(p, q, c.center, 44) and absf(p.direction_to(q).dot(c.stroke_axis())) > 0.87
-		16: return p.distance_to(q) >= 90 and c.sky.near_line(p, q, rune(c, 0), 45)
+		16: return g.pads.fits(p, q, c.center, rune(c, 0), TYPE_RADIUS, TYPE_RADIUS)
 		17: return sleeping(c) and steal(c, p, q)
 		18:
 			if not g.boss_link.spans(p, q, c.center, 48): return false
@@ -261,7 +263,7 @@ func goals(c) -> Array:
 		14: return [pearl(c)]
 		15: return [c.center, peg(c, shuttle)]
 		18: return [c.center]
-		16: return [rune(c, 0)]
+		16: return [c.center, rune(c, 0)]
 		17: return [c.start]
 		19: return [c.start, c.target]
 	return []
@@ -271,6 +273,7 @@ func anchors(c) -> Array:
 	match c.k:
 		12, 17: return [c.start]
 		15: return [c.center]
+		16: return [c.center, rune(c, 0)]
 		19: return [c.start, c.target]
 	return []
 
@@ -278,6 +281,7 @@ func radius(c) -> float:
 	match c.k:
 		12: return 60
 		15: return SPINDLE_RADIUS
+		16: return TYPE_RADIUS
 		17: return 58
 		19: return STAR_SLOP
 	return 0
@@ -286,6 +290,11 @@ func destination(g, c) -> Vector2:
 	var points: = anchors(c)
 	if points.is_empty(): return Vector2.INF
 	if points.size() == 1: return points[0]
+	if c.k == 16:
+		if g.player.distance_to(points[1]) <= TYPE_RADIUS: return points[0]
+		if g.player.distance_to(points[0]) <= TYPE_RADIUS: return points[1]
+		if g.double_position.distance_to(points[0]) <= TYPE_RADIUS: return points[0]
+		return points[1]
 	if g.player.distance_to(c.start) <= STAR_SLOP: return c.target
 	if g.player.distance_to(c.target) <= STAR_SLOP: return c.start
 	if g.double_active and g.double_position.distance_to(c.target) <= STAR_SLOP: return c.target

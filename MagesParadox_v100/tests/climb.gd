@@ -46,7 +46,50 @@ func run():
 		assert(g.difficulty_round() > previous)
 		previous = g.difficulty_round()
 		assert(g.clone_growth.pending == route)
-		for i in route: g.clone_growth.claim(g, 0)
+		for i in route:
+			var v = g.clone_growth.vault
+			assert(v.chest_room and v.tier(g) == (i + 1) * 30)
+			var pick := InputEventKey.new()
+			pick.pressed = true
+			pick.keycode = KEY_1
+			g.dispatch_input(pick)
+			assert(g.clone_growth.pending == route - i)
+			if route == 2:
+				if i == 0:
+					var legacy: Dictionary = g.climb_save.unpack(g)
+					legacy.clone_growth.in_vault = false
+					legacy.live["clone_growth.vault"].erase("chest_room")
+					g.meta.checkpoint = Marshalls.raw_to_base64(var_to_bytes(legacy))
+				var prior: Array = g.clone_growth.offers.duplicate()
+				g.climb_save.resume_run(g)
+				assert(v.chest_room and prior == g.clone_growth.offers)
+				g.queue_redraw()
+				await process_frame
+				await process_frame
+			pick.keycode = KEY_E
+			g.dispatch_input(pick)
+			for j in 25: v.tick(g, 0.05)
+			assert(v.climbing and not v.chest_room)
+			if route == 2:
+				g.climb_save.resume_run(g)
+				assert(v.climbing)
+			Input.action_press("ui_up")
+			for j in 31: v.tick(g, 0.05)
+			Input.action_release("ui_up")
+			assert(not v.climbing and not v.chest_room)
+			assert(g.tower_floor() == route * 30 + 1)
+			if route == 2:
+				g.climb_save.resume_run(g)
+				assert(not v.climbing and not v.chest_room and g.clone_growth.in_vault)
+				g.queue_redraw()
+				await process_frame
+				await process_frame
+			pick.keycode = KEY_1
+			g.dispatch_input(pick)
+			for j in 40:
+				v.tick(g, 0.05)
+				if g.clone_growth.pending != route - i: break
+			assert(g.clone_growth.pending == route - i - 1)
 		assert(g.state == "play")
 		for foe in g.enemies:
 			assert(is_equal_approx(foe.max, g.crowd.mob_health(g.tower_floor(), foe.type, foe.elite)))
@@ -144,6 +187,9 @@ func run():
 		assert(g.clone_growth.ranks.has(offers[1]))
 		g.climb_save.resume_run(g)
 		assert(g.state == "pause" and g.clone_growth.offers.is_empty())
+	await check_golem(g)
+	check_evolutions(g)
+	await check_duel(g)
 	print("PASS climb")
 	quit()
 
@@ -192,3 +238,157 @@ func check_swaps(g):
 		g.enter_endless_round()
 		assert(g.rhythm.pierced == 0)
 		assert(g.rhythm.goal(g) == {4:4, 7:6, 10:8, 13:0, 31:0}[n])
+
+func check_golem(g):
+	g.restart(true)
+	g.endless_round = 171
+	g.enter_endless_round()
+	g.enemies.clear()
+	g.boss_cycle_elapsed = 60
+	g.update_room_spawns(0.01)
+	var boss = g.enemies[0]
+	var c = g.upper
+	assert(g.crown == c and c.k == 16 and boss.boss)
+	g.shield_hp = 50000
+	for threshold in g.boss_thresholds():
+		g.phase_guard = 0
+		boss.hp = boss.max * threshold - 1
+		g.step(0.03, 0.03)
+		assert(g.seal_locked)
+		for i in 3:
+			g.phase_guard = 0
+			var correct: Vector2 = c.archive.rune(c, 0)
+			var wrong: Vector2 = c.archive.rune(c, 1)
+			var beyond: Vector2 = correct + c.direction * 95
+			assert(not c.swap_fits(g, c.center, beyond))
+			assert(not c.swap_fits(g, c.center, wrong))
+			assert(not c.swap_fits(g, wrong, correct))
+			assert(c.swap_fits(g, correct, c.center))
+			g.player = c.center
+			g.double_position = wrong
+			g.double_recharge = 0
+			g.begin_time_double()
+			g.step(0.03, 0.03)
+			assert(c.count == i and g.seal_locked)
+			g.player = c.center
+			g.double_position = beyond
+			g.double_recharge = 0
+			g.begin_time_double()
+			g.step(0.03, 0.03)
+			assert(c.count == i and g.seal_locked)
+			g.player = c.center
+			g.double_recharge = 0
+			assert(c.clone_pad(g).is_equal_approx(correct))
+			var key := InputEventKey.new()
+			key.keycode = KEY_Q
+			key.pressed = true
+			assert(g.swap_path.keyboard(g, key))
+			key.pressed = false
+			assert(g.swap_path.keyboard(g, key))
+			g.double_recharge = 0
+			assert(c.ready(g) and g.seal_prompt.objective(g) == g.seal_prompt.SWAP)
+			g.queue_redraw()
+			await process_frame
+			await process_frame
+			g.begin_time_double()
+			g.step(0.03, 0.03)
+			assert(c.count == i + 1)
+		assert(not g.seal_locked)
+	boss.hp = 0
+	g.step(0.03, 0.03)
+	assert(g.exit_open)
+
+func check_evolutions(g):
+	g.restart(true)
+	var c = g.clone_growth
+	for pair in c.EVOLUTIONS:
+		c.reset()
+		c.acquire(g, pair[0])
+		c.deal(g)
+		assert(c.offers[0] == pair[1])
+		c.acquire(g, pair[1])
+		assert(c.evolution(pair[0]) == pair)
+	g.state = "play"
+	g.double_active = true
+	g.double_position = g.player + Vector2.RIGHT * 150
+	g.enemies.clear()
+	g.spawn_enemy(false)
+	var foe = g.enemies[0]
+	foe.p = g.player + Vector2.RIGHT * 30
+	foe.hp = 10000
+	c.reset()
+	c.acquire(g, c.FEED)
+	c.acquire(g, c.SHIELD)
+	c.stored = 3
+	c.on_swap(g, g.double_position, g.player)
+	assert(c.stored == 0 and g.shield_hp == 24)
+	c.reset()
+	c.acquire(g, c.FREEZE)
+	c.acquire(g, c.COLLAPSE)
+	c.on_swap(g, g.double_position, g.player)
+	assert(foe.freeze > 0)
+	for i in 10: c.tick(g, 0.03)
+	assert(foe.freeze == 0 and foe.hp < 10000)
+	c.reset()
+	c.acquire(g, c.TRAIL)
+	c.acquire(g, c.TWIN)
+	g.spells[0].shape = "Bolt"
+	g.shots.clear()
+	c.swapped(g.double_position)
+	c.tick(g, 0.03)
+	assert(c.trail_left == 9 and c.twin_delay > 0 and g.shots.size() >= 2)
+	c.reset()
+	c.acquire(g, c.MIRROR)
+	c.acquire(g, c.COPY)
+	g.shots.clear()
+	g.ult_fx = 1.0
+	c.on_swap(g, g.double_position, g.player)
+	assert(not g.shots.is_empty())
+	g.shots.clear()
+	g.ult_fx = 0.0
+	c.on_swap(g, g.double_position, g.player)
+	assert(g.shots.is_empty())
+
+func check_duel(g):
+	for perfect in [true, false]:
+		g.restart(true)
+		var past = g.past_mage
+		past.fallen = true
+		past.floor_number = 1
+		past.build.assign([{"element": 0, "shape": "Bolt", "power": 5, "past": true}])
+		past.meet(g)
+		past.relay(g)
+		assert(past.offered(g))
+		g.double_active = true
+		g.double_position = g.player + Vector2.RIGHT * 200
+		past.challenge(g)
+		g.boss_cycle_elapsed = 60
+		g.update_room_spawns(0.1)
+		assert(g.tower_floor() == 1)
+		g.begin_time_double()
+		assert(past.duel == 1 and not past.hazard.is_empty())
+		g.climb_save.capture(g)
+		g.climb_save.resume_run(g)
+		g.state = "play"
+		assert(past.duel == 1 and not past.hazard.is_empty())
+		g.queue_redraw()
+		await process_frame
+		await process_frame
+		if not perfect: past.advance_hazard(g, 1.0)
+		g.player = past.point + (past.point - g.double_position)
+		g.double_recharge = 0
+		g.begin_time_double()
+		assert(past.duel == -1 and past.inherited == 0 and past.flawless == perfect)
+		assert(past.hazard.is_empty())
+
+		g.climb_save.capture(g)
+		g.climb_save.resume_run(g)
+		assert(past.inherited == 0 and past.flawless == perfect)
+	g.restart(true)
+	g.past_mage.fallen = true
+	g.past_mage.floor_number = 1
+	g.past_mage.build.assign([{"element": 1, "shape": "Field", "power": 2}])
+	g.past_mage.meet(g)
+	g.past_mage.challenge(g)
+	g.past_mage.update(g, 10.1)
+	assert(g.past_mage.duel == -1 and g.past_mage.inherited < 0)

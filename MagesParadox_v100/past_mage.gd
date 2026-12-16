@@ -29,6 +29,8 @@ const ROSE: = Color("ff939f")
 const LIMIT: = 10.0
 var duel: = -1
 var inherited: = -1
+var damage_at_start := -1.0
+var flawless := false
 var legacy_casts: = 0
 var legacy_damage: = 0.0
 var legacy_kills: = 0
@@ -57,7 +59,7 @@ func draw_report(g, box: Rect2, data: Dictionary):
 
 
 func offered(g) -> bool:
-	return armed and reunion > 0 and g.state == "play" and not g.room_clear and not g.seal_locked
+	return duel < 0 and reunion > 0 and inherited < 0 and g.state == "play" and not g.room_clear and not g.seal_locked and not g.exit_open and not g.boss_spawned
 
 func prize() -> int:
 	return strongest(build)
@@ -90,16 +92,24 @@ func draw_invitation(g):
 func challenge(g):
 	if not offered(g): return
 	armed = false
+	volley = -1
+	damage_at_start = g.damage_taken
 	duel = 0
 	remaining = LIMIT
 	reunion = LIMIT
 	cooldown = 1.3
-	next = 0
-	if g.double_active and g.double_position.distance_to(g.player) > 120:
+	next = prize()
+	g.double_recharge = 0
+	if not g.double_active:
+		g.double_position = g.double_landing()
+		g.double_active = true
+		g.double_shot_clock = 0.35
+	if g.double_position.distance_to(g.player) > 120:
 		var middle: Vector2 = g.player.lerp(g.double_position, 0.5)
 		if g.on_floor(middle, 12): point = middle
 	g.burst(point, 40, ROSE)
 	g.sfx("snap")
+	g.announce83("Cross twice · No damage for full power" if g.options84.english else "교대로 두 번 관통 · 무피해 승리 시 계승 위력 100%")
 
 func end_duel(g):
 	hazard = {}
@@ -116,16 +126,24 @@ func aligned(a: Vector2, b: Vector2) -> bool:
 func on_swap(g, a: Vector2, b: Vector2, charged: bool):
 	if g.seal_locked: return
 	if duel >= 0:
-		if not aligned(a, b): return
+		if g.player == a or not aligned(a, b): return
 		duel += 1
 		g.burst(point, 36, ROSE)
 		if duel == 2:
 			inherited = prize()
+			flawless = damage_at_start >= 0 and g.damage_taken == damage_at_start
 			end_duel(g)
+			held = HOLD
+			release_inherited(g, b)
 			g.sfx("rise")
-			g.announce83("Inherited · Cast on full swap" if g.options84.english else "계승 성공 · 완충 교대 시 추가 시전")
+			var power := 100 if flawless else 65
+			g.announce83(("Inherited %d%% · Cast on full swap" if g.options84.english else "계승 성공 · 완충 교대 시 위력 %d%%로 시전") % power)
 		else:
 			sidestep(g, a, b)
+			# Counter the old landing after a visible wind-up. Move to line up the return.
+			hazard = {"field": true, "age": 0.0, "center": b, "el": build[prize()].element, "radius": 78.0}
+			cooldown = 1.1
+			g.double_recharge = minf(g.double_recharge, 0.55)
 			g.sfx("snap")
 		return
 	if inherited >= 0 and charged:
@@ -152,7 +170,7 @@ func release_inherited(g, origin: Vector2):
 	var cast: = sp.duplicate()
 	cast["inherited"] = true
 	legacy_casts += 1
-	g.cast_companion(origin, target, cast, 0.65)
+	g.cast_companion(origin, target, cast, 1.0 if flawless else 0.65)
 	casts += 1
 	g.burst(origin, 32, GOLD)
 
@@ -168,7 +186,7 @@ func tick_inherited(g, dt: float):
 
 
 func guide_goal(g) -> Vector2:
-	if duel != 1 or not g.double_active or not g.options84.hints or g.swap_path.aiming or aligned(g.player, g.double_position):
+	if duel < 0 or not g.double_active or not g.options84.hints or g.swap_path.aiming or aligned(g.player, g.double_position):
 		return Vector2.INF
 	var ray: Vector2 = point - g.double_position
 	for scale in [1.0, 0.65, 0.35, 0.0]:
@@ -310,6 +328,7 @@ func draw_hazard(g):
 func duel_tick(g, dt: float):
 	if g.seal_locked or g.room_clear or remaining <= 0:
 		end_duel(g)
+		g.announce83("Duel ended · No inheritance" if g.options84.english else "결투 종료 · 주문 계승 실패")
 		return
 	advance_hazard(g, dt)
 	facing_left = g.player.x < point.x
@@ -342,14 +361,16 @@ func hud(g):
 		var sp: = build[prize()]
 		g.draw_skill_icon(box.position + Vector2(25, 24), sp.element, sp.shape, 32)
 		g.text_center_fit(box.get_center() + Vector2(17, 0), text, 120, 17, ROSE)
-		var hint: = "Win to inherit" if en else "승리 시 계승"
-		if duel >= 0: hint = ("%.1fs" if en else "%.1f초") % remaining
+		var hint := ("Inherit Lv.%d · %.1fs" if en else "Lv.%d 계승 · %.1f초") % [sp.power, reunion]
+		if duel >= 0:
+			var power := 100 if damage_at_start >= 0 and g.damage_taken == damage_at_start else 65
+			hint = ("%.1fs · %d%%" if en else "%.1f초 · %d%%") % [remaining, power]
 		g.text_center_fit(box.get_center() + Vector2(17, 16), hint, 120, 13, GOLD)
 	elif inherited >= 0 and not g.room_clear and not g.HUD_SWAP.has_point(g.ui_cursor.position):
 		var sp: = build[inherited]
 		var box: = Rect2(870, 571 if remaining > 0 else 607, 142, 30)
 		var ready: bool = g.echo_charge == g.ECHO_CAPACITY and not g.seal_locked
-		var label: = "On full swap" if en else "완충 시 계승"
+		var label := ("Full · %d%%" if en else "완충 · %d%%") % (100 if flawless else 65)
 		var meter: float = float(g.echo_charge) / g.ECHO_CAPACITY
 		if g.seal_locked: label = "Sealed" if en else "계승 봉인"
 		elif held > 0:
@@ -369,6 +390,8 @@ func begin_run(game):
 	legacy_damage = 0
 	legacy_kills = 0
 	inherited = -1
+	damage_at_start = -1
+	flawless = false
 	build.clear()
 	fallen = false
 	met = false
@@ -418,6 +441,7 @@ func summon(game, boss: bool):
 	game.sfx("rise")
 
 func meet(game):
+	if game.boss_spawned or game.exit_open or game.seal_locked: return
 	if met or not fallen or build.is_empty() or not game.endless_mode or game.tower_floor() != floor_number: return
 	met = true
 	summon(game, true)

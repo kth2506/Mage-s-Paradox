@@ -69,13 +69,21 @@ func milestone(g, cleared: int, start: = false):
 		return
 	if cleared % g.TOWER_SPAN != 0: return
 	cleared_floor = cleared
-	in_vault = not start
+	in_vault = true
 	vault.reset()
+	vault.chest_room = start
 	pending = cleared / g.TOWER_SPAN if start else 1
 	spent = false
 	deal(g)
 
 
+# The first four combinations add a new effect, not just a stat bonus.
+const EVOLUTIONS := [
+	[TRAIL, TWIN, "쌍둥이 잔상", "Twin Shades", "두 번째 분신도 잔상과 함께 0.5초마다 사격", "The twin also fires every 0.5s with the shade"],
+	[COLLAPSE, FREEZE, "빙하 균열", "Glacial Rift", "연쇄 폭발이 얼어붙은 적을 깨뜨려 추가 피해", "Rift blasts shatter frozen enemies for extra damage"],
+	[FEED, SHIELD, "별의 갑옷", "Star Armor", "저장한 별을 발사할 때마다 보호막 +4 (최대 24)", "Each released star grants 4 shield, up to 24"],
+	[MIRROR, COPY, "거울 합창", "Mirror Choir", "궁극기 시전 중 교대하면 네 주문을 동시에 복제", "Swap during an ultimate to echo your entire loadout"]
+]
 const PAIRS: = [
 	[TWIN, LINK, "삼각형으로 이어지는 광선", "Triangle of beams"],
 	[TWIN, COLLAPSE, "세 변에서 폭발 12번", "12 blasts on three edges"],
@@ -97,8 +105,16 @@ const PAIRS: = [
 	[SAVE, FEED, "탄환을 막고 한 번 부활", "Block shots and revive"],
 	[COPY, LINK + 8, "두 궁극기를 더 자주", "More twin ultimates"]]
 
+func evolution(id: int) -> Array:
+	for pair in EVOLUTIONS:
+		if id == pair[0] and ranks.has(pair[1]): return pair
+		if id == pair[1] and ranks.has(pair[0]): return pair
+	return []
+
 func match_for(id: int) -> Array:
 	if ranks.has(id): return []
+	var upgrade := evolution(id)
+	if not upgrade.is_empty(): return upgrade
 	for pair in PAIRS:
 		if id == pair[0] and ranks.has(pair[1]): return pair
 		if id == pair[1] and ranks.has(pair[0]): return pair
@@ -114,7 +130,8 @@ func deal(g):
 		offers = [[TRAIL, TWIN, MIRROR][g.rng.randi_range(0, 2)],
 			[FREEZE, COLLAPSE][g.rng.randi_range(0, 1)], FEED]
 	else:
-		var matches: = pool.filter( func(id): return not match_for(id).is_empty())
+		var matches := pool.filter(func(id): return not evolution(id).is_empty())
+		if matches.is_empty(): matches = pool.filter(func(id): return not match_for(id).is_empty())
 		if not matches.is_empty():
 			var pick: int = matches[g.rng.randi_range(0, matches.size() - 1)]
 			offers.append(pick)
@@ -173,8 +190,14 @@ func cross_frozen(g, e: Dictionary) -> bool:
 	return true
 
 func on_swap(g, _a: Vector2, b: Vector2):
-	if ranks.has(FEED): release_stars(g, b)
 	if ranks.has(SHIELD): g.shield_hp = maxf(g.shield_hp, 12)
+	if ranks.has(FEED):
+		var bank := stored
+		release_stars(g, b)
+		if ranks.has(SHIELD) and stored < bank:
+			g.shield_hp = maxf(g.shield_hp, minf(24, g.shield_hp + 4 * (bank - stored)))
+	if ranks.has(MIRROR) and ranks.has(COPY) and g.ult_fx > 0 and not g.seal_locked:
+		for spell in g.spells: fire(g, g.double_position, 0.45, spell)
 	if ranks.has(FREEZE):
 		for e in g.enemies:
 			if e.boss or e.hp <= 0: continue
@@ -215,7 +238,7 @@ func handle(g, event):
 	claim(g, index)
 
 func claim(g, index: int):
-	if index < 0 or index >= offers.size(): return
+	if index < 0 or index >= offers.size() or vault.chest_room or vault.climbing: return
 	in_vault = false
 	var id: int = offers[index]
 	acquire(g, id)
@@ -223,6 +246,9 @@ func claim(g, index: int):
 	offers.clear()
 	g.state = "play"
 	if pending > 0:
+		in_vault = true
+		vault.reset()
+		vault.chest_room = true
 		deal(g)
 	elif g.endless_mode and g.replay_id < 0 and not g.double_active:
 
@@ -342,11 +368,17 @@ func tick(g, dt: float):
 		if g.options84.skill_fx and - blast[1] < RIPPLE_LIFE: ripples.append([point, - blast[1]])
 		for e in g.enemies:
 			if e.hp > 0 and not (e.boss and g.seal_locked) and point.distance_squared_to(e.p) <= 72 * 72:
-				g.training.strike(g, e, g.spell_damage(g.echo_spell()) * 0.6)
+				if can_shatter(g, e):
+					cross_frozen(g, e)
+					e.freeze = 0.0
+				if e.hp > 0: g.training.strike(g, e, g.spell_damage(g.echo_spell()) * 0.6)
 	if trail_left > 0:
 		trail_delay -= dt
 		if trail_delay <= 0:
 			fire(g, trail_pos, 0.32)
+			if ranks.has(TWIN):
+				fire(g, twin_pos(g), 0.32)
+				twin_delay = 1.4 / (1.0 + 0.1 * g.training.rank("speed"))
 			trail_left -= 1
 			trail_delay = 0.5
 	if ranks.has(TWIN):
@@ -450,6 +482,8 @@ func pause_row(g):
 			g.cute_panel(Rect2(start - Vector2(157, 108), Vector2(314, 88)), Color("16182f"), COLORS[id % 5], 14, 1)
 			g.text_center_fit(start - Vector2(0, 84), name_for(g, id), 300, 18, Preview.palette(self, id))
 			var desc: = lines(g, id, g.options84.english)
+			var evo := evolution(id)
+			if not evo.is_empty(): desc = [evo[3 if g.options84.english else 2], evo[5 if g.options84.english else 4]]
 			for j in desc.size(): g.text_center_fit(start - Vector2(0, 61 - 20 * j), desc[j], 290, 15, Color.WHITE)
 
 func pair_badge(g, id: int, center: Vector2):

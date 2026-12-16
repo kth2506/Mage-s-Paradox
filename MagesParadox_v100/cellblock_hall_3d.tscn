@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://cellblock_3d.tscn" id="1"]
+
+[node name="CellblockHall3D" unique_id=1984450218 instance=ExtResource("1")]
+hall_variant = true

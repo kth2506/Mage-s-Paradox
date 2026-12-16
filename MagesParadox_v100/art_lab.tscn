@@ -1,4 +1,6 @@
-[gd_scene load_steps=2 format=3]
-[ext_resource type="Script" path="res://art_lab.gd" id="1"]
-[node name="ArtLab" type="Node2D"]
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://b7v6qonbuvb0i" path="res://art_lab.gd" id="1"]
+
+[node name="ArtLab" type="Node2D" unique_id=1426351365]
 script = ExtResource("1")

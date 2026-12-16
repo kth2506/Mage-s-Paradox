@@ -1,7 +1,6 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3]
 
-[ext_resource type="Script" path="res://cellblock_3d.gd" id="1"]
+[ext_resource type="Script" uid="uid://dfigriym37nnc" path="res://cellblock_3d.gd" id="1"]
 
-[node name="Cellblock3D" type="Node3D"]
+[node name="Cellblock3D" type="Node3D" unique_id=758627065]
 script = ExtResource("1")
-

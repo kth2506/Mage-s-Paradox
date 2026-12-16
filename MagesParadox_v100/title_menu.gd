@@ -1,0 +1,400 @@
+extends RefCounted
+
+const CENTER: = 948
+const PAL_SPOT: = Rect2(375, 435, 124, 113)
+const PAL_NOTE: = Rect2(326, 341, 222, 61)
+
+const ROUTES: = ["마법사의 탑", "달빛 군도", "천문 시계탑", "꿈왕의 영역", "구름 항구", "먹빛 서고"]
+const TINTS: = [Color("ffc682"), Color("7de9de"), Color("e4b2ff"), Color("ffe384"), Color("98eaff"), Color("d9aeff")]
+const CREAM: = Color("fff2d6")
+const START: = Rect2(708, 441, 480, 77)
+const NEW: = Rect2(1016, 441, 172, 77)
+var confirm_until: = 0
+const BUILD: = Rect2(688, 566, 166, 80)
+const UPGRADES: = Rect2(865, 566, 166, 80)
+const SETTINGS: = Rect2(1056, 24, 89, 39)
+const MORE: = Rect2(1155, 24, 102, 39)
+const DEFAULT: = Rect2(705, 350, 171, 30)
+const TRACK: = Rect2(760, 391, 376, 20)
+const MINUS: = Rect2(708, 383, 36, 36)
+const PLUS: = Rect2(1152, 383, 36, 36)
+const STRIP: = Rect2(700, 273, 496, 77)
+const PREV: = Rect2(701, 280, 40, 65)
+const NEXT: = Rect2(1155, 280, 40, 65)
+var first: = 0
+var focus: = 0
+var pan_distance: = 0.0
+var route_down: = Vector2.INF
+var route_moved: = false
+var selected: = 0
+var dragging: = false
+
+func tab(i: int) -> Rect2:
+	return Rect2(747 + (i - first) * 205, 279, 197, 66)
+
+func browse(g, i: int):
+	focus = clampi(i, 0, ROUTES.size() - 1)
+	first = clampi(first, focus - 1, focus)
+	confirm_until = 0
+	if enabled(g, focus) and selected != focus:
+		selected = focus
+		g.sfx("tap")
+
+func route_input(g, event) -> bool:
+	if event is InputEventKey and event.pressed and event.keycode in [KEY_UP, KEY_DOWN]:
+		browse(g, focus + (1 if event.keycode == KEY_DOWN else -1))
+		return true
+	if event is InputEventPanGesture and STRIP.has_point(g.make_input_local(event).position):
+		var delta: Vector2 = event.delta
+		var amount: float = delta.x if absf(delta.x) > absf(delta.y) else delta.y
+		if signf(amount) != signf(pan_distance): pan_distance = 0
+		pan_distance += amount
+		if absf(pan_distance) >= 2:
+			browse(g, focus + int(signf(pan_distance)))
+			pan_distance = 0
+		return true
+	if not event is InputEventMouse: return false
+	var p: Vector2 = g.make_input_local(event).position
+	if event is InputEventMouseMotion:
+		if not route_down.is_finite(): return false
+		if not event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+			route_down = Vector2.INF
+			return true
+		var diff: = route_down - p
+		var shift: = diff.x if absf(diff.x) > absf(diff.y) else diff.y
+		if absf(shift) > 15: route_moved = true
+		if absf(shift) >= 48:
+			var steps: = int(shift / 48)
+			browse(g, focus + steps)
+			route_down = p
+		return true
+	if not event is InputEventMouseButton: return false
+	if not event.pressed and event.button_index == MOUSE_BUTTON_LEFT and route_down.is_finite():
+		if not route_moved and route_down.distance_to(p) < 24:
+			if PREV.has_point(p): browse(g, focus - 1)
+			elif NEXT.has_point(p): browse(g, focus + 1)
+			else:
+				for i in range(first, first + 2):
+					if tab(i).has_point(p): browse(g, i)
+		route_down = Vector2.INF
+		return true
+	if not event.pressed or not STRIP.has_point(p): return false
+	match event.button_index:
+		MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_RIGHT: browse(g, focus + 1)
+		MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_LEFT: browse(g, focus - 1)
+		MOUSE_BUTTON_LEFT:
+			route_down = p
+			route_moved = false
+		_: return false
+	return true
+
+func enabled(g, i: int) -> bool:
+	return i == 0 or (i == 1 and g.meta.archipelago_unlocked) or (i == 2 and g.meta.spire_unlocked) or (i == 3 and g.meta.tower_crowned) or (i == 4 and g.meta.dream_crowned) or (i == 5 and g.meta.sky_crowned)
+
+func choose(g, i: int):
+	if enabled(g, i): browse(g, i)
+
+func start(g):
+	confirm_until = 0
+	if g.climb_save.floor_no > 0:
+		g.climb_save.resume_run(g)
+		return
+	new_run(g)
+
+var first_spell: = preload("res://first_spell.gd").new()
+
+func new_run(g):
+	if g.climb_save.floor_no > 0 and Time.get_ticks_msec() >= confirm_until:
+		confirm_until = Time.get_ticks_msec() + 4000
+		return
+	confirm_until = 0
+	if not enabled(g, selected): return
+	g.replay_id = -1
+	if selected == 0:
+		first_spell.begin(g)
+		return
+	g.restart(true, selected == 1, selected == 2, selected == 3, selected if selected >= 4 else 0)
+
+func adjust(g, delta: int):
+	var value: = clampi(int(g.meta.climb_percent) + delta, 75, 200)
+	if value == g.meta.climb_percent: return
+	g.meta.climb_percent = value
+	g.sfx("tap")
+	g.save_meta()
+
+func handle(g, event) -> bool:
+	if g.state == "title" and g.title_more_open and event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_RIGHT or (event.button_index == MOUSE_BUTTON_LEFT and not Rect2(413, 193, 454, 338).has_point(g.make_input_local(event).position)):
+			g.title_more_open = false
+			return true
+	if g.state != "title" or g.title_more_open:
+		dragging = false
+		route_down = Vector2.INF
+		return false
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_P:
+		g.collection.open_friends(g)
+		return true
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		var pos: Vector2 = g.make_input_local(event).position
+		var friends = g.collection.rewards
+		var waiting: bool = friends.pending(g) != 0
+		if (PAL_SPOT.has_point(pos) and (waiting or int(g.meta.climb_pal) >= 0)) or (waiting and PAL_NOTE.has_point(pos)):
+			g.collection.open_friends(g)
+			return true
+	if not dragging and route_input(g, event): return true
+	if event is InputEventKey and event.pressed:
+		if not event.echo:
+			match event.keycode:
+				KEY_N: new_run(g);return true
+				KEY_B: g.menu_click(BUILD.get_center());return true
+				KEY_U: g.menu_click(UPGRADES.get_center());return true
+				KEY_J: g.open_journal("title");return true
+				KEY_HOME: adjust(g, 100 - int(g.meta.climb_percent));return true
+		if event.keycode in [KEY_LEFT, KEY_RIGHT]:
+			adjust(g, -5 if event.keycode == KEY_LEFT else 5)
+			return true
+		if event.keycode >= KEY_1 and event.keycode <= KEY_6:
+			choose(g, event.keycode - KEY_1)
+			return true
+	if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_UP]:
+		if TRACK.grow(16).has_point(g.make_input_local(event).position):
+			adjust(g, 5 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -5)
+			return true
+	if event is InputEventMouseMotion and dragging and not event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+		dragging = false
+		g.save_meta()
+		return true
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if not event.pressed:
+			if not dragging: return false
+			dragging = false
+			g.save_meta()
+			return true
+		var point: Vector2 = g.make_input_local(event).position
+		if DEFAULT.has_point(point):
+			adjust(g, 100 - int(g.meta.climb_percent))
+			return true
+		if MINUS.has_point(point) or PLUS.has_point(point):
+			adjust(g, 5 if PLUS.has_point(point) else -5)
+			return true
+		dragging = TRACK.grow(7).has_point(point)
+	if not dragging or not event is InputEventMouse: return false
+	var x: float = g.make_input_local(event).position.x
+	g.meta.climb_percent = 75 + 5 * roundi(25 * clampf((x - TRACK.position.x) / TRACK.size.x, 0, 1))
+	return true
+
+func hover(g, r: Rect2) -> bool:
+	return not g.title_more_open and g.button_hot(r)
+
+func diamond(g, p: Vector2, size: float, color: Color):
+	g.draw_colored_polygon(PackedVector2Array([p - Vector2(0, size), p + Vector2(size * 0.74, 0), p + Vector2(0, size), p - Vector2(size * 0.74, 0)]), color)
+
+func icon(g, p: Vector2, atlas: Texture2D, index: int, side: int, alpha: = 1.0):
+	g.draw_texture_rect_region(atlas, Rect2(p - Vector2.ONE * side / 2.0, Vector2.ONE * side), g.icon_cell(index), Color(1, 1, 1, alpha))
+
+func panel(g, r: Rect2, fill: Color, line: Color, rad: int, hot: = false):
+	g.cute_panel(Rect2(r.position + Vector2(0, 4), r.size), Color("190f30dc"), Color.TRANSPARENT, rad, 0)
+	g.cute_panel(r, fill.lightened(0.13) if hot else fill, CREAM if hot else line, rad, 2 if hot else 1)
+
+func draw_top(g):
+	for i in range(2):
+		var r: = SETTINGS if i == 0 else MORE
+		var hot: = hover(g, r)
+		var face: Rect2 = g.button_face(r, false, hot)
+		var p: = face.position + Vector2(16, 20)
+		if i == 0:
+			for j in range(8):
+				var d: = Vector2.from_angle(j * PI / 4)
+				g.draw_line(p + 6 * d, p + 9 * d, g.MOON_BLUE, 3)
+			g.draw_arc(p, 5, 0, TAU, 20, g.MOON_BLUE, 4, true)
+		else:
+			for j in range(-1, 2): g.draw_circle(p + Vector2(7 * j, 0), 2.3, g.MOON_BLUE)
+		g.text_center_fit(face.get_center() + Vector2(14, 5), "설정" if i == 0 else "더 보기", 58, 14, CREAM)
+
+func draw_route(g, i: int):
+	var r: = tab(i)
+	var active: = i == selected
+	var unlocked: = enabled(g, i)
+	var hot: = hover(g, r)
+	var color: Color = TINTS[i]
+	var shade: = Color("31254c") if unlocked else Color("251e40")
+	if active: shade = Color("36234a").lerp(color, 0.18)
+	g.cute_panel(r, shade.lightened(0.09) if hot else shade, color if active else (CREAM if hot else Color("665684")), 14, 2 if active else 1)
+	var boss: = 5 * i + 4
+	var claimed: bool = g.meta.royal_claims.has(str(i))
+	var p: = r.position + Vector2(33, 33)
+	var portrait: = Rect2(p - Vector2(27, 27), Vector2(54, 54))
+	g.draw_texture_rect(g.upper.art.sprite(9 + 10 * (i - 4)) if i >= 4 else g.sovereign.portrait(0, boss), portrait, false, Color.WHITE if unlocked else Color("897eab"))
+	var ink: = CREAM if unlocked else Color("bdb1d5")
+	g.text_center_fit(r.get_center() + Vector2(27, -3), ROUTES[i], 133, 18, ink)
+	var detail: = "%d층 출발" % (i * g.TOWER_SPAN + 1) if unlocked else "%d층 격파" % (i * g.TOWER_SPAN)
+	g.text_center_fit(r.get_center() + Vector2(27, 18), detail, 127, 15, color if unlocked else ink)
+	if not unlocked:
+		var lock: = p + Vector2(14, 15)
+		g.draw_circle(lock, 12, Color("19142f"))
+		g.draw_arc(lock - Vector2(0, 2), 5, PI, TAU, 10, CREAM, 2)
+		g.draw_rect(Rect2(lock - Vector2(7, 2), Vector2(14, 10)), CREAM)
+		g.draw_rect(Rect2(lock - Vector2(1, 0), Vector2(2, 5)), Color("392349"))
+	if claimed:
+		var badge: = r.position + Vector2(21, 6)
+		g.cute_panel(Rect2(badge - Vector2(12, 9), Vector2(24, 18)), Color("413152"), g.MOON_GOLD, 7, 1)
+		g.draw_colored_polygon(PackedVector2Array([badge + Vector2(-7, -3), badge + Vector2(-3, 0), badge + Vector2(0, -5), badge + Vector2(3, 0), badge + Vector2(7, -3), badge + Vector2(5, 4), badge + Vector2(-5, 4)]), g.MOON_GOLD)
+	if active: diamond(g, Vector2(r.get_center().x, r.end.y), 6, color)
+	elif i == focus: diamond(g, Vector2(r.get_center().x, r.end.y), 5, Color("988cb8"))
+	if hot:
+		var hint: String = "%d층  %s" % [(i + 1) * g.TOWER_SPAN, g.upper.BOOK.DATA[9 + 10 * (i - 4)][1] if i >= 4 else g.sovereign.TITLES[boss]]
+		g.text_center_fit(Vector2(CENTER + 22, 265), hint, 194, 14, color)
+		var best: int = [g.meta.endless_best_floor, g.meta.archipelago_best, g.meta.spire_best, g.meta.dream_best, g.meta.high_best[0], g.meta.high_best[1]][i]
+		var info: = "첫 정복   ·   비전 핵 +%d" % g.sovereign.FIRST_CORES[i]
+		if claimed: info = "정복 완료"
+		if best > 0: info += "      이 지역 출발 최고   %d층" % (best + i * g.TOWER_SPAN)
+		g.text_center_fit(Vector2(CENTER, 680), info, 460, 16, CREAM)
+
+func draw_strip(g):
+	for i in range(first, first + 2): draw_route(g, i)
+	for side in [-1, 1]:
+		var rect: = PREV if side < 0 else NEXT
+		var available: bool = focus + side >= 0 and focus + side < ROUTES.size()
+		var tint: Color = g.MOON_BLUE if available else Color("5b5078")
+		var p: Vector2 = rect.get_center()
+		g.cute_panel(rect, Color("403569") if available and hover(g, rect) else Color("211c3e"), tint, 14, 1)
+		g.draw_polyline(PackedVector2Array([p + Vector2(-4 * side, -9), p + Vector2(5 * side, 0), p + Vector2(-4 * side, 9)]), tint, 3, true)
+	for j in ROUTES.size():
+		var p: = Vector2(CENTER - 60 + j * 24, 354)
+		g.draw_line(p - Vector2(8, 0), p + Vector2(8, 0), TINTS[j] if focus == j else Color("514468"), 4)
+
+func draw_difficulty(g):
+	var value: int = g.meta.climb_percent
+	var reset: = hover(g, DEFAULT) and value != 100
+	g.label_fit(Vector2(712, 374), "기본값 100%로" if reset else "난이도   %d%%" % value, 178, 17, g.MOON_BLUE if reset else CREAM)
+	if value != 100 or dragging or hover(g, TRACK.grow(7)) or hover(g, PLUS) or hover(g, MINUS):
+		var detail: String = ("XP, gold and rewards %d%%" if g.options84.english else "경험치 · 골드 · 정산   %d%%") % value
+		g.label_fit(Vector2(1184 - g.font.get_string_size(detail, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x, 373), detail, 260, 15, Color("dfc4f6"))
+	for r in [MINUS, PLUS]:
+		var can_move: bool = value > 75 if r == MINUS else value < 200
+		var center: Vector2 = r.get_center()
+		var c: = CREAM if can_move else Color("9482a4")
+		g.cute_panel(r, Color("54548a") if hover(g, r) and can_move else Color("333560"), Color("9780b5"), 12, 1)
+		g.draw_line(center - Vector2(7, 0), center + Vector2(7, 0), c, 2)
+		if r == PLUS: g.draw_line(center - Vector2(0, 7), center + Vector2(0, 7), c, 2)
+	var a: = TRACK.position + Vector2(0, 10)
+	var b: = a + Vector2(TRACK.size.x, 0)
+	var knob: = a.lerp(b, (value - 75) / 125.0)
+	g.draw_line(a, b, Color("655480"), 7)
+	g.draw_line(a, knob, g.MOON_GOLD, 7)
+	for i in range(6):
+		g.draw_circle(a.lerp(b, i * 0.2), 3.5, Color("fff2d6") if i == 1 else Color("b092c6"))
+	var size: = 16 if dragging or hover(g, TRACK.grow(7)) else 13
+	diamond(g, knob, size + 3, Color("321c50"))
+	diamond(g, knob, size, CREAM)
+	diamond(g, knob, size - 4, Color("e68a50"))
+
+func resume_box() -> Rect2:
+	return Rect2(708, 441, 296, 77)
+
+func draw_start(g):
+	var resume: bool = g.climb_save.floor_no > 0
+	var r: = resume_box() if resume else START
+	var hot: = hover(g, r)
+	var face: Rect2 = g.button_face(r, true, hot)
+	var center: = face.get_center()
+	var title: = "무한 등반 시작" if selected == 0 else ("%dF Challenge" if g.options84.english else "%d층부터 도전") % (selected * g.TOWER_SPAN + 1)
+	if resume: title = ("%dF · Resume" if g.options84.english else "%d층 이어하기") % g.climb_save.floor_no
+	var sprite: = int(g.anim_time * 4) % 2 if hot else 0
+	var p: = face.position + Vector2(16 if resume else 27, 10)
+	g.draw_texture_rect_region(g.MOON_MAGE, Rect2(p, Vector2(68, 57)), g.MAGE_REGIONS[sprite])
+	g.text_center_fit(center + Vector2(16 if resume else 0, 8), title, 177 if resume else 280, 22 if resume else 27, g.BUTTON_INK)
+	g.button_arrow(Vector2(face.end.x - (26 if resume else 39) + (3 if hot else 0), center.y), g.BUTTON_INK)
+	if resume:
+		var pending: = Time.get_ticks_msec() < confirm_until
+		var other: Rect2 = g.button_face(NEW, false, hover(g, NEW))
+		g.text_center_fit(other.get_center() + Vector2(0, -2), "덮어쓸까요?" if pending else "새 등반", 155, 19, Color("ffd498") if pending else g.BUTTON_TEXT)
+		g.text_center_fit(other.get_center() + Vector2(0, 21), "다시 눌러 확인" if pending else "%d층 출발" % (selected * g.TOWER_SPAN + 1), 156, 14, g.MOON_GOLD)
+
+func draw_friend(g):
+	var gallery = g.collection.rewards
+	var fresh: int = gallery.newest(g)
+	var id: int = int(g.meta.climb_pal)
+	var waiting: bool = fresh >= 0 and not g.title_more_open
+	if waiting and id < 0: id = fresh
+	if id < 0 or not gallery.unlocked(g, id): return
+	var spot: = Vector2(435, 495)
+	gallery.pals.body(g, g, spot, id - gallery.FIRST, gallery.crowned(g, id), 4, g.anim_time - gallery.cheer_at)
+	gallery.pals.heart(g, g, spot + Vector2(43, -36), gallery.cheer_at, 3)
+	if g.title_more_open: return
+	var hot: = hover(g, PAL_SPOT)
+	if not waiting and not hot:
+		if not g.touch.enabled:
+			g.cute_panel(Rect2(480, 491, 27, 27), Color("17162bdd"), Color("a58ebf"), 8, 1)
+			g.text_center_fit(Vector2(493, 510), "P", 23, 16, CREAM)
+		return
+	var box: = PAL_NOTE
+	box.position.y += roundf(2 * sin(g.anim_time * 3))
+	var tip: = Vector2(box.get_center().x, box.end.y - 1)
+	var edge: Color = g.MOON_GOLD if waiting else Color("aaa6db")
+	g.cute_panel(box, Color("201a3af8"), edge, 17, 2)
+	g.draw_colored_polygon(PackedVector2Array([tip - Vector2(9, 0), tip + Vector2(9, 0), tip + Vector2(0, 9)]), edge)
+	var show_id: int = fresh if waiting else id
+	gallery.pals.body(g, g, box.position + Vector2(32, 32), show_id - gallery.FIRST, gallery.crowned(g, show_id), 1.95)
+	var caption: = "Companions" if g.options84.english else "교대 친구"
+	if waiting:
+		caption = "New friend" if g.options84.english else "새 친구"
+		if gallery.crowned(g, fresh): caption = "New crown" if g.options84.english else "왕관 획득"
+	if not g.touch.enabled: caption += "  ·  P"
+	g.label_fit(box.position + Vector2(65, 24), caption, 148, 15, edge)
+	g.label_fit(box.position + Vector2(65, 48), gallery.name_for(g, show_id), 148, 19, CREAM)
+	if hot or hover(g, PAL_NOTE): g.draw_hover_rim(box, 17)
+
+func draw(g):
+	g.draw_texture_rect(g.TITLE_SCENE_ART, Rect2(0, 0, g.W, g.H), false)
+	draw_friend(g)
+	for i in range(15):
+		var p: = Vector2(150 + (i * 103) % 378, 175 + (i * 67) % 304)
+		var pulse: = 0.5 + 0.5 * sin(g.anim_time * 2.4 + i * 1.3)
+		g.draw_rect(Rect2(p - Vector2(0, roundf(pulse * 10)), Vector2.ONE * 3), Color(0.94, 0.76, 1, pulse * 0.62))
+	draw_top(g)
+	if g.climb_save.failed or g.climb_save.recovered:
+		var msg: = "저장 실패 · 세이브 폴더 확인" if g.climb_save.failed else "백업 복구 완료"
+		panel(g, Rect2(22, 24, 370, 40), Color("271e38"), g.MOON_GOLD, 14)
+		g.text_center_fit(Vector2(207, 50), msg, 350, 16, CREAM)
+	var logo: = Rect2(CENTER - 279, 51, 558, 186)
+	g.draw_texture_rect(g.WORDMARK, Rect2(logo.position + Vector2(1, 5), logo.size), false, Color("170f30"))
+	g.draw_texture_rect(g.WORDMARK, logo, false)
+	var box: = Rect2(686, 230, 524, 316)
+	g.MoonUI.page(g, box)
+	g.label_fit(Vector2(712, 265), "출발 지역", 160, 16, CREAM)
+	var highest: int = g.best_tower_floor()
+	var record: = "최고 %d층" % highest if highest > 1 or not g.meta.endless_journal.is_empty() else ""
+	if g.meta.ink_crowned: record = "최고 %d층" % maxi(180, highest)
+	elif g.meta.sky_crowned: record = "최고 %d층" % maxi(150, highest)
+	elif g.meta.dream_crowned: record = "최고 %d층" % maxi(120, highest)
+	elif g.meta.tower_crowned: record = "최고 %d층" % maxi(90, highest)
+	record = g.ui_text(record)
+	g.label_fit(Vector2(1184 - g.font.get_string_size(record, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x, 264), record, 250, 14, Color("e1d3ff"))
+	draw_strip(g)
+	draw_difficulty(g)
+	draw_start(g)
+	for i in range(3):
+		var r: Rect2 = [BUILD, UPGRADES, g.collection.ENTRY][i]
+		var hot: = hover(g, r)
+		var face: Rect2 = g.button_face(r, false, hot)
+		var center: = face.get_center()
+		icon(g, center + Vector2(-49, 0), g.UPGRADE_PIXEL_ICONS, [0, 5, 16][i], 46)
+		g.text_center_fit(center + Vector2(22, 6), ("Spells" if i == 0 and g.options84.english else ["마법 편성", "영구 강화", "등반 수첩"][i]), 106, 18, g.BUTTON_TEXT)
+	if hover(g, BUILD):
+		var spells: Array = g.starting_spells(g.meta.starter_kit_active, g.meta.equipped46)
+		for j in range(spells.size()):
+			g.draw_skill_icon(Vector2(BUILD.get_center().x + (j - (spells.size() - 1) * 0.5) * 36, 675), spells[j].element, spells[j].shape, 32)
+	if hover(g, UPGRADES):
+		g.draw_currency_value(Rect2(870, 658, 156, 35), g.Currency.SHARD, str(int(g.meta.shards)), 17)
+	var new_friends: bool = g.collection.rewards.pending(g) != 0
+	if hover(g, g.collection.ENTRY):
+		var text: = "받을 파편 %d개" % g.collection.pending_total(g)
+		if new_friends: text = "New rewards" if g.options84.english else "새로운 특별 보상"
+		g.text_center_fit(Vector2(1125, 680), text, 166, 15, CREAM)
+	if not g.title_more_open and (new_friends or g.collection.pending_total(g) > 0): g.collection.red_dot(g, g.collection.ENTRY)
+	if g.keyboard.active and not g.title_more_open and g.keyboard.current in [START, resume_box(), NEW, TRACK]:
+		var tip: = "Arrow keys  Move     Space  Select" if g.options84.english else "방향키  이동     Space  선택"
+		if g.keyboard.current == TRACK:
+			tip = "←  →   Difficulty     Home  Reset" if g.options84.english else "←  →   난이도 조절     Home  기본값"
+		g.text_center_fit(Vector2(CENTER, 680), tip, 480, 16, CREAM)

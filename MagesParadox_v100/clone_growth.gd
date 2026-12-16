@@ -1,0 +1,487 @@
+extends RefCounted
+
+enum {TRAIL, COPY, SAVE, FEED, TWIN, MIRROR, COLLAPSE, RESONANCE, FREEZE, SHIELD, LINK}
+const NAMES: = ["시간의 잔상", "쌍둥이 궁극기", "희생", "포식", "다중 분신", "주문 거울", "차원 붕괴", "마력 공명", "시간 왜곡", "유리 방패"]
+const EN: = ["Afterimage", "Twin Ultimate", "Sacrifice", "Devour", "Twins", "Spell Mirror", "Rift Collapse", "Resonance", "Time Warp", "Glass Shield"]
+const ICONS: = ["haste", "mastery", "leech", "magnet", "shots", "study", "blast", "critical", "orbit", "guard"]
+const COLORS: = [Color("7ce3df"), Color("cfa0ff"), Color("ffaca0"), Color("9ae6a9"), Color("ffda89")]
+const Preview: = preload("res://awakening_scene.gd")
+var vault: = preload("reward_vault.gd").new()
+var in_vault: = false
+var pending: = 0
+var cleared_floor: = 0
+var overflow: = 0
+var explosions: = []
+var ripples: = []
+var ranks: = {}
+var offers: = []
+var spent: = false
+const BANK_CAP: = 3
+var stored: = 0
+var shards: = []
+const FREEZE_TIME: = 1.6
+const THAW_WINDOW: = 0.9
+var frost_time: = 0.0
+var gift: = -1
+var gift_time: = 0.0
+var gift_start: = Vector2.ZERO
+var gift_end: = Vector2.ZERO
+var frost_center: = Vector2.ZERO
+var cooldown: = 0.0
+var grace: = 0.0
+var trail_pos: = Vector2.ZERO
+var trail_left: = 0
+var trail_delay: = 0.0
+var twin_delay: = 0.0
+
+func reset():
+	in_vault = false
+	vault.reset()
+	ranks.clear()
+	pending = 0
+	cleared_floor = 0
+	overflow = 0
+	offers.clear()
+	spent = false
+	clear_room()
+
+func clear_room():
+	gift = -1
+	gift_time = 0
+	stored = 0
+	shards.clear()
+	frost_time = 0
+	explosions.clear()
+	ripples.clear()
+	cooldown = 0
+	grace = 0
+	trail_left = 0
+	twin_delay = 0
+
+func milestone(g, cleared: int, start: = false):
+	if cleared <= cleared_floor or cleared % g.TOWER_SPAN != 0 or g.replay_id >= 0 or not g.endless_mode: return
+	cleared_floor = cleared
+	in_vault = not start
+	vault.reset()
+	pending = cleared / g.TOWER_SPAN if start else 1
+	spent = false
+	deal(g)
+
+
+const PAIRS: = [
+	[TWIN, LINK, "삼각형으로 이어지는 광선", "Triangle of beams"],
+	[TWIN, COLLAPSE, "세 변에서 폭발 12번", "12 blasts on three edges"],
+	[MIRROR, RESONANCE, "같은 적을 맞히면 2배", "Double follow-up hit"],
+	[TRAIL, LINK + 1, "잔상 주문도 강해져요", "Stronger shade spells"],
+	[TWIN, LINK + 2, "두 분신 모두 더 빨리 시전", "Both clones cast faster"],
+	[MIRROR, LINK + 1, "따라 쓴 주문도 더 강하게", "Stronger mirrored spells"],
+	[LINK + 3, LINK + 9, "교대 3번으로 더 빨리 소환", "Faster helper summons"],
+	[LINK + 3, SHIELD, "보호막을 더 자주 충전", "More shield refills"],
+	[LINK + 3, FREEZE, "더 자주 얼려요", "More frequent freezes"],
+	[LINK + 3, LINK + 7, "출발점에서 더 자주 폭발", "More departure blasts"],
+	[LINK + 3, COLLAPSE, "연쇄 폭발을 더 자주", "More blast chains"],
+	[LINK + 8, LINK, "광선 처치로 궁극기 단축", "Beam kills recharge ultimate"],
+	[LINK + 8, LINK + 6, "복제 주문 처치도 충전", "Repeat kills recharge too"],
+	[LINK + 8, LINK + 9, "꼬마 분신 처치도 충전", "Helper kills recharge too"],
+	[LINK + 2, LINK + 6, "복제 기회가 더 자주 와요", "More chances to repeat"],
+	[LINK + 2, LINK + 9, "꼬마 분신도 빨라져요", "Helper casts faster too"],
+	[LINK + 4, LINK + 5, "넓게 맞혀 쌍성 폭발 준비", "Wider hits charge the burst"],
+	[SAVE, FEED, "탄환을 막고 한 번 부활", "Block shots and revive"],
+	[COPY, LINK + 8, "두 궁극기를 더 자주", "More twin ultimates"]]
+
+func match_for(id: int) -> Array:
+	if ranks.has(id): return []
+	for pair in PAIRS:
+		if id == pair[0] and ranks.has(pair[1]): return pair
+		if id == pair[1] and ranks.has(pair[0]): return pair
+	return []
+
+func deal(g):
+	offers.clear()
+	var pool: = []
+	for id in LINK + g.training.KEYS.size():
+		if not ranks.has(id): pool.append(id)
+
+	if ranks.is_empty():
+		offers = [[TRAIL, TWIN, MIRROR][g.rng.randi_range(0, 2)],
+			[FREEZE, COLLAPSE][g.rng.randi_range(0, 1)], FEED]
+	else:
+		var matches: = pool.filter( func(id): return not match_for(id).is_empty())
+		if not matches.is_empty():
+			var pick: int = matches[g.rng.randi_range(0, matches.size() - 1)]
+			offers.append(pick)
+			pool.erase(pick)
+	while offers.size() < 3 and not pool.is_empty():
+		offers.append(pool.pop_at(g.rng.randi_range(0, pool.size() - 1)))
+	if offers.size() < 3:
+		var repeatable: = [TRAIL, COPY, FEED]
+		for id in repeatable:
+			if not offers.has(id) and offers.size() < 3: offers.append(id)
+	g.state = "clone_growth"
+
+func extra_power() -> float:
+	return 0.1 * maxi(0, ranks.get(COPY, 1) - 1)
+
+func acquire(g, id: int):
+	if ranks.has(id):
+		overflow += 1
+		ranks[id] += 1
+	else:
+		ranks[id] = 1
+		if id >= LINK: g.training.ranks[g.training.KEYS[id - LINK]] = 5
+
+func orbit_point(p: Vector2, i: int, time: float) -> Vector2:
+	var angle: = (i - 1) * 0.72 + sin(time * 3) * 0.12
+	return p + Vector2(52 * sin(angle), -29 - 52 * cos(angle))
+
+func release_stars(g, b: Vector2):
+	if stored == 0 or g.seal_locked: return
+	var targets: = []
+	for foe in g.enemies:
+		if foe.hp <= 0 or b.distance_squared_to(foe.p) > 420 * 420: continue
+		var j: = 0
+		while j < targets.size() and b.distance_squared_to(targets[j].p) <= b.distance_squared_to(foe.p): j += 1
+		if j < stored:
+			targets.insert(j, foe)
+			if targets.size() > stored: targets.pop_back()
+	if targets.is_empty(): return
+	var spell: Dictionary = g.echo_spell()
+	for i in stored:
+		var p: = orbit_point(b, i, g.anim_time)
+		var dir: = p.direction_to(targets[i % targets.size()].p)
+		g.shots.append(g.twin.star_projectile(p, Vector2.UP if dir.is_zero_approx() else dir, spell.element, g.spell_damage(spell) * 0.85))
+	stored = 0
+
+
+
+func can_shatter(g, e: Dictionary) -> bool:
+	return ranks.has(FREEZE) and not e.boss and e.hp > 0 and (e.get("freeze", 0) > 0 or e.get("echo_frost_until", 0.0) > g.elapsed)
+
+func cross_frozen(g, e: Dictionary) -> bool:
+	if not can_shatter(g, e): return false
+	e.erase("echo_frost_until")
+	g.training.strike(g, e, g.spell_damage(g.echo_spell()) * 1.2)
+	if g.options84.skill_fx and shards.size() < 12: shards.append([e.p, 0.0])
+	return true
+
+func on_swap(g, _a: Vector2, b: Vector2):
+	if ranks.has(FEED): release_stars(g, b)
+	if ranks.has(SHIELD): g.shield_hp = maxf(g.shield_hp, 12)
+	if ranks.has(FREEZE):
+		for e in g.enemies:
+			if e.boss or e.hp <= 0: continue
+			if b.distance_squared_to(e.p) < 240 * 240:
+				e.freeze = maxf(e.get("freeze", 0.0), FREEZE_TIME)
+				e.echo_frost_until = g.elapsed + FREEZE_TIME + THAW_WINDOW
+		frost_time = 0.42
+		frost_center = b
+	if ranks.has(COLLAPSE):
+		for edge in g.training.paths(g):
+			for i in 4:
+				explosions.append([edge[1].lerp(edge[0], (i + 0.5) / 4.0), 0.09 * i])
+
+func resonate(g, e: Dictionary, spell: Dictionary) -> float:
+	if spell.get("past", false) or spell.get("inherited", false): return 1.0
+	var clone: bool = spell.get("double", false)
+	var other: = "mage_stamp" if clone else "echo_stamp"
+	if g.elapsed - e.get(other, -10.0) <= 0.6:
+		e.erase(other)
+		g.add_player_visual(e.p, 4, "impact", 64, 0.25)
+		return 2.0
+	e["echo_stamp" if clone else "mage_stamp"] = g.elapsed
+	return 1.0
+
+func rect(i: int) -> Rect2:
+	return Rect2(640 + (i - offers.size() * 0.5) * 372 + 10, 188, 352, 360)
+
+func handle(g, event):
+	if in_vault:
+		vault.handle(g, event)
+		return
+	var index: = -1
+	if event is InputEventKey and event.pressed and not event.echo:
+		index = [KEY_1, KEY_2, KEY_3].find(event.keycode)
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		for i in offers.size():
+			if rect(i).has_point(g.make_input_local(event).position): index = i
+	claim(g, index)
+
+func claim(g, index: int):
+	if index < 0 or index >= offers.size(): return
+	in_vault = false
+	var id: int = offers[index]
+	acquire(g, id)
+	pending -= 1
+	offers.clear()
+	g.state = "play"
+	if pending > 0:
+		deal(g)
+	elif g.endless_mode and g.replay_id < 0 and not g.double_active:
+
+
+		g.inheritance.joining = true
+		gift = id
+		gift_time = 0
+	g.sfx("rise")
+	g.climb_save.capture(g)
+
+func swapped(origin: Vector2):
+	if not ranks.has(TRAIL): return
+	trail_pos = origin
+	trail_left = 10 + 2 * (ranks[TRAIL] - 1)
+	trail_delay = 0
+
+func twin_pos(g) -> Vector2:
+	var mid: Vector2 = g.player.lerp(g.double_position, 0.5)
+	var normal: Vector2 = g.player.direction_to(g.double_position).orthogonal()
+	if normal.is_zero_approx(): normal = Vector2.UP
+	if normal.y > 0: normal = - normal
+	return g.swap_path.walk_back(g, mid - g.player + normal * 145)
+
+func fire(g, p: Vector2, factor: float, source: Dictionary = {}):
+	var spell: Dictionary = (g.echo_spell() if source.is_empty() else source).duplicate()
+	var target: Dictionary = g.traits.target(g, p, spell, g.DOUBLE_REACH)
+	if target.is_empty() or p.distance_to(target.p) > g.DOUBLE_REACH: return
+	spell["double"] = true
+	g.cast_companion(p, target, spell, factor)
+
+
+const RIPPLE_LIFE: = 0.31
+func draw_rifts(g):
+	if not g.options84.skill_fx or not g.double_active: return
+	var d = g.draw_target
+	if frost_time > 0:
+		var t: = 1.0 - frost_time / 0.42
+		var radius: = 240.0 * (1.0 - pow(1.0 - t, 3))
+		for i in 24:
+			var dir: = Vector2.from_angle(i * TAU / 24)
+			var p: = frost_center + dir * radius
+			d.draw_line(p - dir * 18, p, Color("57c6ff", 1 - t), 3)
+			g.twin.star(d, p, 7 if i % 2 == 0 else 4, Color("bfeeff", 1 - t))
+	for hit in shards:
+		var progress: float = hit[1] / RIPPLE_LIFE
+		for k in 6:
+			var ray: = Vector2.from_angle(k * TAU / 6 - 0.35)
+			var center: Vector2 = hit[0] + ray * (16 + 52 * progress)
+			var point: = ray * (13 - 8 * progress)
+			var edge: = point.orthogonal() * 0.56
+			d.draw_colored_polygon(PackedVector2Array([center + point, center + edge, center - point, center - edge]), Color("72dcff", 1 - progress))
+			d.draw_line(center, center + point, Color(Color.WHITE, 1 - progress), 3)
+	for ripple in ripples:
+		var p: Vector2 = ripple[0]
+		var t: float = ripple[1] / RIPPLE_LIFE
+		var fade: = 1.0 - t * t
+		var r: = 12.0 + 60.0 * (1.0 - pow(1.0 - t, 3))
+		var tint: = Color("ae8bff", fade)
+		d.draw_circle(p, r, Color("956fff", 0.09 * fade))
+		for k in 4:
+			var a: = k * PI * 0.5 + t * 0.75
+			d.draw_arc(p, r, a, a + 0.96, 6, Color(tint, 0.72 * fade), 2.5)
+			var q: Vector2 = (p + Vector2.from_angle(a) * r).round()
+			d.draw_rect(Rect2(q - Vector2.ONE * 2, Vector2.ONE * 4), Color("78eeff", fade))
+		g.twin.star(d, p, 5 + 12 * (1 - t), Color("f4d6ff", fade))
+
+
+
+func handoff(g, dt: float):
+	if gift < 0: return
+	if not g.options84.skill_fx or g.room_clear or g.boss_spawned:
+		gift = -1
+		return
+	if not g.double_active or g.arrival_fx > 0.12: return
+	if gift_time == 0:
+		gift_start = g.player
+		gift_end = g.double_position
+	gift_time += dt
+	if gift_time >= 0.8 or g.double_position != gift_end: gift = -1
+
+func draw_gift(g):
+	if gift < 0 or gift_time <= 0 or not g.options84.skill_fx or not g.double_active or g.double_position != gift_end: return
+	var tone: = Preview.palette(self, gift)
+	var t: = smoothstep(0, 0.6, gift_time)
+	var p: = gift_start.lerp(gift_end, t)
+	p.y -= 55 + sin(t * PI) * 77
+	var fade: = 1.0 - smoothstep(0.59, 0.8, gift_time)
+	var d = g.draw_target
+	for i in 7:
+		var u: = smoothstep(0, 0.6, gift_time - (i + 1) * 0.032)
+		var at: = gift_start.lerp(gift_end, u) - Vector2(0, 55 + sin(u * PI) * 77)
+		g.twin.star(d, at, 7 - i, Color(tone, fade * (1.0 - i * 0.12)))
+	d.draw_circle(p, 24, Color(Preview.INK, fade))
+	d.draw_arc(p, 24, 0, TAU, 28, Color(tone, fade), 2)
+	d.draw_texture_rect_region(g.UPGRADE_PIXEL_ICONS, Rect2(p - Vector2.ONE * 19, Vector2.ONE * 38), g.icon_cell(icon(g, gift)), Color(Color.WHITE, fade))
+
+func tick(g, dt: float):
+	handoff(g, dt)
+	frost_time = maxf(0, frost_time - dt)
+	grace = maxf(0, grace - dt)
+	cooldown = maxf(0, cooldown - dt)
+	for i in range(shards.size() - 1, -1, -1):
+		shards[i][1] += dt
+		if shards[i][1] >= RIPPLE_LIFE: shards.remove_at(i)
+	for i in range(ripples.size() - 1, -1, -1):
+		ripples[i][1] += dt
+		if ripples[i][1] >= RIPPLE_LIFE: ripples.remove_at(i)
+	if not g.double_active or g.room_clear:
+		explosions.clear()
+		return
+	for i in range(explosions.size() - 1, -1, -1):
+		var blast: Array = explosions[i]
+		blast[1] -= dt
+		if blast[1] > 0: continue
+		explosions.remove_at(i)
+		var point: Vector2 = blast[0]
+		if g.options84.skill_fx and - blast[1] < RIPPLE_LIFE: ripples.append([point, - blast[1]])
+		for e in g.enemies:
+			if e.hp > 0 and not (e.boss and g.seal_locked) and point.distance_squared_to(e.p) <= 72 * 72:
+				g.training.strike(g, e, g.spell_damage(g.echo_spell()) * 0.6)
+	if trail_left > 0:
+		trail_delay -= dt
+		if trail_delay <= 0:
+			fire(g, trail_pos, 0.32)
+			trail_left -= 1
+			trail_delay = 0.5
+	if ranks.has(TWIN):
+		twin_delay -= dt
+		if twin_delay <= 0:
+			fire(g, twin_pos(g), 0.32 + 0.07 * ranks[TWIN])
+			twin_delay = 1.4 / (1.0 + 0.1 * g.training.rank("speed"))
+
+func absorb(g, shot, origin: Vector2) -> bool:
+	if not ranks.has(FEED) or not g.double_active or cooldown > 0: return false
+	var near: Vector2 = origin if origin.is_equal_approx(shot.p) else Geometry2D.get_closest_point_to_segment(g.double_position, origin, shot.p)
+	if near.distance_to(g.double_position) > 52 + shot.r: return false
+	cooldown = 0.8 / (1.0 + 0.2 * (ranks[FEED] - 1))
+	if not g.seal_locked and not shot.has("practice") and not shot.get("boss_shot", false) and not shot.get("guardian_volley", false) and not shot.get("rival", false):
+		stored = mini(stored + 1, BANK_CAP)
+	g.add_player_visual(near, 3, "impact", 40, 0.25)
+	return true
+
+func sacrifice(g) -> bool:
+	if not ranks.has(SAVE) or spent or not g.double_active: return false
+	spent = true
+	grace = 1.5
+	g.hp = g.max_hp * (0.1 + 0.05 * ranks[SAVE])
+	g.status_burn = 0
+	g.status_poison = 0
+	g.cues.hits.clear()
+	g.burst(g.double_position, 80, COLORS[SAVE])
+	g.reset_time_double()
+	g.sfx("rise")
+	return true
+
+func ghosts(g):
+	for i in stored:
+		var point: = orbit_point(g.double_position, i, g.anim_time)
+		g.draw_target.draw_circle(point, 12, Color("22203e"))
+		g.twin.star(g.draw_target, point, 10, g.twin.GOLD)
+	if trail_left > 0:
+		g.upright98(trail_pos + Vector2(-12, -4), 0, Vector2(0.86, 0.86))
+		g.draw_moon_mage(2, 0, Color("71ffe98c"))
+	if ranks.has(TWIN):
+		g.upright98(twin_pos(g).round(), 0, Vector2(0.66, 0.66))
+		g.draw_moon_mage(2, sin(g.anim_time * 4) * 3, Color("ffe1a4df"))
+	g.transform83(Vector2.ZERO)
+
+func name_for(g, id: int) -> String:
+	if id >= LINK: return (g.training.EN if g.options84.english else g.training.NAMES)[id - LINK]
+	return (EN if g.options84.english else NAMES)[id]
+
+func lines(g, id: int, en: bool) -> Array:
+	if offers.has(id) and ranks.has(id):
+		if id == TRAIL: return ["Shade duration +1s"] if en else ["잔상이 1초 더 남아요"]
+		if id == FEED: return ["Devour rate +20% of base"] if en else ["탄환을 삼키는 속도 +20%"]
+		return ["Clone spell and ultimate", "base damage +10%"] if en else ["분신의 주문과 궁극기", "기본 피해 +10%"]
+	if id == COLLAPSE and ranks.has(TWIN):
+		return ["Swap for 12 blasts", "4 per side of the triangle"] if en else ["교대하면 삼각형을 따라", "4번씩 총 12번 폭발해요"]
+	if id >= LINK: return Array(g.training.desc(g.training.KEYS[id - LINK], g.training.ranks.get(g.training.KEYS[id - LINK], 5), en).split("""
+"""))
+	var ko: = [
+		["교대 전 자리에 잔상이 남아", "5초 동안 주문을 쏴요"],
+		["분신도 궁극기를 써요", "파동 피해 50%"],
+		["지역마다 한 번 대신 쓰러져", "체력을 15% 회복해요"],
+		["분신이 삼킨 탄을 모아", "교대할 때 최대 3발을 되쏴요"],
+		["두 번째 분신이 나타나", "함께 주문을 쏴요"],
+		["내가 주문을 쓸 때마다", "분신도 45% 위력으로 따라 해요"],
+		["교대하면 분신과 나 사이에", "폭발이 4번 이어져요"],
+		["분신과 같은 적을 0.6초 안에", "함께 맞히면 두 번째 피해 2배"],
+		["교대하면 잡몹이 1.6초간 얼어요", "눈꽃을 가로질러 추가 피해"],
+		["교대할 때마다 보호막을", "12까지 채워요"]]
+	var english: = [
+		["Leave a shade on swap", "It fires for 5 seconds"],
+		["Clone echoes your ultimate", "50% pulse damage"],
+		["Survive once per region", "Restore 15% HP"],
+		["Store up to 3 enemy shots", "Swap to fire them back"],
+		["A second clone joins you", "and casts alongside you"],
+		["Clone echoes each spell", "45% damage"],
+		["On swap, four blasts", "along each clone path"],
+		["Hit together within 0.6s", "Second hit deals double"],
+		["Swap to freeze mobs for 1.6s", "Cross snowflakes for bonus hits"],
+		["On swap, refill shield", "Up to 12 HP"]]
+	return (english if en else ko)[id]
+
+func summary(g) -> String:
+	var names: PackedStringArray = []
+	for id in ranks.keys().slice(-4): names.append(name_for(g, id))
+	return "   ·   ".join(names)
+
+func icon(g, id: int) -> int:
+	return g.training.icon(g, g.training.KEYS[id - LINK]) if id >= LINK else g.UPGRADE_ICON_KEYS.find(ICONS[id])
+
+func pause_row(g):
+	if ranks.is_empty(): return
+	var start: = Vector2(640, 684)
+	var ids: = ranks.keys()
+	for i in ids.size():
+		var id: int = ids[i]
+		var center: Vector2 = start + Vector2(42 * (i - (ids.size() - 1) * 0.5), 0)
+		var box: = Rect2(center - Vector2(18, 18), Vector2(36, 36))
+		g.cute_panel(box, Color("18162f"), Preview.palette(self, id), 10, 1)
+		g.draw_texture_rect_region(g.UPGRADE_PIXEL_ICONS, box.grow(-2), g.icon_cell(icon(g, id)))
+		if box.has_point(g.ui_cursor.position):
+			g.cute_panel(Rect2(start - Vector2(157, 108), Vector2(314, 88)), Color("16182f"), COLORS[id % 5], 14, 1)
+			g.text_center_fit(start - Vector2(0, 84), name_for(g, id), 300, 18, Preview.palette(self, id))
+			var desc: = lines(g, id, g.options84.english)
+			for j in desc.size(): g.text_center_fit(start - Vector2(0, 61 - 20 * j), desc[j], 290, 15, Color.WHITE)
+
+func pair_badge(g, id: int, center: Vector2):
+	var pair: = match_for(id)
+	if pair.is_empty(): return
+	var partner: int = pair[1] if pair[0] == id else pair[0]
+	var name: = name_for(g, partner)
+	var width: = clampf(g.font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 64, 112, 258)
+	var tag: = Rect2(center - Vector2(width / 2, 15), Vector2(width, 30))
+	g.cute_panel(tag, Color("272341"), Preview.AMBER, 14, 2)
+	g.draw_texture_rect_region(g.UPGRADE_PIXEL_ICONS, Rect2(tag.position + Vector2(7, 3), Vector2(24, 24)), g.icon_cell(icon(g, partner)))
+	g.text_center_fit(center + Vector2(12, 6), "+ " + name, width - 36, 16, Preview.AMBER)
+
+func draw(g):
+	if in_vault:
+		vault.draw(g)
+		return
+	g.draw_menu_backdrop()
+	var en: bool = g.options84.english
+	g.MoonUI.heading(g, 91, "Clone Awakening" if en else "분신 각성", 36)
+	g.centered(137, ("Floor %d cleared" if en else "%d층 돌파") % (cleared_floor - (pending - 1) * g.TOWER_SPAN), 19, Color("c8bfdf"))
+	var focus: = 0
+	for i in offers.size():
+		if g.button_hot(rect(i)): focus = i
+	for i in offers.size():
+		var id: int = offers[i]
+		var r: = rect(i)
+		var x: = r.get_center().x
+		var c: Color = Preview.palette(self, id)
+		var hover: bool = g.button_hot(r)
+		g.cute_panel(r, Color("211e3c").lerp(c, 0.14 if hover else 0.04), c, 26, 2)
+		if hover: g.draw_hover_rim(r, 26)
+		pair_badge(g, id, Vector2(x, 188))
+		Preview.draw(g, Vector2(x, 274), id, i == focus)
+		g.text_center_at(Vector2(x, 373), name_for(g, id), 26, c)
+		var desc: = lines(g, id, en)
+		for j in desc.size():
+			var size: int = g.CombatHUD.fit_size(g, desc[j], 318, 20)
+			g.text_center_fit(Vector2(x, 410 + 28 * j + (14 if desc.size() == 1 else 0)), desc[j], 318, size, Color("f7f1ff"))
+		g.cute_panel(Rect2(x - 133, 475, 266, 49), c, Color.TRANSPARENT, 18, 0)
+		var action: = ("Upgrade" if en else "강화") if ranks.has(id) else ("Learn" if en else "획득")
+		g.text_center_at(Vector2(x, 506), ("%d   " % (i + 1) if not g.touch.enabled else "") + action, 19, Color("231e38"))
+	if pending > 1: g.centered(608, ("Picks left   %d" if en else "남은 선택   %d회") % pending, 21, Color("ffe1a4"))

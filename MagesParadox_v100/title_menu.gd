@@ -15,8 +15,8 @@ const LEGACIES := Rect2(820, 566, 124, 86)
 const UPGRADES := Rect2(952, 566, 124, 86)
 const ENTRY_COSTS := [0, 50, 125, 225, 350, 500]
 var pending_route := 0
-const PAY := Rect2(648, 471, 245, 58)
-const CANCEL := Rect2(387, 471, 245, 58)
+const PAY := Rect2(648, 551, 245, 58)
+const CANCEL := Rect2(387, 551, 245, 58)
 var previous_screen := "title"
 var pending_ult := -1
 var pending_focus := -1
@@ -122,7 +122,7 @@ func new_run(g):
 	first_spell.begin(g, selected)
 
 func fee_box(route: int) -> Rect2:
-	return Rect2(340 + (route - 1) * 122, 212, 112, 72)
+	return Rect2(340 + (route - 1) * 122, 164, 112, 72)
 
 func confirm_shortcut(g, route: int, ult: int, style: int):
 	if not enabled(g, route): return
@@ -161,13 +161,30 @@ func memory_hint(g, route: int) -> String:
 		return ("This start skips the F%d Memory Room" if en else "이 층에서 시작하면 %d층 기억의 방을 건너뛰어요") % floor_no
 	return ("Meet your past self on F%d" if en else "%d층 기억의 방에서 과거의 나를 만날 수 있어요") % floor_no
 
+# Paid routes start on the previous summit.
+const SEAL_TIPS := [
+	["교대로 사슬을 끊고 발밑에 덫이 생기면 빠져나오세요", "Swap across the chain, then dodge any trap at your feet"],
+	["파도가 올 때 분신과 파도 방향으로 나란히 서세요", "Line up with your clone along the wave before it hits"],
+	["분신과 양쪽에서 모래시계를 포위해 잠시 붙잡으세요", "Flank the hourglass with your clone and hold briefly"],
+	["달이 떨어질 때 착지점을 가로질러 교대하세요", "Swap across the landing mark as the moon falls"],
+	["함선 사이의 연결선을 교대로 모두 끊으세요", "Swap through every line connecting the ships"]
+]
+
+func summit(g, route: int) -> Dictionary:
+	var region := route - 1
+	var index := 5 * region + 4
+	if region >= 4:
+		index = 10 * (region - 4) + 9
+		return {"title": g.upper.BOOK.DATA[index][1], "art": g.upper.art.sprite(index)}
+	return {"title": g.sovereign.TITLES[index], "art": g.sovereign.portrait(0, index)}
+
 func draw_fee(g):
 	var en: bool = g.options84.english
 	var fee: int = ENTRY_COSTS[pending_route]
 	var balance: int = g.meta.shards - fee
 	g.draw_menu_backdrop()
-	g.MoonUI.page(g, Rect2(278, 96, 724, 490))
-	g.MoonUI.heading(g, 169, ("Start on floor %d" if en else "%d층에서 출발") % (pending_route * g.TOWER_SPAN), 31)
+	g.MoonUI.page(g, Rect2(278, 46, 724, 618))
+	g.MoonUI.heading(g, 121, ("Start on floor %d" if en else "%d층에서 출발") % (pending_route * g.TOWER_SPAN), 31)
 	for i in range(1, ENTRY_COSTS.size()):
 		var r := fee_box(i)
 		var unlocked := enabled(g, i)
@@ -179,14 +196,20 @@ func draw_fee(g):
 			var ink: Color = CREAM if g.meta.shards >= ENTRY_COSTS[i] else Color("ffada5")
 			g.draw_currency_value(Rect2(r.position + Vector2(0, 35), Vector2(112, 30)), g.Currency.SHARD, str(ENTRY_COSTS[i]), 17, ink)
 		else: g.text_center_fit(r.get_center() + Vector2(0, 20), "Locked" if en else "잠김", 96, 15, tint)
-	g.centered(328, ("Each new start costs %d shards" if en else "새 출발과 재도전마다 파편 %d개를 사용해요") % fee, 20, CREAM)
-	g.draw_currency_value(Rect2(493, 340, 294, 48), g.Currency.SHARD, ("%d  →  %d" % [g.meta.shards, balance]) if balance >= 0 else str(g.meta.shards), 26, g.MOON_GOLD)
+	var boss := summit(g, pending_route)
+	var tint: Color = TINTS[pending_route]
+	panel(g, Rect2(340, 255, 600, 108), Color("191932"), tint, 16)
+	g.draw_texture_rect(boss.art, Rect2(353, 265, 88, 88), false)
+	g.text_center_fit(Vector2(686, 299), ("First boss  ·  " if en else "첫 보스  ·  ") + g.ui_text(boss.title), 470, 23, tint)
+	g.text_center_fit(Vector2(686, 334), SEAL_TIPS[pending_route - 1][int(en)], 470, 17, CREAM)
+	g.centered(408, ("Each new start costs %d shards" if en else "새 출발과 재도전마다 파편 %d개를 사용해요") % fee, 20, CREAM)
+	g.draw_currency_value(Rect2(493, 420, 294, 48), g.Currency.SHARD, ("%d  →  %d" % [g.meta.shards, balance]) if balance >= 0 else str(g.meta.shards), 26, g.MOON_GOLD)
 	var note := "Resuming a saved run is free" if en else "저장한 등반은 무료로 이어갈 수 있어요"
 	if g.climb_save.floor_no > 0: note = ("Replaces your F%d save" if en else "기존 %d층 이어하기 기록을 덮어써요") % g.climb_save.floor_no
 	if balance < 0: note = ("Need %d more shards" if en else "파편이 %d개 부족해요") % -balance
 	var memory := memory_hint(g, pending_route)
-	g.centered(410 if not memory.is_empty() else 424, note, 19, Color("ffada5") if balance < 0 else Color("e1d3ff"))
-	if not memory.is_empty(): g.text_center_fit(Vector2(640, 443), memory, 612, 17, g.MOON_GOLD)
+	g.centered(490 if not memory.is_empty() else 504, note, 19, Color("ffada5") if balance < 0 else Color("e1d3ff"))
+	if not memory.is_empty(): g.text_center_fit(Vector2(640, 523), memory, 612, 17, g.MOON_GOLD)
 	g.cute_button(CANCEL, "Back" if en else "돌아가기")
 	g.cute_button(PAY, "Pay & start" if en else "파편 사용 후 출발", true, balance >= 0)
 
@@ -296,11 +319,15 @@ func draw_route(g, i: int):
 	var shade: = Color("31254c") if unlocked else Color("251e40")
 	if active: shade = Color("36234a").lerp(color, 0.18)
 	g.cute_panel(r, shade.lightened(0.09) if hot else shade, color if active else (CREAM if hot else Color("665684")), 14, 2 if active else 1)
-	var boss: = 5 * i + 4
+	var boss := summit(g, i) if i > 0 else {}
 	var claimed: bool = g.meta.royal_claims.has(str(i))
 	var p: = r.position + Vector2(33, 33)
 	var portrait: = Rect2(p - Vector2(27, 27), Vector2(54, 54))
-	g.draw_texture_rect(g.upper.art.sprite(9 + 10 * (i - 4)) if i >= 4 else g.sovereign.portrait(0, boss), portrait, false, Color.WHITE if unlocked else Color("897eab"))
+	if i == 0:
+		const Mage = preload("res://mage_stride.gd")
+		g.draw_texture_rect_region(Mage.SHEET, portrait.grow(-1), Mage.REGIONS[0], g.skins.tint(g))
+	else:
+		g.draw_texture_rect(boss.art, portrait, false, Color.WHITE if unlocked else Color("897eab"))
 	var ink: = CREAM if unlocked else Color("bdb1d5")
 	g.text_center_fit(r.get_center() + Vector2(27, -3), ROUTES[i], 133, 18, ink)
 	var detail: = "%d층 출발" % (maxi(1, i * g.TOWER_SPAN)) if unlocked else "%d층 격파" % (i * g.TOWER_SPAN)
@@ -321,13 +348,15 @@ func draw_route(g, i: int):
 	if active: diamond(g, Vector2(r.get_center().x, r.end.y), 6, color)
 	elif i == focus: diamond(g, Vector2(r.get_center().x, r.end.y), 5, Color("988cb8"))
 	if hot:
-		var hint: String = "%d층  %s" % [(i + 1) * g.TOWER_SPAN, g.upper.BOOK.DATA[9 + 10 * (i - 4)][1] if i >= 4 else g.sovereign.TITLES[boss]]
+		var hint := "Free start" if g.options84.english else "파편 없이 출발"
+		if i > 0: hint = ("F%d  %s" if g.options84.english else "%d층  %s") % [i * g.TOWER_SPAN, g.ui_text(boss.title)]
 		g.text_center_fit(Vector2(CENTER + 22, 265), hint, 194, 14, color)
 		var best: int = [g.meta.endless_best_floor, g.meta.archipelago_best, g.meta.spire_best, g.meta.dream_best, g.meta.high_best[0], g.meta.high_best[1]][i]
 		var info: = "첫 정복   ·   비전 핵 +%d" % g.sovereign.FIRST_CORES[i]
 		if claimed: info = "정복 완료"
 		if best > 0: info += "      이 지역 출발 최고   %d층" % (best + i * g.TOWER_SPAN)
-		g.text_center_fit(Vector2(CENTER, 680), info, 460, 16, CREAM)
+		var goal := ("F%d" if g.options84.english else "%d층") % ((i + 1) * g.TOWER_SPAN)
+		g.text_center_fit(Vector2(CENTER, 680), goal + "  " + g.ui_text(info), 460, 16, CREAM)
 
 func draw_strip(g):
 	for i in range(first, first + 2): draw_route(g, i)

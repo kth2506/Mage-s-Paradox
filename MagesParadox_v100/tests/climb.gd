@@ -42,6 +42,8 @@ func run():
 		assert(g.meta.shards == 2 * price)
 		if route > 0:
 			assert(g.state == "shortcut_fee")
+			for tip in menu.SEAL_TIPS[route - 1]:
+				assert(g.font.get_string_size(tip, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x <= 470)
 			g.queue_redraw()
 			await process_frame
 			await process_frame
@@ -72,10 +74,13 @@ func run():
 			if g.state != "play": break
 			g.step(1.0 / 30, 1.0 / 30)
 		assert(g.elapsed > 0)
-		if route == 2:
+		if route > 0:
+			var scout = menu.summit(g, route)
 			g.boss_cycle_elapsed = 60
 			g.update_room_spawns(0.03)
-			assert(g.tower_floor() == 60 and g.boss_spawned and g.enemies.back().boss)
+			assert(g.tower_floor() == route * 30 and g.boss_spawned and g.enemies.back().boss)
+			assert(scout.title == g.crown.title() and scout.art != null)
+		if route == 2:
 			g.enemies.clear()
 			g.boss_spawned = false
 			g.open_exit(g.player)
@@ -170,7 +175,7 @@ func run():
 	g.climb_save.resume_run(g)
 	assert(g.clone_growth.pending == 1 and not g.clone_growth.vault.climbing and g.clone_growth.offers.size() == 3)
 	await check_golem(g)
-	check_evolutions(g)
+	await check_evolutions(g)
 	await check_duel(g)
 	await check_skins(g)
 	await check_lessons(g)
@@ -317,6 +322,10 @@ func check_evolutions(g):
 	c.stored = 3
 	c.on_swap(g, g.double_position, g.player)
 	assert(c.stored == 0 and g.shield_hp == 24)
+	assert(c.activations[c.FEED] == 1)
+	c.stored = 1
+	c.on_swap(g, g.double_position, g.player)
+	assert(c.activations[c.FEED] == 1)
 	c.reset()
 	c.acquire(g, c.FREEZE)
 	c.acquire(g, c.COLLAPSE)
@@ -324,6 +333,7 @@ func check_evolutions(g):
 	assert(foe.freeze > 0)
 	for i in 10: c.tick(g, 0.03)
 	assert(foe.freeze == 0 and foe.hp < 10000)
+	assert(c.activations[c.COLLAPSE] == 1)
 	c.reset()
 	c.acquire(g, c.TRAIL)
 	c.acquire(g, c.TWIN)
@@ -331,7 +341,15 @@ func check_evolutions(g):
 	g.shots.clear()
 	c.swapped(g.double_position)
 	c.tick(g, 0.03)
+	assert(c.activations[c.TRAIL] == 1)
+	if g.options84.skill_fx:
+		assert(c.cues.has(c.TRAIL))
+		g.queue_redraw()
+		await process_frame
+		await process_frame
 	assert(c.trail_left == 9 and c.twin_delay > 0 and g.shots.size() >= 2)
+	for i in 38: c.tick(g, 0.03)
+	assert(c.activations[c.TRAIL] == 3 and c.cues.is_empty())
 	c.reset()
 	c.acquire(g, c.MIRROR)
 	c.acquire(g, c.COPY)
@@ -342,7 +360,16 @@ func check_evolutions(g):
 	g.shots.clear()
 	g.ult_fx = 0.0
 	c.on_swap(g, g.double_position, g.player)
-	assert(g.shots.is_empty())
+	assert(g.shots.is_empty() and c.activations[c.MIRROR] == 1)
+	g.enemies.clear()
+	g.ult_fx = 1
+	c.on_swap(g, g.double_position, g.player)
+	assert(c.activations[c.MIRROR] == 1)
+	g.climb_save.capture(g)
+	g.climb_save.resume_run(g)
+	assert(c.activations[c.MIRROR] == 1 and c.cues.is_empty())
+	c.reset()
+	assert(c.activations.is_empty())
 
 func check_duel(g):
 	for perfect in [true, false]:
@@ -367,6 +394,10 @@ func check_duel(g):
 		assert(g.tower_floor() == 1)
 		press_key(g, KEY_R)
 		assert(past.duel == 1 and not past.hazard.is_empty())
+		assert(past.room.connected and past.room.trace_time > 0)
+		g.queue_redraw()
+		await process_frame
+		await process_frame
 		g.climb_save.capture(g)
 		g.climb_save.resume_run(g)
 		assert(g.state == "memory_room" and past.room.paused)
@@ -411,6 +442,17 @@ func check_duel(g):
 	g.past_mage.build.assign([{"element": 1, "shape": "Field", "power": 2}])
 	g.past_mage.meet(g)
 	g.past_mage.challenge(g)
+	g.player = Vector2(730, 300)
+	var room = g.past_mage.room
+	press_key(g, KEY_R)
+	assert(g.past_mage.duel == 0 and not room.connected and room.trace_time > 0)
+	press_key(g, KEY_R)
+	assert(g.player == room.trace_end)
+	click_box(g, Rect2(room.FIELD.position, Vector2.ZERO))
+	assert(room.target == room.FIELD.position + Vector2.ONE * 16)
+	g.queue_redraw()
+	await process_frame
+	await process_frame
 	for i in 205: g._process(0.05)
 	assert(g.past_mage.duel == -1 and g.past_mage.inherited < 0)
 

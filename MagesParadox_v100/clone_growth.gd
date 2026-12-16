@@ -14,6 +14,8 @@ var overflow: = 0
 var explosions: = []
 var ripples: = []
 var ranks: = {}
+var activations := {}
+var cues := {}
 var offers: = []
 var spent: = false
 const BANK_CAP: = 3
@@ -31,6 +33,7 @@ var cooldown: = 0.0
 var grace: = 0.0
 var trail_pos: = Vector2.ZERO
 var trail_left: = 0
+var twin_announced := false
 var trail_delay: = 0.0
 var stone := Vector2.INF
 var stone_age := 0.0
@@ -40,6 +43,7 @@ func reset():
 	in_vault = false
 	vault.reset()
 	ranks.clear()
+	activations.clear()
 	pending = 0
 	cleared_floor = 0
 	overflow = 0
@@ -48,6 +52,7 @@ func reset():
 	clear_room()
 
 func clear_room():
+	cues.clear()
 	stone = Vector2.INF
 	gift = -1
 	gift_time = 0
@@ -154,6 +159,36 @@ func evolution(id: int) -> Array:
 	var pair := recipe(id)
 	return pair if not pair.is_empty() and ranks.has(partner_id(pair, id)) else []
 
+# Count successful casts or shatters, coalescing repeated hits into one short cue.
+func signal_evolution(g, id: int, point: Vector2, suffix := ""):
+	var pair := recipe(id)
+	var key: int = pair[0]
+	activations[key] = activations.get(key, 0) + 1
+	if not g.options84.skill_fx: return
+	if key == TRAIL:
+		if twin_announced: return
+		twin_announced = true
+	if cues.has(key):
+		cues[key].hits += 1
+		return
+	cues[key] = {"point": point, "age": 0.0, "hits": 1, "suffix": suffix}
+
+func draw_cues(g):
+	if not g.options84.skill_fx: return
+	var row := 0
+	for key in cues:
+		var cue: Dictionary = cues[key]
+		var alpha := 1.0 - smoothstep(0.55, 0.86, cue.age)
+		var ink := Color(Preview.palette(self, key), alpha)
+		var label: String = recipe(key)[3 if g.options84.english else 2] + cue.suffix
+		if cue.hits > 1: label += " ×%d" % cue.hits
+		var offset := Vector2(-g.font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x / 2, -88 - 23 * row - 22 * cue.age)
+		g.upright98(cue.point)
+		g.draw_target.draw_string_outline(g.font, offset, label, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color("151129", alpha))
+		g.draw_target.draw_string(g.font, offset, label, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, ink)
+		g.transform83(Vector2.ZERO)
+		row += 1
+
 func route_hint(g, id: int) -> String:
 	var pair := recipe(id)
 	if pair.is_empty(): return ""
@@ -251,9 +286,14 @@ func on_swap(g, _a: Vector2, b: Vector2):
 		var bank := stored
 		release_stars(g, b)
 		if ranks.has(SHIELD) and stored < bank:
-			g.shield_hp = maxf(g.shield_hp, minf(24, g.shield_hp + 4 * (bank - stored)))
+			var before: float = g.shield_hp
+			g.shield_hp = maxf(before, minf(24, before + 4 * (bank - stored)))
+			if g.shield_hp > before: signal_evolution(g, FEED, b, " +%s" % snappedf(g.shield_hp - before, 0.1))
 	if ranks.has(MIRROR) and ranks.has(COPY) and g.ult_fx > 0 and not g.seal_locked:
-		for spell in g.spells: fire(g, g.double_position, 0.45, spell)
+		var casts := 0
+		for spell in g.spells:
+			if fire(g, g.double_position, 0.45, spell): casts += 1
+		if casts > 0: signal_evolution(g, MIRROR, g.double_position, " ×%d" % casts)
 	if ranks.has(FREEZE):
 		for e in g.enemies:
 			if e.boss or e.hp <= 0: continue
@@ -328,6 +368,7 @@ func finish_stairs(g):
 func swapped(origin: Vector2):
 	if not ranks.has(TRAIL): return
 	trail_pos = origin
+	twin_announced = false
 	trail_left = 10 + 2 * (ranks[TRAIL] - 1)
 	trail_delay = 0
 
@@ -338,12 +379,13 @@ func twin_pos(g) -> Vector2:
 	if normal.y > 0: normal = - normal
 	return g.swap_path.walk_back(g, mid - g.player + normal * 145)
 
-func fire(g, p: Vector2, factor: float, source: Dictionary = {}):
+func fire(g, p: Vector2, factor: float, source: Dictionary = {}) -> bool:
 	var spell: Dictionary = (g.echo_spell() if source.is_empty() else source).duplicate()
 	var target: Dictionary = g.traits.target(g, p, spell, g.DOUBLE_REACH)
-	if target.is_empty() or p.distance_to(target.p) > g.DOUBLE_REACH: return
+	if target.is_empty() or p.distance_to(target.p) > g.DOUBLE_REACH: return false
 	spell["double"] = true
 	g.cast_companion(p, target, spell, factor)
+	return true
 
 
 const RIPPLE_LIFE: = 0.31
@@ -412,6 +454,10 @@ func draw_gift(g):
 	d.draw_texture_rect_region(g.UPGRADE_PIXEL_ICONS, Rect2(p - Vector2.ONE * 19, Vector2.ONE * 38), g.icon_cell(icon(g, gift)), Color(Color.WHITE, fade))
 
 func tick(g, dt: float):
+	if not cues.is_empty():
+		for key in cues.keys():
+			cues[key].age += dt
+			if cues[key].age >= 0.86: cues.erase(key)
 	handoff(g, dt)
 	frost_time = maxf(0, frost_time - dt)
 	grace = maxf(0, grace - dt)
@@ -434,8 +480,8 @@ func tick(g, dt: float):
 		if g.options84.skill_fx and - blast[1] < RIPPLE_LIFE: ripples.append([point, - blast[1]])
 		for e in g.enemies:
 			if e.hp > 0 and not (e.boss and g.seal_locked) and point.distance_squared_to(e.p) <= 72 * 72:
-				if can_shatter(g, e):
-					cross_frozen(g, e)
+				if cross_frozen(g, e):
+					signal_evolution(g, COLLAPSE, e.p)
 					e.freeze = 0.0
 				if e.hp > 0: g.training.strike(g, e, g.spell_damage(g.echo_spell()) * 0.6)
 	if trail_left > 0:
@@ -443,7 +489,8 @@ func tick(g, dt: float):
 		if trail_delay <= 0:
 			fire(g, trail_pos, 0.32)
 			if ranks.has(TWIN):
-				fire(g, twin_pos(g), 0.32)
+				var origin := twin_pos(g)
+				if fire(g, origin, 0.32): signal_evolution(g, TRAIL, origin)
 				twin_delay = 1.4 / (1.0 + 0.1 * g.training.rank("speed"))
 			trail_left -= 1
 			trail_delay = 0.5
@@ -551,7 +598,10 @@ func pause_row(g):
 			g.text_center_fit(start - Vector2(0, 84 + extra), name_for(g, id), 300, 18, Preview.palette(self, id))
 			var desc: = lines(g, id, g.options84.english)
 			var evo := evolution(id)
-			if not evo.is_empty(): desc = [name_for(g, partner_id(evo, id)), evo[5 if g.options84.english else 4]]
+			if not evo.is_empty():
+				var count: int = activations.get(evo[0], 0)
+				var report := ("%d triggers" if g.options84.english else "발동 %d회") % count
+				desc = [name_for(g, partner_id(evo, id)) + "  ·  " + report, evo[5 if g.options84.english else 4]]
 			for j in desc.size(): g.text_center_fit(start - Vector2(0, 61 + extra - 20 * j), desc[j], 290, 15, Color.WHITE)
 			if extra: g.text_center_fit(start - Vector2(0, 39), hint, 290, 15, Preview.AMBER)
 

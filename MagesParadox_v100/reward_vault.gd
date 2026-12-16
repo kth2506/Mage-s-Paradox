@@ -91,7 +91,12 @@ func draw_stairs(g):
 	var next: int = g.tower_floor() + int(g.exit_open)
 	var label := ("To floor %d" if en else "%d층으로") % next
 	if g.clone_growth.pending > 0: label = "Next altar" if en else "다음 제단으로"
-	g.centered(609, g.clone_growth.name_for(g, reward) + "  ·  " + label, 23, GOLD)
+	var growth = g.clone_growth
+	var result: String = growth.name_for(g, reward)
+	var pair: Array = growth.evolution(reward)
+	if not pair.is_empty() and growth.ranks.get(reward) == 1:
+		result = ("Evolved · " if en else "진화 완료 · ") + pair[3 if en else 2]
+	g.text_center_fit(Vector2(640, 609), result + "  ·  " + label, 526, 23, GOLD)
 	g.centered(643, "Walk up or tap the moon" if en else "W / ↑ 로 올라가거나 달을 눌러 이동하세요", 18, Color("e7e3ff"))
 
 func draw_mage(g, scale: float):

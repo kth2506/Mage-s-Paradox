@@ -14,6 +14,10 @@ var hit := false
 var paused := false
 var target := Vector2.INF
 var flash := 0.0
+var trace_time := 0.0
+var trace_start := Vector2.ZERO
+var trace_end := Vector2.ZERO
+var connected := false
 var sparks := []
 var stride := preload("res://mage_stride.gd").new()
 
@@ -23,6 +27,7 @@ func reset():
 	paused = false
 	target = Vector2.INF
 	flash = 0
+	trace_time = 0
 	sparks.clear()
 	stride.reset()
 
@@ -70,7 +75,7 @@ func handle(g, event):
 	elif not paused:
 		if key == KEY_R or SWAP.has_point(p):
 			swap(g)
-		elif FIELD.has_point(p): target = p
+		elif FIELD.has_point(p): target = p.clamp(FIELD.position + Vector2.ONE * 16, FIELD.end - Vector2.ONE * 16)
 
 func swap(g):
 	if g.double_recharge > 0: return
@@ -80,12 +85,18 @@ func swap(g):
 	g.double_recharge = 0.85
 	target = Vector2.INF
 	g.sfx("snap")
+	var crossings: int = g.past_mage.duel
 	g.past_mage.on_swap(g, from, g.player, false)
+	connected = crossings != g.past_mage.duel
+	trace_start = from
+	trace_end = g.player
+	trace_time = 0.65
 
 func tick(g, dt: float):
 	var past = g.past_mage
 	if paused or past.duel < 0: return
 	flash = maxf(0, flash - dt)
+	trace_time = maxf(0, trace_time - dt)
 	for spark in sparks: spark.life -= dt
 	sparks = sparks.filter(func(spark): return spark.life > 0)
 	g.double_recharge = maxf(0, g.double_recharge - dt)
@@ -94,6 +105,7 @@ func tick(g, dt: float):
 	if not dir.is_zero_approx(): target = Vector2.INF
 	var dest: Vector2 = before.move_toward(target, 305 * dt) if target.is_finite() else before + dir * 305 * dt
 	g.player = dest.clamp(FIELD.position + Vector2.ONE * 16, FIELD.end - Vector2.ONE * 16)
+	if g.player == target: target = Vector2.INF
 	stride.advance(g.player - before)
 	for i in range(g.shots.size() - 1, -1, -1):
 		var shot: Dictionary = g.shots[i]
@@ -122,6 +134,14 @@ func draw(g):
 		return
 	var aligned: bool = past.aligned(g.player, g.double_position)
 	var color := MINT if aligned else Color("b1a4ce")
+	if target.is_finite():
+		g.draw_circle(target, 13, GOLD, false, 2)
+		g.MoonUI.glint(g, target, 6, GOLD)
+	if trace_time > 0 and g.options84.skill_fx:
+		var t := trace_time / 0.65
+		var stroke := MINT if connected else ROSE
+		g.draw_line(trace_start, trace_end, Color(stroke, t * 0.36), 16 * t)
+		g.draw_line(trace_start, trace_end, Color(stroke, t), 5 * t)
 	g.draw_dashed_line(g.player, g.double_position, color, 4, 11)
 	for spark in sparks:
 		var t: float = spark.life / 0.24
@@ -140,13 +160,22 @@ func draw(g):
 	g.cute_button(PAUSE, "Pause" if en else "일시정지")
 	g.centered(119, ("%.1fs    ·    Cross %d/2    ·    Power %d%%" if en else "남은 시간 %.1f초    ·    관통 %d/2    ·    계승 위력 %d%%") % [past.remaining, past.duel, 65 if hit else 100], 20, GOLD)
 	var tip := "Move to line up your past self" if en else "과거의 나가 교대 경로에 오도록 이동하세요"
-	if past.in_field(g.player): tip = "Dodge the red zone!" if en else "붉은 범위 밖으로 피하세요!"
-	elif aligned: tip = "Swap to strike!" if en else "지금 교대하면 관통!"
-	g.text_center_fit(Vector2(500, 632), tip, 740, 23, ROSE if past.in_field(g.player) else color)
+	if past.in_field(g.player):
+		tip = "Dodge the counter!" if en else "반격 범위 밖으로 피하세요!"
+		if trace_time > 0 and connected: tip = ("Hit!  " if en else "관통 성공!  ") + tip
+		color = ROSE
+	elif aligned:
+		tip = "Swap to strike!" if en else "지금 교대하면 관통!"
+		if g.double_recharge > 0:
+			tip = ("Hold here · Swap in %.1fs" if en else "위치 유지 · %.1f초 뒤 교대") % (ceilf(g.double_recharge * 10) / 10)
+	elif trace_time > 0 and not connected:
+		tip = "Miss · Line up your past self between you and your clone" if en else "빗나감 · 나와 분신 사이에 과거의 나를 두세요"
+		color = ROSE
+	g.text_center_fit(Vector2(500, 632), tip, 740, 23, color)
 	g.text_center_fit(Vector2(500, 668), "WASD / Tap the floor to move" if en else "WASD 또는 바닥을 눌러 이동", 700, 17, Color("d3cce8"))
 	var action := "Swap" if en else "교대"
 	if not g.touch.enabled: action = "R · " + action
-	g.cute_button(SWAP, action if g.double_recharge <= 0 else "%.1fs" % g.double_recharge, true, g.double_recharge <= 0)
+	g.cute_button(SWAP, action if g.double_recharge <= 0 else "%.1fs" % (ceilf(g.double_recharge * 10) / 10), true, g.double_recharge <= 0)
 
 func draw_choice(g, en: bool):
 	var past = g.past_mage

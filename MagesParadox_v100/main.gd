@@ -5797,6 +5797,7 @@ func draw_dungeon_world():
 	twin.rush.draw(self, twin)
 	if exit_open: portal_guide.flight(self)
 	clone_growth.draw_stone(self)
+	clone_growth.draw_cues(self)
 	if clone_growth.gift >= 0: clone_growth.draw_gift(self)
 
 	if raise_mages:

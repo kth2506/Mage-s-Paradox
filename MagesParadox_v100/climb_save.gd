@@ -90,7 +90,7 @@ const LIVE: = {
 	active_encounter_index event_remaining challenge_wave essence83 reforge_cache
 	choices held_choice chain_pick awakening facing_left""",
 	"altar": "crossed time_left",
-	"clone_growth": "explosions shards stone stone_age",
+	"clone_growth": "explosions shards stone stone_age activations",
 	"clone_growth.vault": "climbing shortcut pos selected reward",
 	"rhythm": "pierced",
 	"past_mage": "damage_at_start flawless fallen teamed",

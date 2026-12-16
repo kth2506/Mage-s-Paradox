@@ -90,8 +90,8 @@ const LIVE: = {
 	active_encounter_index event_remaining challenge_wave essence83 reforge_cache
 	choices held_choice chain_pick awakening facing_left""",
 	"altar": "crossed time_left",
-	"clone_growth": "explosions shards",
-	"clone_growth.vault": "climbing chest_room pos",
+	"clone_growth": "explosions shards stone stone_age",
+	"clone_growth.vault": "climbing shortcut pos selected reward",
 	"rhythm": "pierced",
 	"past_mage": "damage_at_start flawless fallen teamed",
 	"past_mage.room": "origin hit",
@@ -165,7 +165,7 @@ func copy_fields(g, fields: Dictionary, data: Dictionary, restore: bool):
 func can_suspend(g) -> bool:
 
 	if not g.can_retire() or restoring: return false
-	return g.state in ["memory_room", "play", "upgrade", "awakening", "pause", "quit84", "abandon82"] or (g.state == "stats84" and g.stats_return == "pause") or (g.state == "settings84" and g.settings_return84 == "pause")
+	return g.state in ["clone_growth", "memory_room", "play", "upgrade", "awakening", "pause", "quit84", "abandon82"] or (g.state == "stats84" and g.stats_return == "pause") or (g.state == "settings84" and g.settings_return84 == "pause")
 
 func capture(g) -> bool:
 	if restoring or not g.can_retire() or g.hp <= 0: return false
@@ -273,10 +273,15 @@ func resume_run(g):
 		for i in g.spells.size(): g.reconcile_training(i)
 	g.migrate_reforge_station()
 	g.crowd.restore(g)
-	# Convert old shortcut checkpoints without rerolling their current choices.
-	if g.clone_growth.pending > 0 and not g.clone_growth.in_vault and g.clone_growth.cleared_floor >= g.TOWER_SPAN:
-		g.clone_growth.in_vault = true
-		g.clone_growth.vault.chest_room = true
+	# Pre-sanctuary saves stored stairs before a pick, without a reward ID.
+	var c = g.clone_growth
+	if c.vault.climbing and c.vault.reward < 0:
+		c.vault.reset()
+		if c.offers.is_empty() and g.exit_open:
+			g.rng.state = data.rng
+			c.milestone(g, g.tower_floor())
+			data.rng = g.rng.state
+	if c.pending > 0 and c.cleared_floor >= g.TOWER_SPAN: c.in_vault = true
 	g.rng.state = data.rng
 	g.floor_intro = 0
 	g.update_combat_camera(2)

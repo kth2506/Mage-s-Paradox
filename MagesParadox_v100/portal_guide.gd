@@ -52,7 +52,7 @@ func next_area(g, next: int) -> String:
 
 func destination(g) -> String:
 	if not g.endless_mode or g.replay_id >= 0: return "Portal" if g.options84.english else "포탈"
-	if vault(g): return "Stairs · Clone altar" if g.options84.english else "계단 · 분신 강화 제단"
+	if vault(g): return "Clone sanctuary" if g.options84.english else "분신 성소 입장"
 	var next: int = g.tower_floor() + 1
 	var name: = next_area(g, next)
 	return ("%dF  " % next if g.options84.english else "%d층  " % next) + g.ui_text(name)
@@ -90,7 +90,8 @@ func hud(g):
 	var swap: bool = hint and anchored(g) and not g.swap_path.danger and not g.boss_link.queued and (g.double_recharge <= 0 or g.boss_link.can_buffer(g))
 	var queued: bool = anchored(g) and g.boss_link.portal_return and g.boss_link.queued
 	var key: = "" if g.touch.enabled else "E" if near else "Q" if move else "R" if swap or queued else ""
-	var warn: bool = near and not g.gems.is_empty()
+	var stone: bool = g.clone_growth.stone.is_finite()
+	var warn: bool = near and (stone or not g.gems.is_empty())
 	var title: = destination(g)
 	var size: = 20 if g.touch.enabled else 17
 	var width: float = g.font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
@@ -107,7 +108,7 @@ func hud(g):
 	var tint: = GOLD if treasure else MINT
 	g.CombatHUD.panel(g, box, tint, INK, 15)
 	if treasure or not g.endless_mode:
-		g.props.symbol(g, "Cache" if treasure else "Portal", Rect2(line + Vector2(6, -15), Vector2(30, 30)))
+		g.props.symbol(g, "Portal", Rect2(line + Vector2(6, -15), Vector2(30, 30)))
 	else:
 		g.tower_echo.stamp(g, crest, line + Vector2(21, 0), 23)
 	var room: = span.x - 50 - key_w
@@ -121,6 +122,7 @@ func hud(g):
 			g.text_center_fit(at + Vector2(0, 6), key, 24, 18, INK)
 	if warn:
 		var loss: = ("%d drops will vanish" if g.options84.english else "남은 전리품 %d개 소멸") % g.gems.size()
+		if stone: loss = "Stone left behind" if g.options84.english else "각성석을 두고 떠납니다"
 		g.text_center_fit(Vector2(center.x, box.end.y - 10), loss, span.x - 12, 16 if g.touch.enabled else 15, GOLD)
 	if g.endless_mode and not g.touch.enabled and box.has_point(g.ui_cursor.position):
 		var detail: String = g.tower_echo.CRESTS[crest][1]
@@ -174,19 +176,8 @@ func vault(g) -> bool:
 
 
 func placement(g) -> String:
-	if vault(g): return "To stairs" if g.options84.english else "계단 배치"
+	if vault(g): return "To sanctuary" if g.options84.english else "성소 입구 배치"
 	return "To portal" if g.options84.english else "포탈 배치"
-
-func stairs(g):
-	var d = g.draw_target
-	for i in 6:
-		var half := 24 + i * 4
-		var y := -60 + i * 10
-		d.draw_rect(Rect2(-half, y, half * 2, 10), Color("33254e"))
-		d.draw_rect(Rect2(-half, y, half * 2, 6), Color("a397c5"))
-		d.draw_rect(Rect2(-13, y, 26, 9), Color("663455"))
-		for side in [-1, 1]:
-			d.draw_rect(Rect2(side * 13, y, 2, 10), GOLD)
 
 func arch(g):
 	var d = g.draw_target

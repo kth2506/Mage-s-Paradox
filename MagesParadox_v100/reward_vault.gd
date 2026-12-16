@@ -18,128 +18,106 @@ var anchor: = Vector2.ZERO
 var axis: = Vector2.ZERO
 var dragged: = false
 
-var chest_room := false
+const HALL := preload("res://art/reboot100/moon-sanctum.png")
+const TOP := 194.0
+const BASE := 469.0
+const MAGIC := Rect2(827, 54, 368, 87)
+const STYLE := Rect2(827, 145, 368, 44)
 var climbing := false
-const CACHE := Vector2(640, 336)
-const OPEN_AT := Vector2(640, 414)
+var shortcut := false
+var reward := -1
 
-func tier(g) -> int:
-	var growth = g.clone_growth
-	return growth.cleared_floor - (growth.pending - 1) * g.TOWER_SPAN
+func open_stairs(id: int):
+	climbing = true
+	reward = id
+	committed = false
+	lift = 0
+	time = 0
+	finger = -1
+	axis = Vector2.ZERO
+	target = Vector2.INF
 
-func open_chest():
-	if lift == 0: target = OPEN_AT
-
-func approach_chest(g, dt: float):
-	var prev := pos
-	if lift == 0:
-		var move: Vector2 = axis if finger >= 0 else g.move_input()
-		if move != Vector2.ZERO:
-			target = Vector2.INF
-			pos = (pos + move.limit_length(1) * 340 * dt).clamp(Vector2(392, 394), Vector2(888, 557))
-		elif target.is_finite():
-			pos = pos.move_toward(target, 380 * dt)
-		gait.advance(pos - prev)
-		if pos.distance_to(OPEN_AT) > 32: return
-		g.sfx("reward")
-		gait.stop()
-	lift += dt
-	if lift >= 0.75:
-		reset()
-		climbing = true
-		g.climb_save.capture(g)
-
-func draw_chest_room(g):
-	var room = g.title_menu.first_spell
-	var en: bool = g.options84.english
-	room.room(g, true)
-	g.MoonUI.heading(g, 106, ("Floor %d · Echo Chest" if en else "%d층 · 분신의 상자") % tier(g), 31)
-	g.centered(153, ("Ascend to floor %d · %d left" if en else "%d층 출발 · 남은 각성 %d회") % [g.tower_floor(), g.clone_growth.pending], 19, Page.LILAC)
-	for side in [-1, 1]:
-		room.lamp(g, CACHE + Vector2(side * 167, -15))
-		for j in 9:
-			g.draw_rect(Rect2(638 + side * 88, 333 + j * 27, 4, 17), Color(GOLD, 0.55))
-	var t := smoothstep(0, 0.55, lift)
-	g.draw_texture_rect(g.GLOW_ART, Rect2(CACHE - Vector2(158, 178), Vector2(316, 280)), false, Color(GOLD, 0.55 + t * 0.42))
-	room.cache(g, CACHE, t)
-	if lift > 0:
-		var spirit := CACHE + Vector2.UP * (46 + t * 69)
-		gait.draw(g, spirit, 0.17, Color("92ecff", t), gait.frame, false)
-		for i in 8: Page.glint(g, spirit + Vector2.from_angle(TAU * i / 8 + time) * t * 65, 5, GOLD)
-	g.draw_texture_rect(g.SOFT81, Rect2(pos - Vector2(38, 12), Vector2(76, 24)), false, Color("130d28de"))
-	g.skins.walk(g, gait, pos, 0.21)
-	var prompt := ("Walk to the chest · E / Space" if en else "상자로 걸어가거나 E / Space를 눌러 여세요")
-	if g.touch.enabled: prompt = "Tap the chest" if en else "상자를 눌러 여세요"
-	g.cute_panel(Rect2(360, 586, 560, 57), Color("17132ff2"), Color("766993"), 15, 2)
-	g.centered(622, prompt, 20, GOLD)
-	if lift > 0.5: g.draw_rect(Rect2(0, 0, 1280, 720), Color("17132f", smoothstep(0.5, 0.75, lift)))
-const TOP := 186.0
-const BASE := 541.0
+func magic(g, p: Vector2) -> bool:
+	if not shortcut or climbing or committed: return false
+	if MAGIC.has_point(p):
+		var list: Array = g.ACTIVE_ULTIMATES.duplicate()
+		list.append(-1)
+		var step := -1 if p.x < MAGIC.position.x + 58 else 1
+		g.set_start_magic(list[posmod(list.find(g.chest_ult) + step, list.size())], -1)
+	elif STYLE.has_point(p) and g.chest_ult >= 0:
+		var slot: int = g.atelier.flex_slot(g.chest_ult)
+		var form: int = g.atelier.chest_forms(g.chest_ult, g.chest_focus)[slot]
+		g.set_start_magic(g.chest_ult, (form + 1) % 3)
+	else: return false
+	g.sfx("tap")
+	g.climb_save.capture(g)
+	return true
 
 func climb(g, dt: float):
-	var movement: Vector2 = axis if finger >= 0 else g.move_input()
-	if movement != Vector2.ZERO:
-		target = Vector2.INF
-	elif target.is_finite():
-		movement = pos.direction_to(target)
+	var move: Vector2 = axis if finger >= 0 else g.move_input()
+	if move != Vector2.ZERO: target = Vector2.INF
 	var old := pos
-	var stride := 255.0 * dt
-	if target.is_finite(): stride = minf(stride, pos.distance_to(target))
-	pos += movement.limit_length(1) * stride
-	pos.y = clampf(pos.y, TOP, BASE)
-	var width := lerpf(104, 191, inverse_lerp(TOP, BASE, pos.y))
-	pos.x = clampf(pos.x, 640 - width, 640 + width)
-	if target.is_finite() and (pos.distance_to(target) < 1 or pos == old): target = Vector2.INF
+	if target.is_finite():
+		pos.y = move_toward(pos.y, target.y, 240 * dt)
+		if pos.y == target.y: target = Vector2.INF
+	else:
+		pos.y = clampf(pos.y + move.y * 240 * dt, TOP, BASE)
+	pos.x = lerpf(640, altar(selected).x, inverse_lerp(TOP, BASE, pos.y))
 	gait.advance(pos - old)
-	if pos.y <= TOP:
-		if g.clone_growth.pending > 0:
-			# Shortcut stairs are inside the reward room, never advance the combat floor.
-			reset()
-			g.climb_save.capture(g)
-		else:
-			g.enter_exit(true)
+	if pos.y <= TOP: g.clone_growth.finish_stairs(g)
 
 func draw_stairs(g):
 	var en: bool = g.options84.english
-	g.title_menu.first_spell.room(g, true)
-	g.draw_rect(Rect2(40, 40, 1200, 640), Color("110e29aa"))
-	g.MoonUI.heading(g, 102, ("Floor %d  ·  Clone Altar" if en else "%d층 돌파  ·  분신 강화 제단") % (tier(g) if g.clone_growth.pending > 0 else g.tower_floor()), 30)
-	g.draw_texture_rect(g.GLOW_ART, Rect2(396, 48, 488, 244), false, Color("ffd68b"))
 	for i in 16:
-		var y := TOP + i * 24
-		var half := 130 + 6 * i
-		var stone := Color("514779").lerp(Color("a397c5"), 1.0 - i / 16.0)
-		g.draw_rect(Rect2(640 - half, y, half * 2, 24), Color("251d42"))
-		g.draw_rect(Rect2(640 - half, y, half * 2, 16), stone)
-		g.draw_rect(Rect2(640 - half, y + 14, half * 2, 2), Color("d4c6e6"))
-		g.draw_rect(Rect2(582, y, 116, 22), Color("663455"))
+		var t := i / 15.0
+		var x := lerpf(640, altar(selected).x, t)
+		var y := lerpf(TOP, BASE, t)
+		var half := 78 + 54 * t
+		var stone := Color("494178").lerp(Color("afa3e4"), 1.0 - t)
+		var reveal := smoothstep(t * -0.44 + 0.44, t * -0.44 + 0.64, time)
+		y += 20 * (1 - reveal)
+		g.draw_rect(Rect2(x - half, y, half * 2, 23), Color(Color("271e4c"), reveal))
+		g.draw_rect(Rect2(x - half, y, half * 2, 12), Color(stone, reveal))
+		g.draw_rect(Rect2(x - half, y + 11, half * 2, 2), Color(Color("ded1ff"), reveal))
+		g.draw_rect(Rect2(x - 48, y, 96, 19), Color(Color("723454"), reveal))
 		for side in [-1, 1]:
-			g.draw_rect(Rect2(639 + side * 54, y, 2, 22), GOLD)
-			g.draw_rect(Rect2(628 + side * half, y - 4, 24, 26), Color("403556"))
-			g.draw_rect(Rect2(628 + side * half, y - 4, 24, 5), GOLD)
-			if i % 4 == 0:
-				g.title_menu.first_spell.lamp(g, Vector2(640 + side * half, y - 8))
-		if i % 4 == 1:
-			Page.glint(g, Vector2(640, y + 8), 6 + 2 * sin(time * 4 + i), GOLD)
-	g.draw_texture_rect(g.GLOW_ART, Rect2(528, 108, 224, 122), false, Color("ffe0aa"))
-	g.draw_texture_rect(g.SOFT81, Rect2(pos - Vector2(38, 12), Vector2(76, 24)), false, Color("130d28de"))
-	g.skins.walk(g, gait, pos, lerpf(0.16, 0.22, inverse_lerp(TOP, BASE, pos.y)))
-	g.cute_panel(Rect2(367, 592, 546, 52), Color("17132ff2"), Color("766993"), 16, 2)
-	var prompt := ("Drag up or tap the landing" if en else "위로 드래그하거나 계단 꼭대기를 누르세요") if g.touch.enabled else ("W / ↑  ·  Walk up to the altar" if en else "W / ↑  ·  계단을 올라 제단으로 이동하세요")
-	g.centered(625, prompt, 20, GOLD)
+			g.draw_rect(Rect2(x + side * 42, y, 2, 19), Color(GOLD, reveal))
+			if i % 3 == 0 and reveal > 0.6:
+				g.title_menu.first_spell.lamp(g, Vector2(x + side * half, y))
+		if reveal > 0.8 and i % 3 == 1: Page.glint(g, Vector2(x, y + 7), 5 + sin(time * 5 + i), GOLD)
+	g.draw_texture_rect(g.GLOW_ART, Rect2(490, 85, 300, 190), false, Color("ffde9f"))
+	draw_mage(g, lerpf(0.16, 0.22, inverse_lerp(TOP, BASE, pos.y)))
+	g.cute_panel(Rect2(360, 573, 560, 94), Color("12102bf2"), GOLD, 18, 2)
+	var next: int = g.tower_floor() + int(g.exit_open)
+	var label := ("To floor %d" if en else "%d층으로") % next
+	if g.clone_growth.pending > 0: label = "Next altar" if en else "다음 제단으로"
+	g.centered(609, g.clone_growth.name_for(g, reward) + "  ·  " + label, 23, GOLD)
+	g.centered(643, "Walk up or tap the moon" if en else "W / ↑ 로 올라가거나 달을 눌러 이동하세요", 18, Color("e7e3ff"))
 
-func draw_altar(g, p: Vector2, tint: Color, amount: float):
-	for i in 3:
-		var half := 48 - 7 * i
-		var y := p.y + 14 - i * 10
-		g.draw_rect(Rect2(p.x - half, y, half * 2, 11), Color("33254e"))
-		g.draw_rect(Rect2(p.x - half, y, half * 2, 4), GOLD if i == 2 else Color("9683ba"))
-	var gem := p - Vector2(0, 28 + sin(time * 3) * 3)
-	g.draw_colored_polygon(PackedVector2Array([gem + Vector2.UP * 17, gem + Vector2.RIGHT * 12, gem + Vector2.DOWN * 17, gem + Vector2.LEFT * 12]), tint)
-	Page.glint(g, gem, 7 + amount * 12, Color.WHITE)
+func draw_mage(g, scale: float):
+	g.draw_texture_rect(g.SOFT81, Rect2(pos - Vector2(38, 12), Vector2(76, 24)), false, Color("130d28de"))
+	g.collection.rewards.companion(g, escort.position(pos), 2.25, lift if lift > 0 else -1.0)
+	g.skins.walk(g, gait, pos, scale)
+
+func draw_altar(g, p: Vector2, tint: Color, id: int):
+	for i in 4:
+		var half: int = [62, 52, 37, 47][i]
+		var y := p.y + 16 - i * 11
+		g.draw_rect(Rect2(p.x - half, y, half * 2, 13), Color("221934"))
+		g.draw_rect(Rect2(p.x - half + 3, y + 2, half * 2 - 6, 8), Color("635689"))
+		g.draw_rect(Rect2(p.x - half, y, half * 2, 3), GOLD if i == 3 else Color("b19bdb"))
+	for side in [-1, 1]:
+		g.draw_rect(Rect2(p.x + side * 29 - 3, p.y - 14, 6, 28), GOLD)
+		Page.glint(g, p + Vector2(40 * side, -22), 6, tint)
+	Page.glint(g, p + Vector2(0, 3), 9, tint)
+	if lift > 0: return
+	var gem := p - Vector2(0, 61 + sin(time * 3 + id) * 4)
+	g.MoonUI.medallion(g, gem, 32, tint, true)
+	g.draw_texture_rect_region(g.UPGRADE_PIXEL_ICONS, Rect2(gem - Vector2.ONE * 25, Vector2.ONE * 50), g.icon_cell(g.clone_growth.icon(g, id)))
 
 func reset():
-	chest_room = false
+	shortcut = false
+	reward = -1
 	climbing = false
 	gait.reset()
 	escort.reset()
@@ -155,15 +133,15 @@ func reset():
 	axis = Vector2.ZERO
 	dragged = false
 
-func chest(i: int) -> Vector2:
+func altar(i: int) -> Vector2:
 	return Vector2(640 + (i - 1) * 346, 377)
 
 func hitbox(i: int) -> Rect2:
-	return Rect2(chest(i) - Vector2(158, 92), Vector2(316, 138))
+	return Rect2(altar(i) - Vector2(158, 158), Vector2(316, 204))
 
 func walk_to(i: int):
 	selected = i
-	target = chest(i) + Vector2(0, 94)
+	target = altar(i) + Vector2(0, 94)
 
 func touch(g, event, p: Vector2):
 	if committed: return
@@ -173,7 +151,7 @@ func touch(g, event, p: Vector2):
 		anchor = p
 		dragged = false
 		target = Vector2.INF
-		if climbing or chest_room: return
+		if climbing: return
 		for i in 3:
 			if hitbox(i).has_point(p): selected = i
 	elif event.index == finger:
@@ -185,15 +163,13 @@ func touch(g, event, p: Vector2):
 		finger = -1
 		axis = Vector2.ZERO
 		if event.canceled or dragged or p.distance_to(anchor) > 30: return
-		if chest_room:
-			if p.distance_to(CACHE) <= 122 or p.y >= 580: open_chest()
-			return
+		if magic(g, p): return
 		if climbing:
 			target = Vector2(640, clampf(p.y, TOP, BASE))
 			return
 		for i in 3:
 			if hitbox(i).has_point(p) and hitbox(i).has_point(anchor):
-				if selected == i and pos.distance_to(chest(i)) < 115:
+				if selected == i and pos.distance_to(altar(i)) < 115:
 					committed = true
 				else: walk_to(i)
 				g.touch.buzz(g)
@@ -201,13 +177,16 @@ func touch(g, event, p: Vector2):
 		target = p.clamp(Vector2(151, 423), Vector2(1129, 561))
 
 func handle(g, event):
-	if chest_room:
-		if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_E, KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
-			open_chest()
-		elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-			var point: Vector2 = g.make_input_local(event).position
-			if point.distance_to(CACHE) <= 122 or point.y >= 580: open_chest()
-		return
+	if shortcut and not climbing and not committed:
+		if event is InputEventKey and event.pressed and not event.echo:
+			if event.keycode == KEY_TAB:
+				magic(g, MAGIC.get_center())
+				return
+			if event.keycode == KEY_Q:
+				magic(g, STYLE.get_center())
+				return
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			if magic(g, g.make_input_local(event).position): return
 	if climbing:
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 			target = Vector2(640, clampf(g.make_input_local(event).position.y, TOP, BASE))
@@ -235,9 +214,6 @@ func handle(g, event):
 func tick(g, dt: float):
 	escort.tick(pos.x, 640, dt)
 	time += dt
-	if chest_room:
-		approach_chest(g, dt)
-		return
 	if climbing:
 		climb(g, dt)
 		return
@@ -245,8 +221,6 @@ func tick(g, dt: float):
 		var move: Vector2 = g.move_input()
 		if finger >= 0: move = axis
 		var prev: = pos
-
-
 		if target.is_finite() and move.y == 0 and not Input.is_physical_key_pressed(KEY_A) and not Input.is_physical_key_pressed(KEY_D) and finger < 0 and g.touch.stick < 0: move.x = 0
 		if move != Vector2.ZERO:
 			target = Vector2.INF
@@ -261,7 +235,7 @@ func tick(g, dt: float):
 				g.sfx("tap")
 		gait.advance(pos - prev)
 		return
-	var goal: = chest(selected) + Vector2(0, 92)
+	var goal: = altar(selected) + Vector2(0, 92)
 	var old: = pos
 	pos = pos.move_toward(goal, dt * 460)
 	gait.advance(pos - old)
@@ -271,43 +245,54 @@ func tick(g, dt: float):
 	gait.row = gait.BACK
 	if lift == 0: g.sfx("reward")
 	lift += dt
-	if lift >= 0.82:
-		arrival = true
-		g.arrival_fx = 0.46
+	if lift >= 0.72:
 		g.clone_growth.claim(g, selected)
 
 func draw(g):
-	if chest_room:
-		draw_chest_room(g)
-		return
+	g.draw_texture_rect(HALL, Rect2(0, 0, 1280, 720), false)
+	for i in 26:
+		var t := fposmod(time * 0.19 + i * 0.37, 1.0)
+		Page.glint(g, Vector2(120 + posmod(i * 213, 1040), 520 - t * 310), 2 + sin(t * PI) * 2, Color(GOLD, sin(t * PI)))
 	if climbing:
 		draw_stairs(g)
 		return
 	var c = g.clone_growth
-	var room = g.title_menu.first_spell
 	var en: bool = g.options84.english
-	room.room(g, true)
-	g.MoonUI.heading(g, 102, ("Floor %d  ·  Clone Altar" if en else "%d층 돌파  ·  분신 강화 제단") % tier(g), 30)
-	# A single shared preview leaves the three physical altars visible.
+	g.cute_panel(Rect2(85, 54, 363, 100), Color("14112dee"), Color("ae8e72"), 18, 2)
+	var caption := ("F%d · Sanctuary" if en else "%d층 · 분신 성소") % g.tower_floor()
+	g.text_center_fit(Vector2(267, 96), caption, 332, 26, GOLD)
+	var tip := "Move · Space to learn" if en else "이동 후 Space 또는 제단 클릭"
+	if g.touch.enabled: tip = "Tap twice to learn" if en else "제단을 두 번 눌러 강화"
+	g.text_center_fit(Vector2(267, 132), tip, 332, 17, Color("e1dafa"))
+	if shortcut:
+		g.cute_panel(MAGIC, Color("14112dee"), Color("ae8e72"), 18, 2)
+		for side in [-1, 1]: g.button_arrow(Vector2(1011 + 152 * side, 98), GOLD, side < 0)
+		g.text_center_fit(Vector2(1011, 83), "Ultimate · Tab" if en else "궁극기 변경 · Tab", 232, 16, GOLD)
+		var name: String = g.ULT_NAMES[g.chest_ult] if g.chest_ult >= 0 else ("My build" if en else "내 편성")
+		g.text_center_fit(Vector2(1011, 119), name, 241, 22, Color.WHITE)
+		if g.chest_ult >= 0:
+			g.cute_panel(STYLE, Color("14112dee"), Color("8367a8"), 13, 1)
+			for j in g.spells.size(): g.draw_skill_icon(Vector2(860 + j * 41, 167), g.spells[j].element, g.spells[j].shape, 30)
+			g.text_center_fit(Vector2(1095, 173), "Q · Change form" if en else "Q · 주문 형태 변경", 180, 16, GOLD)
 	if lift == 0:
 		var choice: int = c.offers[selected]
 		var tint: Color = c.Preview.palette(c, choice)
-		g.cute_panel(Rect2(277, 126, 726, 151), Color("17132ff2"), tint, 20, 2)
-		c.Preview.draw(g, Vector2(446, 201), choice, true)
+		g.cute_panel(Rect2(256, 562, 768, 151), Color("17132ff2"), tint, 20, 2)
+		c.Preview.draw(g, Vector2(430, 637), choice, true)
 		var lines: Array = c.lines(g, choice, en)
 		var pair: Array = c.recipe(choice)
 		var title: String = c.name_for(g, choice)
 		var synergy: Array = c.match_for(choice)
 		if not pair.is_empty() and not synergy.is_empty() and synergy != pair:
 			title += " + " + c.name_for(g, c.partner_id(synergy, choice))
-		g.text_center_fit(Vector2(793, 157), title, 374, 23, GOLD)
-		for j in lines.size(): g.text_center_fit(Vector2(793, 182 + j * 21), lines[j], 376, 17, Color("efeaff"))
+		g.text_center_fit(Vector2(803, 593), title, 374, 23, GOLD)
+		for j in lines.size(): g.text_center_fit(Vector2(803, 618 + j * 21), lines[j], 376, 17, Color("efeaff"))
 		if not pair.is_empty():
-			g.text_center_fit(Vector2(793, 231), c.route_hint(g, choice), 378, 18, GOLD)
-			g.text_center_fit(Vector2(793, 255), pair[5 if en else 4], 378, 16, tint)
-		else: c.pair_badge(g, choice, Vector2(793, 249))
+			g.text_center_fit(Vector2(803, 667), c.route_hint(g, choice), 378, 18, GOLD)
+			g.text_center_fit(Vector2(803, 691), pair[5 if en else 4], 378, 16, tint)
+		else: c.pair_badge(g, choice, Vector2(803, 685))
 	for i in 3:
-		var p := chest(i)
+		var p := altar(i)
 		var id: int = c.offers[i]
 		var hot := selected == i
 		var color: Color = c.Preview.palette(c, id)
@@ -315,9 +300,9 @@ func draw(g):
 		if committed and not hot and lift > 0: continue
 		var title: String = c.name_for(g, id)
 		if not c.ranks.has(id) and not c.evolution(id).is_empty(): title = ("Evolve · " if en else "진화 · ") + title
-		g.cute_panel(Rect2(p.x - 141, 288, 282, 40), Color("191633"), GOLD if hot else color, 14, 2)
-		g.text_center_fit(Vector2(p.x + 10, 315), title, 222, 20, GOLD if hot else color)
-		if not g.touch.enabled: Page.key(g, Vector2(p.x - 117, 308), str(i + 1), hot)
+		g.cute_panel(Rect2(p.x - 141, 225, 282, 40), Color("191633"), GOLD if hot else color, 14, 2)
+		g.text_center_fit(Vector2(p.x + 10, 252), title, 222, 20, GOLD if hot else color)
+		if not g.touch.enabled: Page.key(g, Vector2(p.x - 117, 245), str(i + 1), hot)
 		g.draw_texture_rect(g.GLOW_ART, Rect2(p - Vector2(112, 125), Vector2(224, 211)), false, Color(color, 0.74 if hot else 0.26))
 		if hot:
 			g.draw_set_transform(p + Vector2(0, 21), 0, Vector2(1, 0.29))
@@ -326,25 +311,14 @@ func draw(g):
 			for side in [-1, 1]:
 				Page.glint(g, p + Vector2(side * 55, -4 + sin(time * 4) * 6), 6, GOLD)
 				Page.glint(g, p + Vector2(side * 65, 13), 3, color)
-		draw_altar(g, p, color, amount)
+		draw_altar(g, p, color, id)
 		if amount > 0:
-			var icon: = p - Vector2(0, 19 + 52 * amount)
+			var icon: = p - Vector2(0, 61 + 24 * amount)
 			icon = icon.lerp(pos - Vector2(0, 49), smoothstep(0.2, 0.56, lift))
 			g.draw_circle(icon, 26, Color("201929"))
 			g.draw_arc(icon, 26, 0, TAU, 36, color, 2, true)
 			g.draw_texture_rect_region(g.UPGRADE_PIXEL_ICONS, Rect2(icon - Vector2.ONE * 21, Vector2.ONE * 42), g.icon_cell(c.icon(g, id)))
-	g.draw_texture_rect(g.SOFT81, Rect2(pos - Vector2(38, 12), Vector2(76, 24)), false, Color("130d28de"))
-	g.collection.rewards.companion(g, escort.position(pos), 2.25, lift if lift > 0 else -1.0)
-	g.skins.walk(g, gait, pos, 90.0 / 440.0)
-	if not committed:
-		var half: = 208 if g.touch.enabled else 224
-		g.cute_panel(Rect2(640 - half, 579, 2 * half, 54), Color("17132ff2"), Color("584775"), 18, 1)
-		if g.touch.enabled: g.centered(613, "Tap to approach · Tap again to learn" if en else "제단을 눌러 이동 · 한 번 더 눌러 강화", 20, Color("edeaff"))
-		else:
-			Page.key(g, Vector2(480, 606), "WASD")
-			g.text_center_fit(Vector2(565, 613), "Walk" if en else "이동", 94, 20, Page.LILAC)
-			Page.key(g, Vector2(690, 606), "Space", true)
-			g.label_fit(Vector2(736, 613), "Enhance" if en else "분신 강화", 120, 20, GOLD)
+	draw_mage(g, 0.205)
 	var beam: = maxf(1.0 - smoothstep(0, 0.52, time), smoothstep(0.14, 0.62, lift))
 	if beam > 0:
 		for i in 4:
@@ -354,5 +328,3 @@ func draw(g):
 			var t: = fposmod(time * 0.88 + i * 0.287, 1)
 			var star: = pos + Vector2(sin(i * 27) * 89, - t * 420)
 			g.draw_rect(Rect2(star, Vector2(4, 9)), Color(Color.WHITE, sin(t * PI) * beam))
-	var fade: = maxf(0.78 * (1 - smoothstep(0, 0.3, time)), smoothstep(0.47, 0.82, lift))
-	if fade > 0: g.draw_rect(Rect2(0, 0, 1280, 720), Color(Color("fff5da"), fade))

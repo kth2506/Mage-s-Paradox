@@ -224,7 +224,7 @@ func draw_route(g, i: int):
 	g.draw_texture_rect(g.upper.art.sprite(9 + 10 * (i - 4)) if i >= 4 else g.sovereign.portrait(0, boss), portrait, false, Color.WHITE if unlocked else Color("897eab"))
 	var ink: = CREAM if unlocked else Color("bdb1d5")
 	g.text_center_fit(r.get_center() + Vector2(27, -3), ROUTES[i], 133, 18, ink)
-	var detail: = "%d층 출발" % (i * g.TOWER_SPAN + 1) if unlocked else "%d층 격파" % (i * g.TOWER_SPAN)
+	var detail: = "%d층 출발" % (maxi(1, i * g.TOWER_SPAN)) if unlocked else "%d층 격파" % (i * g.TOWER_SPAN)
 	g.text_center_fit(r.get_center() + Vector2(27, 18), detail, 127, 15, color if unlocked else ink)
 	if not unlocked:
 		var lock: = p + Vector2(14, 15)
@@ -295,7 +295,7 @@ func draw_start(g):
 	var hot: = hover(g, r)
 	var face: Rect2 = g.button_face(r, true, hot)
 	var center: = face.get_center()
-	var title: = ("Start adventure" if g.options84.english else "모험 시작") if selected == 0 else ("%dF Challenge" if g.options84.english else "%d층부터 도전") % (selected * g.TOWER_SPAN + 1)
+	var title: = ("Start adventure" if g.options84.english else "모험 시작") if selected == 0 else ("%dF Challenge" if g.options84.english else "%d층부터 도전") % (maxi(1, selected * g.TOWER_SPAN))
 	if resume: title = ("%dF · Resume" if g.options84.english else "%d층 이어하기") % g.climb_save.floor_no
 	var sprite: = int(g.anim_time * 4) % 2 if hot else 0
 	var p: = face.position + Vector2(16 if resume else 27, 10)
@@ -306,7 +306,7 @@ func draw_start(g):
 		var pending: = Time.get_ticks_msec() < confirm_until
 		var other: Rect2 = g.button_face(NEW, false, hover(g, NEW))
 		g.text_center_fit(other.get_center() + Vector2(0, -2), "덮어쓸까요?" if pending else "새 등반", 155, 19, Color("ffd498") if pending else g.BUTTON_TEXT)
-		g.text_center_fit(other.get_center() + Vector2(0, 21), "다시 눌러 확인" if pending else "%d층 출발" % (selected * g.TOWER_SPAN + 1), 156, 14, g.MOON_GOLD)
+		g.text_center_fit(other.get_center() + Vector2(0, 21), "다시 눌러 확인" if pending else "%d층 출발" % (maxi(1, selected * g.TOWER_SPAN)), 156, 14, g.MOON_GOLD)
 
 func draw_friend(g):
 	var gallery = g.collection.rewards

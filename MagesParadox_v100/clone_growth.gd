@@ -32,6 +32,8 @@ var grace: = 0.0
 var trail_pos: = Vector2.ZERO
 var trail_left: = 0
 var trail_delay: = 0.0
+var stone := Vector2.INF
+var stone_age := 0.0
 var twin_delay: = 0.0
 
 func reset():
@@ -46,6 +48,7 @@ func reset():
 	clear_room()
 
 func clear_room():
+	stone = Vector2.INF
 	gift = -1
 	gift_time = 0
 	stored = 0
@@ -58,24 +61,58 @@ func clear_room():
 	trail_left = 0
 	twin_delay = 0
 
-func milestone(g, cleared: int, start: = false):
+func drop_stone(g, origin: Vector2):
+	stone_age = 0
+	stone = g.nearest_player_floor(origin)
+	for i in 12:
+		var dest := origin + Vector2.from_angle(i * TAU / 12) * 105
+		if g.on_floor(dest, 18) and dest.distance_to(g.exit_position) > 112 and dest.distance_to(g.player) > 70:
+			stone = dest
+			break
+	g.announce83("Pick up the awakening stone" if g.options84.english else "보스가 떨어뜨린 각성석을 주워 보세요")
+
+func collect_stone(g, dt: float) -> bool:
+	if not stone.is_finite() or g.state != "play" or not g.exit_open: return false
+	stone_age += dt
+	if stone_age < 0.7 or stone.distance_to(g.player) > 38: return false
+	stone = Vector2.INF
+	cleared_floor = 3
+	pending = 1
+	offers = [TRAIL, COLLAPSE, FREEZE]
+	g.state = "clone_growth"
+	g.sfx("reward")
+	g.climb_save.capture(g)
+	return true
+
+func draw_stone(g):
+	if not stone.is_finite(): return
+	var d = g.draw_target
+	var height := 152 * (1.0 - smoothstep(0, 0.58, stone_age))
+	var gem := stone - Vector2(0, 40 + height + sin(g.anim_time * 3) * 4)
+	d.draw_set_transform(g.project98(stone), 0, Vector2(1, 0.35))
+	d.draw_arc(Vector2.ZERO, 38, 0, TAU, 40, Preview.AMBER, 3)
+	g.upright98(gem)
+	d.draw_texture_rect(g.GLOW_ART, Rect2(-75, -75, 150, 150), false, Color("ffdb88"))
+	var outline := PackedVector2Array([Vector2(0, -34), Vector2(23, -10), Vector2(18, 15), Vector2(0, 33), Vector2(-18, 15), Vector2(-23, -10), Vector2(0, -34)])
+	var facets := ["c4fffe", "5bcded", "4067d5", "7252cc", "9380fc", "f7eaff"]
+	for i in 6:
+		d.draw_colored_polygon(PackedVector2Array([outline[i], outline[i + 1], Vector2(-4, 2)]), Color(facets[i]))
+	d.draw_polyline(outline, Preview.AMBER, 3)
+	g.twin.star(d, Vector2(-4, 2), 13, Color.WHITE)
+	g.cute_panel(Rect2(-82, -72, 164, 30), Color("191832"), Preview.AMBER, 10, 1)
+	g.text_center_fit(Vector2(0, -51), "Awakening stone" if g.options84.english else "각성석 · 다가가서 줍기", 153, 16, Preview.AMBER)
+	g.transform83(Vector2.ZERO)
+
+func milestone(g, cleared: int, start := false):
 	if cleared <= cleared_floor or g.replay_id >= 0 or not g.endless_mode: return
-	# A first build choice after the Warden. Upper starts keep their catch-up picks.
-	if cleared == 3 and not start:
-		cleared_floor = cleared
-		pending = 1
-		offers = [TRAIL, COLLAPSE, FREEZE]
-		g.state = "clone_growth"
-		return
 	if cleared % g.TOWER_SPAN != 0: return
-	cleared_floor = cleared
+	cleared_floor = cleared - 1 if start else cleared
 	in_vault = true
 	vault.reset()
-	vault.chest_room = start
-	pending = cleared / g.TOWER_SPAN if start else 1
+	vault.shortcut = start
+	pending = 1
 	spent = false
 	deal(g)
-
 
 # The first four combinations add a new effect, not just a stat bonus.
 const EVOLUTIONS := [
@@ -257,25 +294,35 @@ func handle(g, event):
 	claim(g, index)
 
 func claim(g, index: int):
-	if index < 0 or index >= offers.size() or vault.chest_room or vault.climbing: return
-	in_vault = false
+	if index < 0 or index >= offers.size() or vault.climbing: return
 	var id: int = offers[index]
 	acquire(g, id)
 	pending -= 1
 	offers.clear()
-	g.state = "play"
-	if pending > 0:
-		in_vault = true
-		vault.reset()
-		vault.chest_room = true
-		deal(g)
-	elif g.endless_mode and g.replay_id < 0 and not g.double_active:
-
-
-		g.inheritance.joining = true
-		gift = id
-		gift_time = 0
+	if in_vault:
+		vault.open_stairs(id)
+	else:
+		g.state = "play"
 	g.sfx("rise")
+	g.climb_save.capture(g)
+
+func finish_stairs(g):
+	var reward: int = vault.reward
+	vault.reset()
+	if pending > 0:
+		# Older shortcut saves can still contain additional picks.
+		vault.shortcut = true
+		deal(g)
+	else:
+		in_vault = false
+		g.state = "play"
+		if g.exit_open: g.enter_exit(true)
+		vault.arrival = true
+		g.arrival_fx = 0.46
+		if not g.double_active:
+			g.inheritance.joining = true
+			gift = reward
+			gift_time = 0
 	g.climb_save.capture(g)
 
 func swapped(origin: Vector2):
@@ -528,7 +575,7 @@ func draw(g):
 	g.MoonUI.heading(g, 91, "Clone Awakening" if en else "분신 각성", 36)
 	var subtitle := ("Floor %d cleared" if en else "%d층 돌파") % (cleared_floor - (pending - 1) * g.TOWER_SPAN)
 	if cleared_floor == 3:
-		subtitle = "F3 boss reward · Choose one swap ability for this climb" if en else "3층 첫 보스 처치 보상 · 이번 등반에서 쓸 교대 능력을 하나 고르세요"
+		subtitle = "Awakening stone · Choose a swap ability" if en else "3층 보스의 각성석 · 교대 능력을 하나 고르세요"
 	g.centered(137, subtitle, 19, Color("c8bfdf"))
 	var focus: = 0
 	for i in offers.size():

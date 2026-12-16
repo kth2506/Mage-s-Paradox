@@ -843,6 +843,18 @@ func starting_spells(full_kit: bool, perks: Array, treasure: = -1, focus: = -1) 
 	result[0].power = mini(SPELL_POWER_CAP, result[0].power + rank46(23) + (forge.value(23, forge.rank_of(self, 23)) if 23 in perks else 0))
 	return result
 
+func set_start_magic(treasure: int, focus: int):
+	chest_ult = treasure if treasure in ACTIVE_ULTIMATES and replay_id < 0 and endless_mode else -1
+	chest_focus = focus if chest_ult >= 0 and focus in [0, 1, 2] else -1
+	tracked_recipe = chest_ult
+	var full_kit: bool = chest_ult >= 0 or (replay_id < 0 and meta.starter_kit_unlocked and meta.starter_kit_active)
+	run_slot_cap = 2 if perk(30) and not full_kit else MAX_SLOTS
+	spells.assign(starting_spells(full_kit, active_perks, chest_ult, chest_focus))
+	if perk(10): add_trait(spells[0], "effect", "Blast")
+	if perk(11): add_trait(spells[0], "effect", "Chain")
+	if perk(12): add_trait(spells[0], "effect", "Leech")
+	support_training[0] = spell_supports(spells[0]).size()
+
 func restart(start_endless: bool = false, start_at_islands: bool = false, start_at_spire: bool = false, start_at_dream: bool = false, start_high: int = 0, treasure: int = -1, focus: int = -1):
 	pending_cast_sounds = 0
 	next_cast_sound = 0
@@ -871,7 +883,7 @@ func restart(start_endless: bool = false, start_at_islands: bool = false, start_
 	endless_mode = start_endless
 	past_mage.begin_run(self)
 	run_difficulty = clampi(int(meta.climb_percent), 75, 200) / 100.0 if start_endless else 1.0
-	endless_round = 1
+	endless_round = 0 if start_region() > 0 and replay_id < 0 else 1
 	shop_stock.clear()
 	shop_purchases = 0
 	held_product = -1
@@ -882,9 +894,6 @@ func restart(start_endless: bool = false, start_at_islands: bool = false, start_
 	shop_rerolls = 0
 	altar.restart()
 	shop_receipt = ""
-	chest_ult = treasure if treasure in ACTIVE_ULTIMATES and replay_id < 0 and start_endless else -1
-	chest_focus = focus if chest_ult >= 0 and focus in [0, 1, 2] else -1
-	tracked_recipe = chest_ult
 	guidebook.show_all = false
 	ready_recipes_only = false
 	shop_gold_bonus = 0.0
@@ -911,8 +920,6 @@ func restart(start_endless: bool = false, start_at_islands: bool = false, start_
 	pickup_bonus = 0.0
 	active_perks = meta.equipped46.duplicate()
 	active_legacy_ranks = meta.legacy_ranks.duplicate()
-	var full_kit: bool = chest_ult >= 0 or (replay_id < 0 and meta.starter_kit_unlocked and meta.starter_kit_active)
-	run_slot_cap = 2 if perk(30) and not full_kit else MAX_SLOTS
 	shield_hp = 0.0
 	status_slow = 0.0
 	status_burn = 0.0
@@ -987,7 +994,7 @@ func restart(start_endless: bool = false, start_at_islands: bool = false, start_
 	rhythm.peak = 0
 	elite_kills = 0
 	loot_count = 0
-	spells.assign(starting_spells(full_kit, active_perks, chest_ult, chest_focus))
+	set_start_magic(treasure, focus)
 	max_hp += 5.0 * rank46(0)
 	damage_mult += 0.04 * rank46(1)
 	haste += 0.03 * rank46(2)
@@ -998,10 +1005,6 @@ func restart(start_endless: bool = false, start_at_islands: bool = false, start_
 	altar.vouchers += bonus(32)
 	damage_mult += rate(8)
 	haste += rate(9)
-	if perk(10): add_trait(spells[0], "effect", "Blast")
-	if perk(11): add_trait(spells[0], "effect", "Chain")
-	if perk(12): add_trait(spells[0], "effect", "Leech")
-	support_training[0] = spell_supports(spells[0]).size()
 	crit_chance += rate(14)
 	max_hp *= 1.0 + rate(17)
 	speed_mult += rate(18)
@@ -1040,7 +1043,7 @@ func restart(start_endless: bool = false, start_at_islands: bool = false, start_
 		enter_endless_round()
 		if not climb_save.restoring:
 			first_climb.begin(self)
-			clone_growth.milestone(self, tower_floor() - 1, true)
+			clone_growth.milestone(self, tower_floor(), true)
 		climb_save.capture(self)
 		return
 	enter_room()
@@ -1257,15 +1260,14 @@ func open_exit(position: Vector2):
 		save_meta()
 		announce83("30층 정복 · 달빛 군도 개방")
 	else:
-		announce83("포탈 개방")
+		if endless_mode and replay_id < 0 and cleared == 3 and clone_growth.cleared_floor < 3:
+			clone_growth.drop_stone(self, position)
+		else: announce83("포탈 개방")
 
 func enter_exit(climbed := false):
 	if not exit_open or player.distance_to(exit_position) > EXIT_REACH: return
 	if portal_guide.vault(self) and not climbed:
-		clone_growth.in_vault = true
-		clone_growth.vault.reset()
-		clone_growth.vault.climbing = true
-		state = "clone_growth"
+		clone_growth.milestone(self, tower_floor())
 		climb_save.capture(self)
 		return
 	exit_open = false
@@ -1292,7 +1294,6 @@ func enter_exit(climbed := false):
 		endless_round += 1
 		enter_endless_round(true)
 		inheritance.joining = replay_id < 0 and not inheritance.slots.is_empty()
-		clone_growth.milestone(self, tower_floor() - 1)
 		climb_save.capture(self)
 		return
 	if replay_id >= 0 or (stage == THEMES.size() - 1 and room == LAST_ZONE83):
@@ -1317,6 +1318,9 @@ func chest_retry_available() -> bool:
 
 func retry_result():
 	replay_id = -1
+	if start_region() > 0:
+		title_menu.first_spell.begin(self, start_region(), chest_ult, chest_focus)
+		return
 	retry_climb()
 	if chest_retry_available():
 		var index := ACTIVE_ULTIMATES.find(chest_ult)
@@ -1330,7 +1334,7 @@ func retry_climb():
 # on the combat curve without changing floor IDs, rewards or boss timing.
 func difficulty_round() -> int:
 	var region := start_region()
-	return endless_round + (3 + 3 * region if region > 0 else 0)
+	return maxi(1, endless_round) + (3 + 3 * region if region > 0 else 0)
 
 func tower_floor() -> int:
 	return endless_round + TOWER_SPAN * start_region()
@@ -2610,6 +2614,7 @@ func step(dt, combat_seconds: float = -1.0):
 			burst(player, 90, Color("e2e5ec"))
 		else: finish(false);return
 	if portal_opened: climb_save.capture(self)
+	if clone_growth.collect_stone(self, dt): return
 	if not first_climb.opening_step(self, dt): process_level_gain(false)
 	play_cast_sound()
 
@@ -5684,10 +5689,7 @@ func draw_dungeon_world():
 		elif item.kind == "exit":
 			upright98(exit_position, 0, boss_release.portal_scale(self))
 			feedback.portal(self)
-			if portal_guide.vault(self):
-				portal_guide.stairs(self)
-			else:
-				props.prop(self, "Portal", exit_position, at_portal())
+			props.prop(self, "Portal", exit_position, at_portal())
 			portal_guide.arch(self)
 			transform83(Vector2.ZERO)
 		elif item.kind == "past_mage":
@@ -5780,6 +5782,7 @@ func draw_dungeon_world():
 		if seal_locked and boss_body.has_area(): seal_view.draw_floor(self)
 	twin.rush.draw(self, twin)
 	if exit_open: portal_guide.flight(self)
+	clone_growth.draw_stone(self)
 	if clone_growth.gift >= 0: clone_growth.draw_gift(self)
 
 	if raise_mages:
@@ -6209,7 +6212,7 @@ func field_places() -> Array:
 		places.append([SERVICE_POINTS[i], title, kind])
 	if replay_id < 0: places.append([ULT_SHRINE_POSITION, "합성 제단", "Shrine"])
 	if has_region_device() and not gimmick_used83: places.append([gimmick_position83(), device_name(), "Device"])
-	if exit_open: places.append([exit_position, "분신 강화 제단 계단" if portal_guide.vault(self) else "다음 층 포탈", "Portal"])
+	if exit_open: places.append([exit_position, "분신 성소" if portal_guide.vault(self) else "다음 층 포탈", "Portal"])
 	return places
 
 func field_row(i: int) -> Rect2:
@@ -8021,8 +8024,9 @@ func draw_menu():
 		if show_score_parts or run_score > previous_best_score: centered(457, record_label, 17, Color("ffdfaa"))
 		cute_button(RESULT_STATS, "최종 빌드")
 		if chest:
-			cute_button(RESULT_CHEST, "Choose a chest" if en else "다른 상자 고르기")
-			cute_button(RESULT_RETRY, "Review last chest" if en else "이전 상자 다시 선택", true, true, "Enter")
+			var upper_start := start_region() > 0
+			cute_button(RESULT_CHEST, ("Change ultimate" if en else "궁극기 변경") if upper_start else ("Choose a chest" if en else "다른 상자 고르기"))
+			cute_button(RESULT_RETRY, ("Return to sanctuary" if en else "성소에서 다시 시작") if upper_start else ("Review last chest" if en else "이전 상자 다시 선택"), true, true, "Enter")
 			draw_fusion_icon(RESULT_RETRY.get_center() - Vector2(159, 0), chest_ult, 40)
 			cute_button(RESULT_EDIT, "마법 편성")
 			cute_button(RESULT_LOG, "등반 일지")

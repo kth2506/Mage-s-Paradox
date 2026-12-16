@@ -34,62 +34,24 @@ func run():
 		g.title_menu.selected = route
 		g.title_menu.confirm_until = Time.get_ticks_msec() + 4000
 		g.title_menu.new_run(g)
-		assert(g.state == "first_spell")
-		first.approach(route)
-		first.open(g)
-		for i in 120:
-			first.tick(g, 0.05)
-			if first.phase == first.WALK: first.open(g)
-			if g.state != "first_spell": break
+		if route == 0:
+			assert(g.state == "first_spell")
+			first.approach(0)
+			first.open(g)
+			for i in 120:
+				first.tick(g, 0.05)
+				if first.phase == first.WALK: first.open(g)
+				if g.state != "first_spell": break
+		else:
+			assert(g.state == "clone_growth" and g.clone_growth.vault.shortcut)
+			for i in route: press_key(g, KEY_TAB)
+			press_key(g, KEY_Q)
+			assert(g.chest_focus >= 0)
+			await check_sanctuary(g, 0)
 		assert(g.chest_ult == g.ACTIVE_ULTIMATES[route])
-		assert(g.tower_floor() == 1 + route * 30)
+		assert(g.tower_floor() == maxi(1, route * 30))
 		assert(g.difficulty_round() > previous)
 		previous = g.difficulty_round()
-		assert(g.clone_growth.pending == route)
-		for i in route:
-			var v = g.clone_growth.vault
-			assert(v.chest_room and v.tier(g) == (i + 1) * 30)
-			var pick := InputEventKey.new()
-			pick.pressed = true
-			pick.keycode = KEY_1
-			g.dispatch_input(pick)
-			assert(g.clone_growth.pending == route - i)
-			if route == 2:
-				if i == 0:
-					var legacy: Dictionary = g.climb_save.unpack(g)
-					legacy.clone_growth.in_vault = false
-					legacy.live["clone_growth.vault"].erase("chest_room")
-					g.meta.checkpoint = Marshalls.raw_to_base64(var_to_bytes(legacy))
-				var prior: Array = g.clone_growth.offers.duplicate()
-				g.climb_save.resume_run(g)
-				assert(v.chest_room and prior == g.clone_growth.offers)
-				g.queue_redraw()
-				await process_frame
-				await process_frame
-			pick.keycode = KEY_E
-			g.dispatch_input(pick)
-			for j in 25: v.tick(g, 0.05)
-			assert(v.climbing and not v.chest_room)
-			if route == 2:
-				g.climb_save.resume_run(g)
-				assert(v.climbing)
-			Input.action_press("ui_up")
-			for j in 31: v.tick(g, 0.05)
-			Input.action_release("ui_up")
-			assert(not v.climbing and not v.chest_room)
-			assert(g.tower_floor() == route * 30 + 1)
-			if route == 2:
-				g.climb_save.resume_run(g)
-				assert(not v.climbing and not v.chest_room and g.clone_growth.in_vault)
-				g.queue_redraw()
-				await process_frame
-				await process_frame
-			pick.keycode = KEY_1
-			g.dispatch_input(pick)
-			for j in 40:
-				v.tick(g, 0.05)
-				if g.clone_growth.pending != route - i: break
-			assert(g.clone_growth.pending == route - i - 1)
 		assert(g.state == "play")
 		for foe in g.enemies:
 			assert(is_equal_approx(foe.max, g.crowd.mob_health(g.tower_floor(), foe.type, foe.elite)))
@@ -97,10 +59,22 @@ func run():
 			if g.state != "play": break
 			g.step(1.0 / 30, 1.0 / 30)
 		assert(g.elapsed > 0)
+		if route == 2:
+			g.boss_cycle_elapsed = 60
+			g.update_room_spawns(0.03)
+			assert(g.tower_floor() == 60 and g.boss_spawned and g.enemies.back().boss)
+			g.enemies.clear()
+			g.boss_spawned = false
+			g.open_exit(g.player)
+			g.player = g.exit_position
+			g.enter_exit()
+			await check_sanctuary(g, 2)
+			assert(g.tower_floor() == 61 and g.clone_growth.ranks.size() == 2)
 		g.retry_result()
-		assert(g.state == "first_spell" and first.route == route)
-		first.start_climb(g)
-		assert(g.tower_floor() == 1 + route * 30)
+		assert(first.route == route)
+		if route > 0:
+			assert(g.state == "clone_growth" and g.chest_ult == g.ACTIVE_ULTIMATES[route])
+		else: assert(g.state == "first_spell")
 	await check_swaps(g)
 	g.restart(true)
 	assert(g.crowd.mob_health(1, "Rat", false) == 28)
@@ -125,68 +99,54 @@ func run():
 	for n in [3, 30, 60, 90, 120, 150, 180, 210]:
 		g.endless_round = n
 		g.enter_endless_round()
-		g.exit_position = g.player
-		g.exit_open = true
-		g.queue_redraw()
-		await process_frame
-		await process_frame
-		g.interact83()
 		if n == 3:
-			assert(g.tower_floor() == 4 and g.state == "clone_growth")
-			var growth = g.clone_growth
-			assert(growth.offers == [growth.TRAIL, growth.COLLAPSE, growth.FREEZE])
+			var c = g.clone_growth
+			g.open_exit(g.player)
+			assert(c.stone.is_finite() and g.state == "play")
+			g.climb_save.capture(g)
+			g.climb_save.resume_run(g)
+			g.state = "play"
+			assert(c.stone.is_finite() and not c.collect_stone(g, 1))
 			g.queue_redraw()
 			await process_frame
 			await process_frame
+			g.player = c.stone
+			g.step(0.03, 0.03)
+			assert(g.state == "clone_growth" and g.tower_floor() == 3)
 			g.climb_save.resume_run(g)
-			assert(g.state == "clone_growth" and growth.pending == 1)
-			growth.claim(g, 1)
-			assert(g.state == "play" and growth.ranks.has(growth.COLLAPSE))
-			growth.milestone(g, 3)
-			assert(growth.pending == 0)
-			g.climb_save.resume_run(g)
-			assert(g.state == "pause" and growth.ranks.has(growth.COLLAPSE))
+			assert(c.offers == [c.TRAIL, c.COLLAPSE, c.FREEZE])
+			press_key(g, KEY_2)
+			assert(g.state == "play" and c.ranks.has(c.COLLAPSE) and not c.stone.is_finite())
+			g.player = g.exit_position
+			g.interact83()
+			assert(g.state == "play" and g.tower_floor() == 4 and c.pending == 0)
+			g.restart(true)
+			g.endless_round = 3
+			g.enter_endless_round()
+			g.open_exit(g.player)
+			g.player = g.exit_position
+			g.interact83()
+			assert(g.state == "play" and g.tower_floor() == 4 and c.ranks.is_empty() and not c.stone.is_finite())
 			continue
-		var v = g.clone_growth.vault
-		assert(v.climbing and g.tower_floor() == n)
-		v.tick(g, 0.05)
-		assert(v.pos == v.START)
-		g.queue_redraw()
-		await process_frame
-		await process_frame
-		g.climb_save.resume_run(g)
-		assert(v.climbing and g.state == "clone_growth")
-		if n == 60:
-			var tap := InputEventScreenTouch.new()
-			tap.pressed = true
-			v.touch(g, tap, Vector2(640, 145))
-			tap.pressed = false
-			v.touch(g, tap, Vector2(640, 145))
-		else:
-			Input.action_press("ui_up")
-		for i in 40:
-			v.tick(g, 0.05)
-			if not v.climbing: break
-		Input.action_release("ui_up")
-		assert(not v.climbing and g.tower_floor() == n + 1)
-		assert(g.clone_growth.pending == 1 and g.clone_growth.offers.size() == 3)
-		var offers: Array = g.clone_growth.offers.duplicate()
-		g.climb_save.resume_run(g)
-		assert(g.clone_growth.offers == offers and not v.climbing)
-		g.queue_redraw()
-		await process_frame
-		await process_frame
-		var event := InputEventKey.new()
-		event.keycode = KEY_2
-		event.pressed = true
-		g.dispatch_input(event)
-		for i in 30:
-			v.tick(g, 0.05)
-			if g.state == "play": break
-		assert(g.state == "play" and g.clone_growth.pending == 0)
-		assert(g.clone_growth.ranks.has(offers[1]))
-		g.climb_save.resume_run(g)
-		assert(g.state == "pause" and g.clone_growth.offers.is_empty())
+		g.exit_position = g.player
+		g.exit_open = true
+		g.interact83()
+		await check_sanctuary(g, 1)
+		assert(g.tower_floor() == n + 1)
+	# A saved staircase from before the altar-first update has no choice yet.
+	g.restart(true)
+	g.endless_round = 30
+	g.enter_endless_round()
+	g.exit_open = true
+	g.exit_position = g.player
+	g.clone_growth.in_vault = true
+	g.clone_growth.vault.climbing = true
+	g.climb_save.capture(g)
+	var legacy: Dictionary = g.climb_save.unpack(g)
+	legacy.live["clone_growth.vault"].erase("reward")
+	g.meta.checkpoint = Marshalls.raw_to_base64(var_to_bytes(legacy))
+	g.climb_save.resume_run(g)
+	assert(g.clone_growth.pending == 1 and not g.clone_growth.vault.climbing and g.clone_growth.offers.size() == 3)
 	await check_golem(g)
 	check_evolutions(g)
 	await check_duel(g)
@@ -562,3 +522,46 @@ func check_lessons(g):
 		g.seal_locked = false
 		g.save_meta()
 		g.load_meta()
+
+func check_sanctuary(g, index: int):
+	var c = g.clone_growth
+	var v = c.vault
+	var floor_no: int = g.tower_floor()
+	var next: int = floor_no + int(g.exit_open)
+	var offers: Array = c.offers.duplicate()
+	assert(c.in_vault and c.pending == 1 and not v.climbing and offers.size() == 3)
+	g.climb_save.resume_run(g)
+	assert(g.state == "clone_growth" and offers == c.offers)
+	g.queue_redraw()
+	await process_frame
+	await process_frame
+	press_key(g, [KEY_1, KEY_2, KEY_3][index])
+	for i in 42: v.tick(g, 0.05)
+	assert(v.climbing and g.state == "clone_growth" and c.pending == 0)
+	var rank: int = c.ranks[offers[index]]
+	press_key(g, KEY_3)
+	assert(g.tower_floor() == floor_no and v.pos.y == v.BASE)
+	Input.action_press("ui_up")
+	for i in 9: v.tick(g, 0.05)
+	Input.action_release("ui_up")
+	var at: Vector2 = v.pos
+	assert(at.y < v.BASE and at.y > v.TOP)
+	g.climb_save.capture(g)
+	g.climb_save.resume_run(g)
+	assert(v.climbing and v.pos == at and v.selected == index)
+	g.queue_redraw()
+	await process_frame
+	await process_frame
+	if floor_no == 60:
+		var tap := InputEventScreenTouch.new()
+		tap.pressed = true
+		v.touch(g, tap, Vector2(640, 145))
+		tap.pressed = false
+		v.touch(g, tap, Vector2(640, 145))
+	else: Input.action_press("ui_up")
+	for i in 40:
+		v.tick(g, 0.05)
+		if not v.climbing: break
+	Input.action_release("ui_up")
+	assert(g.tower_floor() == next and g.state == "play" and not c.in_vault and not v.climbing)
+	assert(c.ranks[offers[index]] == rank)

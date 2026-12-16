@@ -39,8 +39,12 @@ var route := 0
 func start_climb(g, recipe := -1):
 	g.restart(true, route == 1, route == 2, route == 3, route if route >= 4 else 0, recipe, focus if recipe >= 0 else -1)
 
-func begin(g, start_route := 0):
+func begin(g, start_route := 0, recipe := -1, style := -1):
 	route = start_route
+	if route > 0:
+		var ult: int = recipe if recipe in g.ACTIVE_ULTIMATES else g.ACTIVE_ULTIMATES[0]
+		g.restart(true, route == 1, route == 2, route == 3, route if route >= 4 else 0, ult, style)
+		return
 	phase = BROWSE
 	tap_arrow = KEY_NONE
 	styles.clear()

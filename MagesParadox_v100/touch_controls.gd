@@ -55,7 +55,7 @@ func back(g):
 
 func interaction(g) -> String:
 	if g.at_portal():
-		if g.portal_guide.vault(g): return "Stairs" if g.options84.english else "계단"
+		if g.portal_guide.vault(g): return "Sanctuary" if g.options84.english else "성소"
 		return "포탈"
 	for i in g.services.size():
 		if g.services[i] != "" and g.player.distance_to(g.SERVICE_POINTS[i]) <= g.SERVICE_REACH:

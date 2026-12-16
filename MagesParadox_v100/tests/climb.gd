@@ -201,6 +201,7 @@ func run():
 	await check_skins(g)
 	await check_lessons(g)
 	await check_retry(g)
+	check_memory_lord(g)
 	print("PASS climb")
 	quit()
 
@@ -1369,3 +1370,82 @@ func check_memory_replay(g):
 	g.climb_save.resume_run(g)
 	assert(past.best_count == 1 and is_equal_approx(past.best_angle, Vector2(36, -24).angle()))
 	g.restart(true)
+
+func check_memory_lord(g):
+	var m = g.memory_lord
+	g.meta.lord = {}
+	g.meta.lord_paid = false
+	g.meta.endless_journal = [{"score": 9999, "floor": 70, "build": [[0, "Bolt", 8]]},
+		{"score": 400, "floor": 23, "skin": 2, "cross_angle": 0.64,
+		"build": [[0, "Bolt", 4], [2, "Field", 7], [4, "Orbit", 8], [5, "Bolt", 10]]}]
+	m.restore(g)
+	assert(g.meta.lord.total == 29 and g.meta.lord.skin == 2)
+	g.restart(true)
+	for i in 13: g.save_endless_summary()
+	assert(g.meta.endless_journal.size() == 12 and g.meta.lord.floor == 23)
+	assert(g.climb_save.capture(g))
+	var checkpoint: String = g.meta.checkpoint
+	var hp: float = g.hp
+	var shards: int = g.meta.shards
+	g.state = "title"
+	tap(g, KEY_M)
+	assert(g.state == "memory_lord" and m.mode == m.PREVIEW)
+	tap(g, KEY_ENTER)
+	assert(m.mode == m.CAST and m.danger(m.hero))
+	tap(g, KEY_ESCAPE)
+	g._process(0.05)
+	assert(m.paused and m.left == m.LIMIT)
+	click_box(g, m.START)
+	for i in 3:
+		while m.mode == m.CAST: m.tick(g, 0.05)
+		if m.mode == m.OPEN:
+			while m.mode == m.OPEN: m.tick(g, 0.05)
+	assert(m.mode == m.LOST and m.life == 0 and g.meta.shards == shards)
+	for run in 2:
+		click_box(g, m.START)
+		var old_axis := Vector2.ZERO
+		for step in 6:
+			assert(m.broken == step and m.active())
+			if step in [2, 5]:
+				assert(m.mode == m.SEAL)
+				if step == 5: assert(absf(old_axis.normalized().dot(m.axis.normalized())) < 0.001)
+				old_axis = m.axis
+				click_box(g, Rect2(m.CENTER - m.axis, Vector2.ZERO))
+				for i in 43: m.tick(g, 0.05)
+				click_box(g, m.PLACE)
+				click_box(g, Rect2(m.CENTER + m.axis, Vector2.ZERO))
+				for i in 21: m.tick(g, 0.05)
+			else:
+				assert(m.mode == m.CAST and m.attack.spell == g.meta.lord.build[m.turn-1])
+				assert(m.attack.areas.size() == m.attack.primary * (2 if step >= 3 else 1))
+				assert(m.danger(m.hero))
+				var safe := Vector2.INF
+				for j in 24:
+					var p: Vector2 = m.hero + Vector2.from_angle(j*TAU/24)*180
+					if m.FIELD.grow(-17).has_point(p) and not m.danger(p):
+						safe = p
+						break
+				assert(safe.is_finite())
+				click_box(g, Rect2(safe, Vector2.ZERO))
+				while m.mode == m.CAST: m.tick(g, 0.05)
+				assert(m.mode == m.OPEN and m.life == 3)
+				var aim: Vector2 = m.boss + m.clone.direction_to(m.boss)*100
+				click_box(g, Rect2(aim, Vector2.ZERO))
+				for i in 31: m.tick(g, 0.05)
+			assert(m.aligned())
+			tap(g, KEY_R)
+		assert(m.mode == m.WON and g.meta.lord.best_ms > 0)
+		assert(m.reward == (m.PRIZE if run == 0 else 0))
+		assert(g.meta.shards == shards + m.PRIZE and g.hp == hp and g.meta.checkpoint == checkpoint)
+	click_box(g, m.EXIT)
+	assert(g.state == "title")
+	var loaded: Dictionary = g.read_meta_snapshot(g.META_SAVE)
+	assert(loaded.lord_paid and loaded.lord.total == 29 and loaded.checkpoint == checkpoint)
+	click_box(g, m.ENTRY)
+	tap(g, KEY_ENTER)
+	m.left = 0.01
+	m.tick(g, 0.03)
+	assert(m.mode == m.LOST and m.life == 3)
+	tap(g, KEY_ESCAPE)
+	g.climb_save.resume_run(g)
+	assert(g.state == "pause" and g.hp == hp)

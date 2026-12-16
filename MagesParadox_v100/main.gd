@@ -109,7 +109,8 @@ var run_slot_cap = 4
 
 var first_climb: = preload("res://first_climb.gd").new()
 var skins := preload("res://skin_shop.gd").new()
-var meta: Dictionary = {"skins": [0], "skin": 0, "lessons": {}, "seen_cues": {}, "legacy_ranks": {}, "legacy_capacity": 0, "checkpoint": "", "royal_claims": {}, "high_best": [0, 0], "sky_crowned": false, "ink_crowned": false, "dream_best": 0, "counter_casts": {}, "counter_wins": {}, "counter_margin": {}, "counter_target": 0, "counter_patterns": {}, "charm_target": -1, "mission_claims": {}, "mission_bests": {}, "shop_pins": [], "spire_unlocked": false, "spire_best": 0, "dream_crowned": false, "tower_crowned": false, "archipelago_unlocked": false, "archipelago_best": 0, "climb_stamps": {}, "climb_pin": "", "climb_trail": -1, "climb_pal": -1, "seen_pals": 0, "seal_lesson_complete": false, "form_bests": {}, "reaction_bests": {}, "favorite_kit": {}, "climb_percent": 100, "twin_strikes": 0, "retired_stamps": 0, "mirror_medals": [], "mirror_charm": -1, "mirror_drills": {}, "mirror_unlocks": [], "endless_journal": [], "story_seen": [], "perks46": [], "equipped46": [], "migration46": false, "wins": 0, "hard_wins": 0, "used_ults": [], "highest_spell": 0, "low_hp_win": false, "four_element_win": false, "paradox_win": false, "shards": 0, "cores": 0, "ranks": [0, 0, 0, 0, 0, 0], "unlocked": [true, false, false, false], "start": 0, "perks": [true, false, false, false], "perk": 0, "best": 0, "runs": 0, "history": [], "endings": [], "endless_best_round": 0, "endless_best_score": 0, "endless_best_floor": 0, "sanctuary_gold": 0, "starter_kit_unlocked": false, "starter_kit_active": false, "starter_selection": [], "solo_attack_type": "", "kit_attack_types": ["", "", "", ""]}
+var memory_lord := preload("res://memory_lord.gd").new()
+var meta: Dictionary = {"lord": {}, "lord_paid": false, "skins": [0], "skin": 0, "lessons": {}, "seen_cues": {}, "legacy_ranks": {}, "legacy_capacity": 0, "checkpoint": "", "royal_claims": {}, "high_best": [0, 0], "sky_crowned": false, "ink_crowned": false, "dream_best": 0, "counter_casts": {}, "counter_wins": {}, "counter_margin": {}, "counter_target": 0, "counter_patterns": {}, "charm_target": -1, "mission_claims": {}, "mission_bests": {}, "shop_pins": [], "spire_unlocked": false, "spire_best": 0, "dream_crowned": false, "tower_crowned": false, "archipelago_unlocked": false, "archipelago_best": 0, "climb_stamps": {}, "climb_pin": "", "climb_trail": -1, "climb_pal": -1, "seen_pals": 0, "seal_lesson_complete": false, "form_bests": {}, "reaction_bests": {}, "favorite_kit": {}, "climb_percent": 100, "twin_strikes": 0, "retired_stamps": 0, "mirror_medals": [], "mirror_charm": -1, "mirror_drills": {}, "mirror_unlocks": [], "endless_journal": [], "story_seen": [], "perks46": [], "equipped46": [], "migration46": false, "wins": 0, "hard_wins": 0, "used_ults": [], "highest_spell": 0, "low_hp_win": false, "four_element_win": false, "paradox_win": false, "shards": 0, "cores": 0, "ranks": [0, 0, 0, 0, 0, 0], "unlocked": [true, false, false, false], "start": 0, "perks": [true, false, false, false], "perk": 0, "best": 0, "runs": 0, "history": [], "endings": [], "endless_best_round": 0, "endless_best_score": 0, "endless_best_floor": 0, "sanctuary_gold": 0, "starter_kit_unlocked": false, "starter_kit_active": false, "starter_selection": [], "solo_attack_type": "", "kit_attack_types": ["", "", "", ""]}
 var echo_record: Dictionary = {}
 var contracts: Array = []
 var archive_index = 0
@@ -702,6 +703,7 @@ func _notification(what):
 		return
 	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		swap_path.cancel_aim()
+		if state == "memory_lord" and memory_lord.active(): memory_lord.paused = true
 	if state == "memory_room" and past_mage.duel >= 0 and what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT]:
 		past_mage.room.paused = true
 	if not touch.enabled: return
@@ -1712,9 +1714,12 @@ func _process(dt):
 	var target_mix: = 0.0
 	if state == "play": target_mix = 1.0 if boss_spawned and not exit_open else 0.4
 	if state == "title": region_music.select(region_music.TITLE)
+	if state == "memory_lord" and memory_lord.active() and not memory_lord.paused: target_mix = 1.0
 	update_audio_focus(Time.get_ticks_msec())
 	region_music.update(dt, target_mix)
-	if state == "memory_room":
+	if state == "memory_lord":
+		memory_lord.tick(self, minf(dt, 0.05))
+	elif state == "memory_room":
 		past_mage.room.tick(self, minf(dt, 0.05))
 	elif state == "first_spell":
 		title_menu.first_spell.tick(self, minf(dt, 0.05))
@@ -1772,6 +1777,9 @@ func _unhandled_input(event):
 		dispatch_input(event)
 
 func dispatch_input(event):
+	if state == "memory_lord":
+		memory_lord.handle(self, event)
+		return
 	if state == "shortcut_fee":
 		title_menu.fee_input(self, event)
 		return
@@ -4424,6 +4432,7 @@ func save_endless_summary(won: = false):
 		"healed": total_healed, "absorbed": total_absorbed, "gold": total_gold, "buys": shop_purchases,
 		"rerolls": shop_rerolls, "swaps": swap_casts, "hits": swap_hits, "bursts": echo_bursts, "best_line": echo_best_line, "ults": ult_uses,
 		"harmonies": past_mage.harmonies, "past_casts": past_mage.casts - past_mage.legacy_casts, "clean_counters": mirror.clean_kills.size(), "counter_timing": mirror.closest_timing, "counters": mirror.count, "counter_range": roundi(mirror.best_distance), "pincers": collection.counts.get("pincers", 0), "pair": top_pair, "uses": pair_uses.get(top_pair, 0), "build": icons})
+	if replay_id < 0: memory_lord.consider(self, logbook[0])
 	if logbook.size() > 12: logbook.resize(12)
 
 func journal_floor(record: Dictionary) -> int:
@@ -4882,7 +4891,7 @@ func project_ground(point: Vector2) -> Vector2:
 	return point + dungeon_camera_offset()
 
 func update_dungeon_lighting(dt: float = 0.0):
-	var show_ground: bool = state not in ["shortcut_fee", "memory_room", "merchant_book", "skins", "upgrade_guides", "journal", "field_map", "worldmap86", "settings84", "lore", "story", "reforge_slot", "reforge_element", "reforge_shape", "reforge_recipe", "reforge_confirm", "general_change", "grimoire", "title", "meta", "loadout", "archive", "dead", "win"]
+	var show_ground: bool = state not in ["shortcut_fee", "memory_lord", "memory_room", "merchant_book", "skins", "upgrade_guides", "journal", "field_map", "worldmap86", "settings84", "lore", "story", "reforge_slot", "reforge_element", "reforge_shape", "reforge_recipe", "reforge_confirm", "general_change", "grimoire", "title", "meta", "loadout", "archive", "dead", "win"]
 	dungeon_backdrop.visible = show_ground
 	var in_opening_room: = is_intro_cellblock()
 	var zoom: = 0.94 if in_opening_room else TOP_DOWN_ZOOM
@@ -5891,6 +5900,10 @@ func draw_screen():
 	if state == "shortcut_fee":
 		draw_offset83 = Vector2.ZERO
 		title_menu.draw_fee(self)
+		return
+	if state == "memory_lord":
+		draw_offset83 = Vector2.ZERO
+		memory_lord.View.draw(self, memory_lord)
 		return
 	if state == "memory_room":
 		draw_offset83 = Vector2.ZERO
@@ -7804,6 +7817,7 @@ func load_meta():
 	if meta.tower_crowned: meta.spire_unlocked = true
 	if meta.spire_unlocked: meta.archipelago_unlocked = true
 	if not meta.endless_journal is Array: meta.endless_journal = []
+	memory_lord.restore(self)
 	meta.climb_percent = clampi(int(meta.climb_percent), 75, 200) if typeof(meta.climb_percent) in [TYPE_INT, TYPE_FLOAT] else 100
 	for entry in meta.endless_journal:
 		if entry is Dictionary and entry.get("build") is Array:

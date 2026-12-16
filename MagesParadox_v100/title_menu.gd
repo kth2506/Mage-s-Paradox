@@ -229,6 +229,12 @@ func handle(g, event) -> bool:
 		dragging = false
 		route_down = Vector2.INF
 		return false
+	if not g.meta.lord.is_empty():
+		var hotkey: bool = event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_M
+		var clicked: bool = event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and g.memory_lord.ENTRY.has_point(g.make_input_local(event).position)
+		if hotkey or clicked:
+			g.memory_lord.enter(g)
+			return true
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_P:
 		g.collection.open_friends(g)
 		return true
@@ -463,6 +469,10 @@ func draw_friend(g):
 func draw(g):
 	g.draw_texture_rect(g.TITLE_SCENE_ART, Rect2(0, 0, g.W, g.H), false)
 	draw_friend(g)
+	if not g.meta.lord.is_empty():
+		var label := "Lord of Memories" if g.options84.english else "기억의 지배자"
+		g.cute_button(g.memory_lord.ENTRY, label + ("" if g.touch.enabled else "   M"))
+		g.MoonUI.glint(g, g.memory_lord.ENTRY.position + Vector2(28, 32), 10, g.MOON_GOLD)
 	for i in range(15):
 		var p: = Vector2(150 + (i * 103) % 378, 175 + (i * 67) % 304)
 		var pulse: = 0.5 + 0.5 * sin(g.anim_time * 2.4 + i * 1.3)

@@ -72,7 +72,9 @@ func layout(g, reset: bool):
 			rows.append([t.STRIP])
 			rows.append([t.TRACK])
 			rows.append([t.resume_box(), t.NEW] if g.climb_save.floor_no > 0 else [t.START])
-			rows.append([t.BUILD, t.LEGACIES, t.UPGRADES, g.collection.ENTRY])
+			var actions := [t.BUILD, t.LEGACIES, t.UPGRADES, g.collection.ENTRY]
+			if not g.meta.lord.is_empty(): actions.push_front(g.memory_lord.ENTRY)
+			rows.append(actions)
 			start.y = 3
 		"shortcut_fee":
 			var routes := []

@@ -148,6 +148,7 @@ func draw_boss(g, e):
 	var unit: float = (9.0 if final else 8.0) * (1.0 + 0.05 * phase)
 	var bob: = absf(sin(g.anim_time * (3 + id * 0.4))) * 7
 	var foot: Vector2 = e.p - Vector2(0, bob + 65 * (1 - entry) + (10 if e.get("major_casting", false) else 0))
+	foot += attack_offset(g, e, attack_pose(g, e))
 	var mid: = foot - Vector2(0, unit * 9)
 	if final and key != 4:
 		for i in range(8 + phase * 4):

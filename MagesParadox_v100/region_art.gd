@@ -135,7 +135,7 @@ func frame(g, focus: Vector2, anchor: Vector2, zoom: float) -> Vector2:
 	return focus
 
 func entrance(g, enemy: Dictionary):
-	if not entering(g) or not g.options84.skill_fx or enemy.get("major_casting", false): return
+	if not entering(g) or not g.options84.skill_fx or enemy.get("major_casting", false) or enemy.get("attack_release", 0.0) > 0: return
 	var zone := route(g.tower_floor())
 	var accent: Color = ACCENTS[zone]
 	var d = g.draw_target

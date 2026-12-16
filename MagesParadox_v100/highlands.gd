@@ -29,7 +29,12 @@ func profile(i: int) -> Array:
 	return [row[2 + i % 2], "sky%d" % i, TYPES[i / 2 % 4] if i % 2 == 0 else RANGED[i / 2 % 4], row[9], row[10], row[11]]
 
 
-func sprite(k: int, kind: = 0) -> ImageTexture:
+func sprite(k: int, kind: = 0, phase := 0) -> ImageTexture:
+	if kind == 0:
+		var pose_key := 100 + k * 6 + phase
+		if not cache.has(pose_key):
+			cache[pose_key] = preload("res://upper_portraits.gd").new().paint(k, phase, Color(DATA[k][9]), Color(DATA[k][10]))
+		return cache[pose_key]
 	var key: = k * 3 + kind
 	if cache.has(key): return cache[key]
 	var art: = Image.create_empty(25, 25, false, Image.FORMAT_RGBA8)
@@ -108,85 +113,10 @@ func creature(art: Image, k: int, kind: int, body: Color, gold: Color, dark: Col
 		art.fill_rect(Rect2i(11 + s * 5, 15, 2, 1), Color("f18b92"))
 		art.fill_rect(Rect2i(11 + s * 4, 18, 3, 2), gold)
 	art.fill_rect(Rect2i(11, 15, 3, 1), gold)
-	if kind == 0:
-		for j in range(-4, 5):
-			var h: = 5 - absi(j) % 4 if k % 10 == 9 else 2 + int(absi(j) == k % 4) * 2
-			art.fill_rect(Rect2i(12 + j, 7 - h, 1, h + 1), gold if k % 10 == 9 else dark)
-		art.fill_rect(Rect2i(11, 5, 3, 3), cream)
-		art.set_pixel(12, 6, body)
-		if k in [1, 6, 12, 18]:
-			for j in 9: art.fill_rect(Rect2i(8 + j, 1 + absi(j - 4) / 2, 1, 2), gold)
-		if k in [2, 9, 11, 13]: art.fill_rect(Rect2i(10, 15, 5, 2), gold)
-		if k in [10, 15, 17]:
-			for j in 5: art.fill_rect(Rect2i(5 + 3 * j, 19, 2, 3 + j % 2), body)
 	traits(art, k, kind, body, gold, dark, cream, ink)
 
 
-const GRIFFIN: = [
-".............",
-"........g...g",
-"w.......gg.gg",
-"ww......ggggg",
-"waw.....gggwg",
-"awwa...wggggg",
-"bawwa..wwwwww",
-".bwawa.wwwwww",
-"wwbawawwwaaww",
-".wwbawwwwwbba",
-".aawbawwwwkkw",
-"..wwbawwwwkkg",
-"....abwawwwgg",
-"...wwabwwwwbg",
-"....wwawwwwaa",
-"......bbawwwa",
-".....bbaagggg",
-".....baaaagwg",
-"......baaaaga",
-".......bbbaaa",
-".......gggbbb",
-"......ggggg..",
-"......wgwgw..",
-"............."]
-const SPHINX: = [
-".............",
-".....g......g",
-".....gg....gw",
-".....gag...gg",
-".....gbaggggg",
-"....ggggggggg",
-"...gaaaagawwg",
-"..gaabbbggggg",
-"..ggggabbbbbb",
-"..gaabgkkkkkk",
-"..gggabkkwwkk",
-"...gaabkkkgkk",
-"...gggabkkgkk",
-"...gaabbkkkag",
-"..gggaabbkkkg",
-"..gaaaabbbbbb",
-".gggggabggggg",
-".gaaaaabagwag",
-".gggggbbagggw",
-".gaabbbbaaggg",
-"..ggggaabbbaa",
-"..gaaaagbbbbb",
-"..ggggggggggg",
-"..gwgwggbbbbb"]
-func monarch(art: Image, k: int, body: Color, gold: Color, dark: Color, cream: Color, ink: Color):
-	art.fill(Color.TRANSPARENT)
-	var half: Array = GRIFFIN if k == 9 else SPHINX
-	var palette: = {"a": body, "b": dark, "k": ink, "g": gold, "w": cream}
-	for y in half.size():
-		for x in half[y].length():
-			var token: String = half[y][x]
-			if token == ".": continue
-			art.set_pixel(x, y, palette[token])
-			art.set_pixel(24 - x, y, palette[token])
-
 func traits(art: Image, k: int, kind: int, body: Color, gold: Color, dark: Color, cream: Color, ink: Color):
-	if kind == 0 and k % 10 == 9:
-		monarch(art, k, body, gold, dark, cream, ink)
-		return
 	for sign_x in [-1, 1]:
 		var x: int = 12 + sign_x * 8
 		match k:

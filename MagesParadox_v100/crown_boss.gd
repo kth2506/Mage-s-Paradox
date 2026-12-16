@@ -341,6 +341,42 @@ func texture(i: int) -> Texture2D:
 func stamp(g, i: int, p: Vector2, size: float, alpha: float):
 	g.draw_target.draw_texture_rect(texture(i), Rect2((p - Vector2.ONE * size / 2).round(), Vector2.ONE * size), false, Color(1, 1, 1, alpha))
 
+const Pose := preload("res://upper_portraits.gd")
+
+# Read the same clocks as the combat simulation. An active hit takes priority
+# over later warning marks during staggered attacks.
+func attack_pose(g, e: Dictionary) -> int:
+	if g.seal_locked or g.boss_exposure > 0 or g.phase_guard > 0 or e.get("dive_stun", false):
+		return Pose.REST
+	if e.get("major_casting", false):
+		var remaining := INF
+		var age := INF
+		for mark in g.boss_counter_regions:
+			if mark.active:
+				age = minf(age, mark.art_span - mark.duration)
+			elif mark.duration > 0:
+				remaining = minf(remaining, mark.warning)
+		if age < 0.14: return Pose.STRIKE
+		if age < 0.24: return Pose.RETURN
+		if remaining < 0.28: return Pose.HOLD
+		if remaining < INF: return Pose.PREPARE
+		return Pose.REST
+	var release: float = e.get("attack_release", 0.0)
+	if release > 0: return Pose.STRIKE if release > 0.10 else Pose.RETURN
+	if g.boss_clock > 0 and g.boss_clock <= 0.43 and g.boss_clock <= e.get("major_clock", INF):
+		return Pose.HOLD if g.boss_clock <= 0.18 else Pose.PREPARE
+	return Pose.BREATHE if sin(g.anim_time * 4.0) > 0.45 else Pose.REST
+
+func attack_offset(g, e: Dictionary, pose_id: int) -> Vector2:
+	if not g.options84.skill_fx: return Vector2.ZERO
+	var dir: Vector2 = e.p.direction_to(g.player)
+	if pose_id in [Pose.PREPARE, Pose.HOLD]:
+		return -dir * (8 if pose_id == Pose.HOLD else 4)
+	if pose_id in [Pose.STRIKE, Pose.RETURN]:
+		if not e.get("major_casting", false): dir = e.get("attack_aim", dir)
+		return dir * (9 if pose_id == Pose.STRIKE else 3)
+	return Vector2.ZERO
+
 func draw_boss(g, e):
 	var lift: = absf(sin(g.anim_time * (3 + id))) * 5
 	var pixel: = 11.0 if hard else 10.0
@@ -348,7 +384,7 @@ func draw_boss(g, e):
 	var d = g.draw_target
 	var c: = Color(INK[id])
 	if g.options84.glow: d.draw_texture_rect(g.GLOW_ART, Rect2(p - Vector2(90, 90), Vector2(180, 180)), false, Color(c, 0.45))
-	if e.get("major_casting", false): p.y -= 8
+	p += attack_offset(g, e, attack_pose(g, e))
 	g.boss_release.paint(g, texture(id), Rect2((p - Vector2.ONE * 8 * pixel).round(), Vector2.ONE * 16 * pixel), e.p, Color.WHITE)
 	if hard:
 		for j in range(3):

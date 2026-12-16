@@ -55,10 +55,13 @@ func draw_boss(g, e):
 	var d = g.draw_target
 	var size: float = (186 if final else 147) + g.boss_phase * 7
 	var rise: float = sin(g.anim_time * (2.8 + 0.12 * (k % 5))) * 6 + 10
-	if e.get("major_casting", false): rise += 13
+	var pose_id := attack_pose(g, e)
+	if pose_id == Pose.HOLD: rise += 4
+	if pose_id == Pose.STRIKE: rise -= 4
 	var diving: = dives.live(g)
 	if diving: rise = dives.art.lift(dives, g.boss_counter_regions[0])
 	var p: Vector2 = e.p - Vector2(0, size * 0.43 + rise)
+	if not diving: p += attack_offset(g, e, pose_id)
 	var gold: = Color(BOOK.DATA[k][10])
 	d.draw_texture_rect(g.SOFT81, Rect2(e.p - Vector2(74, 14), Vector2(148, 28)), false, Color(0, 0, 0, 0.7))
 	if diving: dives.art.trail(g, g.boss_counter_regions[0], size, gold)
@@ -70,7 +73,7 @@ func draw_boss(g, e):
 			var orb: = p + v * size * 0.56
 			d.draw_rect(Rect2(orb - Vector2(4, 4), Vector2(8, 8)), gold)
 			if final: d.draw_line(orb, orb + v * 13, gold, 3)
-	g.boss_release.paint(g, art.sprite(k), Rect2(p - Vector2.ONE * size / 2, Vector2.ONE * size), e.p, Color("ffa6ad") if e.get("flash", 0) > 0 else Color.WHITE, 12)
+	g.boss_release.paint(g, art.sprite(k, 0, pose_id), Rect2(p - Vector2.ONE * size / 2, Vector2.ONE * size), e.p, Color("ffa6ad") if e.get("flash", 0) > 0 else Color.WHITE, 12)
 
 const FLIGHT_LIFE: = 3.5
 const MAX_SPEED_SCALE: = 1.62

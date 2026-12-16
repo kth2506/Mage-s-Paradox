@@ -8926,7 +8926,7 @@ func draw_boss_hud():
 		var el: int = upper.element() if crown == upper else sovereign.element() if crown == sovereign else crown.ELEMENT[crown.id] if crown.id >= 0 else archipelago.ELEMENT[island_region] if island_region >= 0 else mirror.REGION_ELEMENT[stage]
 		if mirror.feedback_time > 0 and not seal_locked and mirror.feedback != "봉인 해제": el = mirror.element
 		if mirror.feedback_time <= 0 and not boss_counter_regions.is_empty(): el = int(boss_counter_regions[0].element)
-		if region_art.entering(self) and not e.get("major_casting", false):
+		if region_art.entering(self) and not e.get("major_casting", false) and e.get("attack_release", 0.0) <= 0:
 			accent = region_art.ACCENTS[region_art.route(tower_floor())]
 		CombatHUD.boss(self, title, el, thresholds, health, percent, accent)
 		if cues.teaching(self):

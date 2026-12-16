@@ -193,6 +193,7 @@ func run():
 	await check_sequences(g)
 	await check_summits(g)
 	check_region_art(g)
+	check_upper_poses(g)
 	await check_duel(g)
 	await check_skins(g)
 	await check_lessons(g)
@@ -1142,3 +1143,45 @@ func check_region_art(g):
 		g.seal_locked = false
 		g.elapsed += art.DURATION + 0.01
 		assert(not art.entering(g))
+
+func check_upper_poses(g):
+	var upper = g.upper
+	var portraits := {}
+	for k in 20:
+		for frame in 6:
+			var tex: Texture2D = upper.art.sprite(k, 0, frame)
+			assert(tex.get_size() == Vector2(48, 48) and tex == upper.art.sprite(k, 0, frame))
+			var pixels := tex.get_image().get_data()
+			if frame == upper.Pose.REST:
+				assert(not portraits.has(hash(pixels)))
+				portraits[hash(pixels)] = true
+			if frame == upper.Pose.STRIKE:
+				assert(pixels != upper.art.sprite(k, 0, upper.Pose.HOLD).get_image().get_data())
+		g.restart(true)
+		g.endless_round = 123 + 3*k
+		g.enter_endless_round()
+		g.enemies.clear()
+		g.boss_cycle_elapsed = 60
+		g.update_room_spawns(0.01)
+		var e: Dictionary = g.enemies.back()
+		assert(g.crown == upper and upper.k == k)
+		g.phase_guard = 0
+		g.shield_hp = 5000
+		e.major_clock = 10
+		g.boss_clock = 0.4
+		assert(upper.attack_pose(g, e) == upper.Pose.PREPARE)
+		g.boss_clock = 0.01
+		assert(upper.attack_pose(g, e) == upper.Pose.HOLD)
+		g.step(0.02, 0.02)
+		assert(upper.attack_pose(g, e) == upper.Pose.STRIKE)
+		assert(g.shots.any(func(shot): return shot.hostile))
+		e.attack_release = 0.06
+		assert(upper.attack_pose(g, e) == upper.Pose.RETURN)
+		upper.signature(g, e)
+		var mark: Dictionary = g.boss_counter_regions[0]
+		mark.warning = 0.14
+		assert(upper.attack_pose(g, e) == upper.Pose.HOLD)
+		mark.active = true
+		assert(upper.attack_pose(g, e) == upper.Pose.STRIKE)
+		g.seal_locked = true
+		assert(upper.attack_pose(g, e) == upper.Pose.REST)

@@ -10,7 +10,7 @@ func texture(id: int, frame: int) -> ImageTexture:
 		paint(im, id, frame)
 		for y in 43:
 			for x in 24: im.set_pixel(48 - x, y, im.get_pixel(x, y))
-		cache[key] = outlined(im)
+		cache[key] = outlined(preload("res://keeper_details.gd").new().decorate(im, detail_kind(id), frame))
 	return cache[key]
 
 
@@ -29,3 +29,6 @@ func eyes(im: Image, x: int, y: int, frame: int):
 
 func paint(_image: Image, _id: int, _frame: int):
 	pass
+
+func detail_kind(id: int) -> int:
+	return 5 + id if id < 10 else 9 + id

@@ -124,6 +124,10 @@ func entering(g) -> bool:
 func frame(g, focus: Vector2, anchor: Vector2, zoom: float) -> Vector2:
 	if not g.endless_mode or not g.boss_spawned or g.seal_locked or g.boss_exposure > 0 or g.swap_path.aiming: return focus
 	var age: float = g.elapsed - g.boss_start_time
+	# Keep the tall final portraits below the health bar even after the entrance.
+	if g.crown == g.sovereign and g.sovereign.final and g.boss_release.falling <= 0:
+		var clearance: float = g.boss_release.clearance(g, anchor.y, zoom, 108.0)
+		if clearance > 0: focus.y = minf(focus.y, g.player.y - clearance)
 	if age > 2.0: return focus
 	for e in g.enemies:
 		if not e.boss or e.hp <= 0: continue

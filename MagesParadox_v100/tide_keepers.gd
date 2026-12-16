@@ -51,7 +51,7 @@ func texture(id: int, frame: int) -> ImageTexture:
 		elif id == MOTH: moth(im, frame)
 		elif id == PONY: pony(im, frame)
 		else: newt(im, frame)
-		cache[key] = outlined(im)
+		cache[key] = outlined(preload("res://keeper_details.gd").new().decorate(im, 5 + id, frame))
 	return cache[key]
 
 

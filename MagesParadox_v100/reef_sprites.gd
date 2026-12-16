@@ -79,3 +79,6 @@ func angler(im: Image, f: int, l: int):
 	half(im, y + 18 + drop, ["tyxwxxxwxxwxx", "tywwwxwwwxwww", "tywwwwwwwwwww", "ofyyyyyyyyyy", "oofffffffff", "tttooooooo", "ttttttttt"])
 	half(im, y - 6, ["tt", "to", "to", "to", "to", "tt", "tt"])
 	pearl(im, 21, y - 9)
+
+func detail_kind(id: int) -> int:
+	return 9 if id == JELLY else 10 + id

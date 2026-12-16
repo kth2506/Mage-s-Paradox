@@ -194,6 +194,7 @@ func run():
 	await check_summits(g)
 	check_region_art(g)
 	check_upper_poses(g)
+	check_lower_poses(g)
 	await check_duel(g)
 	await check_skins(g)
 	await check_lessons(g)
@@ -1134,6 +1135,12 @@ func check_region_art(g):
 		var focus: Vector2 = art.frame(g, g.player, g.TOP_DOWN_FRAME_CENTER, g.TOP_DOWN_ZOOM)
 		var screen: Vector2 = g.TOP_DOWN_FRAME_CENTER + (boss.p - focus) * g.TOP_DOWN_ZOOM
 		assert(screen.y >= 220 and boss.p == origin)
+		if n in [30, 60, 90, 120]:
+			g.boss_start_time -= 3
+			var settled: Vector2 = art.frame(g, g.player, g.TOP_DOWN_FRAME_CENTER, g.TOP_DOWN_ZOOM)
+			var feet: Vector2 = g.TOP_DOWN_FRAME_CENTER + (origin - settled) * g.TOP_DOWN_ZOOM
+			assert(feet.y - 222 * g.TOP_DOWN_ZOOM >= 90 and boss.p == origin)
+			g.boss_start_time += 3
 		var clock: float = g.boss_clock
 		g.boss_clock = 0.4
 		assert(not art.entering(g))
@@ -1185,3 +1192,47 @@ func check_upper_poses(g):
 		assert(upper.attack_pose(g, e) == upper.Pose.STRIKE)
 		g.seal_locked = true
 		assert(upper.attack_pose(g, e) == upper.Pose.REST)
+
+func lower_frame(g, n: int, hit: bool) -> Texture2D:
+	var frame := 3 if hit else 2
+	var pose: int = g.crown.Pose.STRIKE if hit else g.crown.Pose.HOLD
+	if n <= 15: return g.moon_guardians.texture(g.stage, frame)
+	if g.crown.id < 0: return g.archipelago.keepers.texture(g.island_region, frame)
+	if g.crown == g.dream_boss: return g.crown.texture(g.crown.id, pose)
+	var k: int = g.sovereign.key
+	if k in [5, 6, 7, 8]: return g.sovereign.reef.texture(k, frame)
+	if k in [10, 11, 12, 13]: return g.sovereign.clocks.texture(k, frame)
+	return g.sovereign.portrait(0, k, false, pose)
+
+func check_lower_poses(g):
+	var seen := {}
+	for n in range(3, 121, 3):
+		g.restart(true)
+		g.endless_round = n
+		g.enter_endless_round()
+		g.enemies.clear()
+		g.boss_cycle_elapsed = 60
+		g.update_room_spawns(0.01)
+		var e: Dictionary = g.enemies.back()
+		var hold := lower_frame(g, n, false)
+		var hit := lower_frame(g, n, true)
+		assert(hit == lower_frame(g, n, true))
+		var pixels := hit.get_image().get_data()
+		assert(pixels != hold.get_image().get_data() and not seen.has(hash(pixels)), str(n))
+		seen[hash(pixels)] = true
+		g.phase_guard = 0
+		g.shield_hp = 5000
+		e.major_clock = 10
+		g.boss_clock = 0.01
+		assert(g.crown.sheet_pose(g, e, 0) == 2)
+		g.step(0.02, 0.02)
+		if n == 3:
+			assert(e.attack_windup > 0)
+			for i in 80:
+				if e.attack_windup <= 0: break
+				g.step(0.02, 0.02)
+		assert(e.attack_release > 0 and g.crown.sheet_pose(g, e, 0) == 3, str(n))
+		e.attack_release = 0.06
+		assert(g.crown.sheet_pose(g, e, 0) == 1)
+		g.seal_locked = true
+		assert(g.crown.sheet_pose(g, e, 4) == 4)

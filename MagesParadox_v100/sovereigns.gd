@@ -27,34 +27,6 @@ const PALETTE: = [
 	["ecbb73", "cbfff1"], ["985767", "ff9c54"], ["7160aa", "ffe171"], ["38aa99", "d3ff6d"], ["3f79ae", "ffce60"],
 	["e07852", "ffda84"], ["e65f89", "7ef6ff"], ["da85bc", "fff5a0"], ["77c0ee", "d9fcff"], ["9865df", "ffe193"]]
 
-const ART: = [
-	"..aaaa....w .ahhhha.y.y ahpppph.owy ahprrphayyy ahprppaayzg aapaaaahhhh .aaaahhhhha ..aaahhaaaa ..aakwkaaaw ..aakkkawww .bappawwwrk .bawwwwwkkw ..bwwwwwwww .rrbayyyyzy .rrawawwwww rrrbpawwwww .oobaaawwww ..oobbbbbaa ..pppaaoooo",
-	"....ggggwgg ...glvvvvvl ..glvaazaaa ..gvazttbta ..gvazbtmwb ..gvpaztbta ..ggvvaazaa ....vvvvvvl .y..gkkkkkk .gl.gkkwwkk bgv.gkkmmkk tgp.gkkmmkk .gp.gkkkkkk .b..ggvvvvl ..ygvvazzza .glvvaazbza .gpbaavztza ..tpbbaztza ....ttggggg ......ttt",
-	"..........g .....g...ga ....gg..ggy ...ghggargw ..rahhaaaaa ..ahhhahaag .bahwwwaaaa .bawkkwwhhh .bawkkwhaaa .rpaawhaaka .bpphahaaah .brwwwwwwww ..rrwzzrzzr ..brgwwwwww .raaabrgggg .wwrbaawwww ..brbaawggg .bbaaaowwww .aahhaobbbb .wwwhaao...",
-	".....l..... .....lv..ll ....llvlvgw ...llvllggg ..llvvvhlll ..lvvhhbbba ..vhhbaaaaa ..vhbawwaaa .lvhaawwaaa .avhappaaaa ..atthhhaaa ...ttpprggg ..mlvrrpgwg .mwlvvormmm .tllvvblwmt ..tlvvmwwtm ..tvblmlmml ..tlvhblvlm .ltlllvvblv ..ttltlt.tl ....t.....t",
-	"..........w ...g.....wg ..wg....wgg ..ggg..wggy ..gagggggym ...agwaaggy ...zzzzzzzg ..lvvvaaaaa ..vaakkkkkk ..abkkkwwkk ..abkkkyykk ..bakppkkkk .wwwwvkkkkk wlwlwwwwggg lllwlllgwgg ..gabblgwkk ..vhhabgagk ..vvaabzgak .vaagaybbgg .aggzzgggga ..bbbbb...b",
-	"..ooo ..oaaooo ...oaaaaa ..oaaawwa .oaaawkkw .oappwwww .oawwwwkk ..obwwwww ..oaaayyy .oaawyyww ..obayyyy ...obbbba ...ooo..o",
-	".y...y ..yy.y ..yyyy..y ...oyyyyy .oooaaaaa oaaayyyyb oayabbkkw obyabkkky .oooaaaab oyyaoyyyy oaaaoabyy obbboaaay ..oobbbbb .oaaaoooo",
-	".....y ....yyoo ...oaaaa ..oawyaaa .oawaaaaa oaawaaaww oaaaawkkw oayppawww .oyyyyyyy ..obaaaba ..oa.aa.o .oa..ob.a .ob..oa.b ..o...o",
-	".......yy ......yww ......yyy .......ob ..oooaabb .oaaaayaa oaaaywwaa obaaawkkw .obbbbaaa .owkwkwkw .okkkkkkk ..owkwkwk ...obbbbb",
-	"........y ...y...yyy ...yy.yyyy ...oyyyyyy ....oooooo ..ooawwwaa .oaawaaaaa oaaaaaaaaa oaaaywwaaa oaaaakkwaa obappaaaaa .obaaawwww yaobwwwwyy ayybwwyyyy baayyyyyww .oobwwwwww ...obbbbbb .....ooooo",
-	"o oy owy owwyo owyyaoooo .oaaaaaay .oaawwwaa .oawkkaaw .oappawww ..oaawwwk ...oyyyyy .oaobawyw .obobayyy ..ooobbbb ...oaaaoo",
-	"...yyy ...oyao ..oaaaaoo .oaaaaaaa oyyaayyyy oyyoywwww .oobyykky ...obbbba ..obbbwwp .oaaawwwp owwoaaaya owwoabbby .oobbbbbb",
-	"oo..y oao.yy oaaoyyooo obaayyyya .oaywwwwy .oywwkkwy .oywwkkwy .oaywwwwy ..oaabbby .oaabwwww .obabwywy ..obbawww ...oyyooo",
-	".y......o .oy....oa ..oy..oaa ...oyaaaa y...oayya yy..oawww oyy..oakk .oyyoaaab ..oyyoaay ...oyoaby ..oyoaaab .oy.oaoba ..o.o..ob",
-	"..y.....yy .ywy...yww yykyy..yyy .yyy..oyay oaaaoyyaay oayaoaayyy obyboabooo .oaoaoyaaa yayooaywwa yyboaaykkw byaoaaawwy .obaobbbby yyaooyyyyy .oyaoyawwy ..oooayway ...oaaywyy ..obbbbybb ....oyyooo",
-	"...y .y.yy...y .yyyyy.y .oaaayyy .oaaaaaaa .oabbbaaa .obwwkkba .oabbbbww .oaaawwwk .ooobyyyy oaaobbaaa obaobwwww .ooobbooo",
-	".o .oy....y .owa..yy .owayayyy ..oaaaayy ..oawwwww .oawkkwww .owppwwwk ..owwwwww yooayyyyy ayoawwaay .oyawwaay .oabbbbbb ..oyyoooo",
-	"..y...y .yyy.oyy ..y..oy ..oaaayyy yyoaaaaay .oywaawww ..oaawkkw ..oappwww ...oawwwk ....oyyyy ...oaawww ..oyyaawy .oaaabbbb .oobboooo",
-	"...y..y ..yy..yy ..ywy.yw ..oyyyyyy .oawwwwww .owwwaaaw owwaakkwa owwappaaa .oawwwwww owwwwyyww owawwwyww obboaayyy .ooobbbaa ..owwwooo",
-	"..oo ..owo....y .owyao..yy .owyao.ywy .oayaaoyyy ..oawwwwww ...owwwyww y.owwwyyyw yoawwwwwww yowwakkaww .owwppywww .yaawwwwwk yyaayyyyyy yayybaawwy .oyoaaawyy ..oaawwwyw .oayyyyyyy .oabbbbbbb ...oo..ooo"]
-
-
-const CAST_ROWS: = {
-	2: {7: ".bawkkkwhhh", 8: ".bawwwwhhaa", 11: ".brwzrwzzrz", 12: ".rrzzzzzzzz", 13: ".rrzrrrrrrr", 14: ".rarwwwwwww", 15: ".wwrrgggggg", 16: "..brbawwwww"},
-	3: {7: "..vhbaawaaa", 8: ".lvhaawwwaa", 11: "..mwtpprggg", 12: ".mwlvrrpgwg", 13: ".tllvvormmm", 14: "..lvvablwmt"},
-	4: {9: "..abkkwwkkk", 10: "..abkkkyykk", 11: "..bakppkkkk", 12: ".wggwvkkkkk", 13: "wgygwwwwggg", 14: "llaglllgwgg", 15: ".vvaablgwkk", 16: "..vaabbgagk"}}
-
 var key: = -1
 var region: = -1
 var final: = false
@@ -87,54 +59,19 @@ func title() -> String: return TITLES[key]
 func element() -> int: return [3, 4, 0, 5, 2, 1, 0, 2, 5, 1, 2, 0, 5, 3, 4, 0, 4, 3, 1, 5][key]
 func tint() -> Color: return Color(PALETTE[key][1])
 
-func portrait(phase: int, index: int = key, cast: = false) -> Texture2D:
+func portrait(phase: int, index: int = key, cast: = false, pose_id := 0) -> Texture2D:
 	if index in [5, 6, 7, 8]: return reef.texture(index, reef.WINDUP if cast else reef.IDLE)
 	if index in [10, 11, 12, 13]: return clocks.texture(index, clocks.WINDUP if cast else clocks.IDLE)
-	var code: = index * 3 + phase + (3 * TITLES.size() if cast else 0)
+	var frame := Pose.STRIKE if cast else pose_id
+	var code := index * 18 + phase * 6 + frame
 	if textures.has(code): return textures[code]
-	var img: = Image.create_empty(23, 23, false, Image.FORMAT_RGBA8)
 	var body: = Color(PALETTE[index][0])
 	var jewel: = Color(PALETTE[index][1])
 	if phase == 1: body = body.lightened(0.18)
 	if phase == 2:
 		body = body.darkened(0.25)
 		jewel = Color("ff839b")
-	var palette: = {"a": body, "b": body.darkened(0.4), "o": Color("251934"), "y": jewel,
-		"w": Color("fff2d7"), "k": Color("291930"), "p": Color("ff96a0")}
-	if index <= 1:
-		palette.merge({"h": body.lightened(0.34), "r": Color("a73d5e"), "l": Color("ddd9ff"),
-			"v": Color("9994ee"), "z": Color("966332"), "g": Color("ffd276"),
-			"t": Color("38578a"), "m": jewel})
-	elif index == 2:
-		palette.merge({"h": Color("ffad58"), "g": Color("ffcd5f"), "r": Color("b83c48"), "z": Color("552139")})
-	elif index == 3:
-		palette.merge({"v": Color("927de4"), "l": Color("e5e1ff"), "h": Color("67dedd"),
-			"g": Color("ffca79"), "t": Color("348192"), "m": Color("a5fff1"), "r": Color("e95786")})
-		palette.a = Color("302955")
-		palette.b = Color("514387")
-		palette.o = Color("902d6d")
-	elif index == 4:
-		palette.merge({"h": Color("e4b8ff"), "l": Color("d5c4f5"), "v": Color("b088ea"),
-			"g": Color("ffd06c"), "z": Color("a2553e"), "m": Color("ec5276")})
-		palette.a = Color("9d4875") if phase == 2 else Color("7453bd")
-		palette.b = Color("512855") if phase == 2 else Color("453375")
-		palette.k = Color("211833")
-	var rows: PackedStringArray = ART[index].split(" ")
-	if cast and CAST_ROWS.has(index):
-		for line in CAST_ROWS[index]: rows[line] = CAST_ROWS[index][line]
-	var half: = 0
-	for row in rows: half = maxi(half, row.length())
-	for outline in [true, false]:
-		for y in range(rows.size()):
-			var row: String = rows[y]
-			for x in range(row.length()):
-				if row[x] == ".": continue
-				for side in [-1, 1]:
-					var px: int = 11 + side * (half - 1 - x)
-					var py: int = y + 21 - rows.size()
-					if outline: img.fill_rect(Rect2i(px - 1, py - 1, 3, 3), Color("221931"))
-					else: img.set_pixel(px, py, palette[row[x]])
-	textures[code] = ImageTexture.create_from_image(img)
+	textures[code] = TowerArt.new().paint(index, frame, body, jewel)
 	return textures[code]
 
 func stamp(g, _i: int, p: Vector2, size: float, alpha: float):
@@ -148,7 +85,8 @@ func draw_boss(g, e):
 	var unit: float = (9.0 if final else 8.0) * (1.0 + 0.05 * phase)
 	var bob: = absf(sin(g.anim_time * (3 + id * 0.4))) * 7
 	var foot: Vector2 = e.p - Vector2(0, bob + 65 * (1 - entry) + (10 if e.get("major_casting", false) else 0))
-	foot += attack_offset(g, e, attack_pose(g, e))
+	var pose_id := attack_pose(g, e)
+	foot += attack_offset(g, e, pose_id)
 	var mid: = foot - Vector2(0, unit * 9)
 	if final and key != 4:
 		for i in range(8 + phase * 4):
@@ -179,7 +117,7 @@ func draw_boss(g, e):
 				body = pose(body, 16 * tug, -17 * tug)
 				body.position.y -= 11 * sin(PI * smoothstep(n.LEAD, n.LEAD + 0.5, n.age))
 	var sheet = reef if key in [5, 6, 7, 8] else clocks if key in [10, 11, 12, 13] else null
-	var tex: Texture2D = sheet.texture(key, sheet.pose(g)) if sheet else portrait(phase, key, cast)
+	var tex: Texture2D = sheet.texture(key, sheet_pose(g, e, sheet.pose(g))) if sheet else portrait(phase, key, cast, pose_id)
 	if sheet: body = Rect2((foot - Vector2(100, 164)).round(), Vector2(200, 176))
 	g.boss_release.paint(g, tex, body, e.p, Color("ffb9b9") if e.get("flash", 0) > 0 else Color.WHITE, 12)
 

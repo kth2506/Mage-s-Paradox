@@ -90,7 +90,7 @@ func sprite(id: int, frame: int) -> ImageTexture:
 			for i in im.get_width():
 				var tone: = im.get_pixel(i, j)
 				if wax.has(tone): im.set_pixel(i, j, Color(wax[tone]))
-	return outlined(im)
+	return outlined(preload("res://keeper_details.gd").new().decorate(im, id, frame))
 
 func paint(g, kind: String, phase: float, pose: int, tint: Color, flip: bool):
 	var id: = BOSSES.find(kind)

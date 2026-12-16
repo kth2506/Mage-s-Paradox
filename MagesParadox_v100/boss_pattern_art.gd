@@ -298,7 +298,7 @@ func caster(g, pos: Vector2):
 	var power: = 1.0 if striking else 1.0 - smoothstep(0, 1.45, remaining)
 	var offset: = 140 if id < 5 else 136
 	if g.crown == g.sovereign:
-		offset = roundi((g.sovereign.ART[g.sovereign.key].count(" ") + 3) * (9 if g.sovereign.final else 8) * (1 + 0.05 * g.boss_phase)) + 30
+		offset = roundi(22 * (9 if g.sovereign.final else 8) * (1 + 0.05 * g.boss_phase)) + 30
 	elif g.crown.id >= 0: offset = 207 if g.crown.hard else 164
 	elif g.island_region >= 0: offset = g.archipelago.height(g.island_region) + 31
 	if g.upper.dives.live(g):

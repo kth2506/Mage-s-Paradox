@@ -88,7 +88,7 @@ func draw_boss(g, e: Dictionary, id: int):
 
 	var unit: float = keepers.UNIT
 	var h: = height(id)
-	var tex: = keepers.texture(id, keepers.pose(g, id, winding, release))
+	var tex: = keepers.texture(id, g.crown.sheet_pose(g, e, keepers.pose(g, id, winding, release)))
 	var size: = tex.get_size() * unit
 	var tint: = Color("ffc6d4") if e.get("flash", 0) > 0 else Color.WHITE
 	g.boss_release.paint(g, tex, Rect2( - size.x / 2, - h - lift, size.x, size.y), Vector2.ZERO, tint)

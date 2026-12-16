@@ -316,32 +316,29 @@ func draw_seal(g, e):
 		if fraction > 0: d.draw_arc(target, 40, 0, TAU * fraction, 44, Color.WHITE, 4)
 
 
-const FACES: = [
-["...a..a..a...", "..ababbaba...", "aabbbbbbbbbaa", "babbbbbbbbbab", "bbbaaaaaaabbb", ".baaaaaaaaab.", ".baakkaakkab.", ".backaaaakcab", ".bawcpppcwab.", "..awwpkpwwa..", "..baapppaab..", "...bb...bb..."],
-[".a.........a.", ".aa.......aa.", ".apaa...aapa.", ".aabbbbbbbaa.", ".abbaaaaabba.", ".abaaaaaaaaa.", ".aakkaaaakka.", ".ackawpwakca.", ".aaawwwwwaaa.", "..bbaagaabb..", "..abaagaaba..", "..awwbbbwwa.."],
-["w....g......w", "w.w.ggg...w.w", "www..g....www", "..ww.....ww..", "aa.wwaaaww.aa", "baaabbbbaaaab", "..aaagggaaa..", "..aakagakaa..", "..ackaaakca..", "...awwkwwa...", "...bawwwab...", "...bb...bb..."],
-[".....ww......", "...w.ww.w....", "....wwww.....", "...aaaaaaa...", "..aawaaawaa..", "..awwwwwwwa..", ".aawkkwkkwaa.", ".awwcgggcwwa.", "aabwwgggwwbaa", "abbgggggggbba", ".abwwwggwwba.", "..bwwwwwwwb..", "...gg...gg..."],
-["..g...w...g..", "..gg.gwg.gg..", "...ggggggg...", "...aaaaaaa...", "g.aabbaabbaa.g", "aaakawaawakaa", "abakcaaaackba", "abbawwwwwabba", ".bbawgggwabb.", "..aabwgwbaa..", "..agawwwaga..", "...bb...bb..."]]
+const TowerArt := preload("res://tower_portraits.gd")
+const ACCENTS := ["ff9157", "ffdb72", "96efae", "c6edff", "ffe185"]
 
-func texture(i: int) -> Texture2D:
-	if textures.has(i): return textures[i]
-	var image: = Image.create(16, 16, false, Image.FORMAT_RGBA8)
-	var a: = Color(INK[i])
-	var palette: = {"a": a, "b": a.darkened(0.39), "p": Color("ef977f"), "k": Color("211932"), "w": Color("fff4da"), "c": Color("ff8f9d"), "g": Color("ffc34e")}
-	for outline in [true, false]:
-		for y in range(FACES[i].size()):
-			var row: String = FACES[i][y]
-			for x in range(row.length()):
-				if row[x] == ".": continue
-				if outline: image.fill_rect(Rect2i(x, y, 3, 3), Color("191528"))
-				else: image.set_pixel(x + 1, y + 1, palette[row[x]])
-	textures[i] = ImageTexture.create_from_image(image)
-	return textures[i]
+func texture(i: int, pose_id := 0) -> Texture2D:
+	var code := i * 6 + pose_id
+	if not textures.has(code):
+		textures[code] = TowerArt.new().paint(20 + i, pose_id, Color(INK[i]), Color(ACCENTS[i]))
+	return textures[code]
+
+# Older sheets have one windup frame and a dedicated seal/stun sequence.
+func sheet_pose(g, e: Dictionary, fallback: int) -> int:
+	if g.seal_locked or g.boss_exposure > 0 or g.phase_guard > 0 or g.reef_net.live(g) or g.clockfall.live(g):
+		return fallback
+	match attack_pose(g, e):
+		Pose.PREPARE, Pose.HOLD: return 2
+		Pose.STRIKE: return 3
+		Pose.RETURN: return 1
+	return fallback
 
 func stamp(g, i: int, p: Vector2, size: float, alpha: float):
 	g.draw_target.draw_texture_rect(texture(i), Rect2((p - Vector2.ONE * size / 2).round(), Vector2.ONE * size), false, Color(1, 1, 1, alpha))
 
-const Pose := preload("res://upper_portraits.gd")
+const Pose := preload("res://boss_pixels.gd")
 
 # Read the same clocks as the combat simulation. An active hit takes priority
 # over later warning marks during staggered attacks.
@@ -353,7 +350,7 @@ func attack_pose(g, e: Dictionary) -> int:
 		var age := INF
 		for mark in g.boss_counter_regions:
 			if mark.active:
-				age = minf(age, mark.art_span - mark.duration)
+				age = minf(age, mark.get("art_span", mark.duration) - mark.duration)
 			elif mark.duration > 0:
 				remaining = minf(remaining, mark.warning)
 		if age < 0.14: return Pose.STRIKE
@@ -380,12 +377,13 @@ func attack_offset(g, e: Dictionary, pose_id: int) -> Vector2:
 func draw_boss(g, e):
 	var lift: = absf(sin(g.anim_time * (3 + id))) * 5
 	var pixel: = 11.0 if hard else 10.0
-	var p: Vector2 = e.p - Vector2(0, (FACES[id].size() - 6) * pixel + lift)
+	var p: Vector2 = e.p - Vector2(0, 6.5 * pixel + lift)
 	var d = g.draw_target
 	var c: = Color(INK[id])
 	if g.options84.glow: d.draw_texture_rect(g.GLOW_ART, Rect2(p - Vector2(90, 90), Vector2(180, 180)), false, Color(c, 0.45))
-	p += attack_offset(g, e, attack_pose(g, e))
-	g.boss_release.paint(g, texture(id), Rect2((p - Vector2.ONE * 8 * pixel).round(), Vector2.ONE * 16 * pixel), e.p, Color.WHITE)
+	var pose_id := attack_pose(g, e)
+	p += attack_offset(g, e, pose_id)
+	g.boss_release.paint(g, texture(id, pose_id), Rect2((p - Vector2.ONE * 8 * pixel).round(), Vector2.ONE * 16 * pixel), e.p, Color.WHITE)
 	if hard:
 		for j in range(3):
 			var gem: = p + Vector2((j - 1) * 20, -8 * pixel - 9 + abs(j - 1) * 7)

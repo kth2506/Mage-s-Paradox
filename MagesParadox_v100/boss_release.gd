@@ -208,7 +208,7 @@ func paint(g, tex: Texture2D, rect: Rect2, foot: Vector2, tint: Color, top_pad: 
 
 
 
-func clearance(g, anchor_y: float, zoom: float) -> float:
+func clearance(g, anchor_y: float, zoom: float, margin := 153.0) -> float:
 	var point: = origin
 	var blend: = 1.0
 	if falling > 0:
@@ -223,7 +223,7 @@ func clearance(g, anchor_y: float, zoom: float) -> float:
 	var height: = 238.0 if g.crown == g.sovereign or g.crown == g.upper else 172.0
 	var top: = anchor_y + (delta.y - height) * zoom
 	blend *= 1.0 - smoothstep(330, 520, delta.length())
-	return clampf(153 - top, 0, 133) * blend / zoom
+	return clampf(margin - top, 0, 133) * blend / zoom
 
 func emblem(g, p: Vector2):
 	if not g.seal_locked and g.boss_exposure <= 0: return

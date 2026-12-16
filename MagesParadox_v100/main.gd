@@ -5380,11 +5380,13 @@ func draw_enemy_attack_pose(enemy: Dictionary, actor_scale: float):
 		attack_pose = 2 if release > 0.21 else (1 if windup > 0 else 0)
 		lean *= 0.32
 	if enemy.boss and enemy.type in moon_guardians.BOSSES:
-		if enemy.get("major_casting", false) or (seal_locked and stage == 3 and boss_phase == 2 and duels.left > 0):
+		if charge > 0 or enemy.get("major_casting", false) or (seal_locked and stage == 3 and boss_phase == 2 and duels.left > 0):
 			attack_pose = 1
+		if enemy.get("major_casting", false) and crown.attack_pose(self, enemy) == crown.Pose.STRIKE:
+			attack_pose = 2
 		if release > 0 or enemy.get("pose_until", 0) > elapsed: attack_pose = 2
-	if enemy.type == "Warden" and (charge > 0.0 or warden_charge_time > 0.0):
-		attack_pose = 2 if enemy.get("warden_attack", "") == "slam" else 1
+	if enemy.type == "Warden" and (windup > 0.0 or warden_charge_time > 0.0):
+		attack_pose = 2 if warden_charge_time > 0 else 1
 	if enemy.has("familiar"):
 		familiars.draw(self, enemy, draw_pos, faces_left, lean, recoil > 0.52)
 	else:

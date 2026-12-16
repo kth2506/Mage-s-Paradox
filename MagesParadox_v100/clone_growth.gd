@@ -1,6 +1,10 @@
 extends RefCounted
 
 enum {TRAIL, COPY, SAVE, FEED, TWIN, MIRROR, COLLAPSE, RESONANCE, FREEZE, SHIELD, LINK}
+const BLINK := LINK + 3
+const SPAWN := LINK + 9
+const PATHS := [[TRAIL, COLLAPSE, FREEZE], [FEED, RESONANCE, MIRROR], [LINK, BLINK, SPAWN]]
+var styles := preload("res://clone_styles.gd").new()
 const NAMES: = ["시간의 잔상", "쌍둥이 궁극기", "희생", "포식", "다중 분신", "주문 거울", "차원 붕괴", "마력 공명", "시간 왜곡", "유리 방패"]
 const EN: = ["Afterimage", "Twin Ultimate", "Sacrifice", "Devour", "Twins", "Spell Mirror", "Rift Collapse", "Resonance", "Time Warp", "Glass Shield"]
 const ICONS: = ["haste", "mastery", "leech", "magnet", "shots", "study", "blast", "critical", "orbit", "guard"]
@@ -54,6 +58,7 @@ func reset():
 	clear_room()
 
 func clear_room():
+	styles.clear()
 	rune.flash = 0
 	cues.clear()
 	stone = Vector2.INF
@@ -79,6 +84,9 @@ func drop_stone(g, origin: Vector2):
 				stone = dest
 				break
 		if stone.distance_to(g.exit_position) > 120 and stone.distance_to(g.player) > 70: break
+	if g.tower_floor() == 9:
+		g.announce83("Pick up the evolution stone" if g.options84.english else "보스가 떨어뜨린 진화석을 주워 보세요")
+		return
 	if g.tower_floor() != 3:
 		g.announce83("Pick up the swap rune" if g.options84.english else "보스가 떨어뜨린 교대 룬을 주워 보세요")
 		return
@@ -91,8 +99,11 @@ func collect_stone(g, dt: float) -> bool:
 	stone = Vector2.INF
 	cleared_floor = g.tower_floor()
 	pending = 1
-	rune.choosing = cleared_floor != 3
-	offers = [0, 1, 2] if rune.choosing else [TRAIL, COLLAPSE, FREEZE]
+	rune.choosing = cleared_floor not in [3, 9]
+	if cleared_floor == 9:
+		deal(g)
+	else:
+		offers = [0, 1, 2] if rune.choosing else PATHS[0].duplicate()
 	g.state = "clone_growth"
 	g.sfx("reward")
 	g.climb_save.capture(g)
@@ -113,7 +124,11 @@ func draw_stone(g):
 		d.draw_colored_polygon(PackedVector2Array([outline[i], outline[i + 1], Vector2(-4, 2)]), Color(facets[i]))
 	d.draw_polyline(outline, Preview.AMBER, 3)
 	var label := "Awakening stone" if g.options84.english else "각성석 · 다가가서 줍기"
-	if g.tower_floor() != 3:
+	if g.tower_floor() == 9:
+		label = "Evolution stone" if g.options84.english else "진화석 · 다가가서 줍기"
+		for i in 3:
+			g.twin.star(d, Vector2.from_angle(i * TAU/3 + g.anim_time)*14, 8, Preview.MINT)
+	elif g.tower_floor() != 3:
 		label = "Swap rune" if g.options84.english else "교대 룬 · 다가가서 줍기"
 		d.draw_circle(Vector2.ZERO, 17, Preview.INK)
 		for i in 3:
@@ -136,12 +151,16 @@ func milestone(g, cleared: int, start := false):
 	spent = false
 	deal(g)
 
-# The first four combinations add a new effect, not just a stat bonus.
+# Each ability belongs to at most one evolution. The first ID owns the activation count.
 const EVOLUTIONS := [
 	[TRAIL, TWIN, "쌍둥이 잔상", "Twin Shades", "두 번째 분신도 잔상과 함께 0.5초마다 사격", "The twin also fires every 0.5s with the shade"],
 	[COLLAPSE, FREEZE, "빙하 균열", "Glacial Rift", "연쇄 폭발이 얼어붙은 적을 깨뜨려 추가 피해", "Rift blasts shatter frozen enemies for extra damage"],
-	[FEED, SHIELD, "별의 갑옷", "Star Armor", "저장한 별을 발사할 때마다 보호막 +4 (최대 24)", "Each released star grants 4 shield, up to 24"],
-	[MIRROR, COPY, "거울 합창", "Mirror Choir", "궁극기 시전 중 교대하면 네 주문을 동시에 복제", "Swap during an ultimate to echo your entire loadout"]
+	[FEED, SHIELD, "별의 갑옷", "Star Armor", "연결선이 적탄 저장 · 별 발사당 보호막 +4", "Thread banks shots · +4 shield per star fired"],
+	[MIRROR, COPY, "거울 합창", "Mirror Choir", "궁극기 시전 중 교대하면 네 주문을 동시에 복제", "Swap during an ultimate to echo your entire loadout"],
+	[SAVE, RESONANCE, "핏빛 공명", "Blood Pact", "140 안에서 합동 적중 시 체력 +4 · 2초마다", "Combo within 140 to heal 4 HP every 2s"],
+	[LINK, LINK + 4, "공간 봉쇄", "Lockdown", "교대 경로에 2초간 감속과 피해를 주는 벽", "Swap leaves a slowing damage wall for 2s"],
+	[BLINK, LINK + 7, "귀환 폭발", "Backdraft", "2.6초 안에 출발점으로 다시 교대하면 폭발", "Swap back within 2.6s to detonate your mark"],
+	[SPAWN, LINK + 2, "분신 군단", "Echo Legion", "교대 3회마다 착지점에 7초간 추가 사수 소환", "Every third swap posts a gunner for 7s"]
 ]
 const PAIRS: = [
 	[TWIN, LINK, "삼각형으로 이어지는 광선", "Triangle of beams"],
@@ -171,6 +190,9 @@ func recipe(id: int) -> Array:
 
 func partner_id(pair: Array, id: int) -> int:
 	return pair[1] if pair[0] == id else pair[0]
+
+func active(id: int) -> bool:
+	return ranks.has(id) and not evolution(id).is_empty()
 
 func evolution(id: int) -> Array:
 	var pair := recipe(id)
@@ -297,7 +319,8 @@ func cross_frozen(g, e: Dictionary) -> bool:
 	if g.options84.skill_fx and shards.size() < 12: shards.append([e.p, 0.0])
 	return true
 
-func on_swap(g, _a: Vector2, b: Vector2):
+func on_swap(g, a: Vector2, b: Vector2):
+	styles.swap(g, a, b)
 	if ranks.has(SHIELD): g.shield_hp = maxf(g.shield_hp, 12)
 	if ranks.has(FEED):
 		var bank := stored
@@ -330,6 +353,7 @@ func resonate(g, e: Dictionary, spell: Dictionary) -> float:
 	var other: = "mage_stamp" if clone else "echo_stamp"
 	if g.elapsed - e.get(other, -10.0) <= 0.6:
 		e.erase(other)
+		if ranks.has(SAVE): styles.drain(g, e)
 		g.add_player_visual(e.p, 4, "impact", 64, 0.25)
 		return 2.0
 	e["echo_stamp" if clone else "mage_stamp"] = g.elapsed
@@ -338,10 +362,24 @@ func resonate(g, e: Dictionary, spell: Dictionary) -> float:
 func rect(i: int) -> Rect2:
 	return Rect2(640 + (i - offers.size() * 0.5) * 372 + 10, 188, 352, 418)
 
+func tab_box(i: int) -> Rect2:
+	return Rect2(268 + i*250, 631, 240, 52)
+
 func handle(g, event):
 	if in_vault:
 		vault.handle(g, event)
 		return
+	if cleared_floor == 3 and not rune.choosing:
+		var page := -1
+		if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_TAB:
+			page = posmod(PATHS.find(offers) + (-1 if event.shift_pressed else 1), PATHS.size())
+		elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			for i in PATHS.size():
+				if tab_box(i).has_point(g.make_input_local(event).position): page = i
+		if page >= 0:
+			offers = PATHS[page].duplicate()
+			g.sfx("tap")
+			return
 	var index: = -1
 	if event is InputEventKey and event.pressed and not event.echo:
 		index = [KEY_1, KEY_2, KEY_3].find(event.keycode)
@@ -356,7 +394,12 @@ func claim(g, index: int):
 	if rune.choosing:
 		rune.equip(id)
 		g.announce83(("Equipped · " if g.options84.english else "교대 룬 장착 · ") + rune.NAMES[id][int(g.options84.english)])
-	else: acquire(g, id)
+	else:
+		acquire(g, id)
+		if not in_vault and active(id):
+			var pair := recipe(id)
+			g.announce83(("Evolved · " if g.options84.english else "진화 완료 · ") + pair[3 if g.options84.english else 2])
+			g.sfx("evolve")
 	pending -= 1
 	offers.clear()
 	if in_vault:
@@ -410,6 +453,7 @@ func fire(g, p: Vector2, factor: float, source: Dictionary = {}) -> bool:
 
 const RIPPLE_LIFE: = 0.31
 func draw_rifts(g):
+	styles.draw(g)
 	if not g.options84.skill_fx or not g.double_active: return
 	var d = g.draw_target
 	if frost_time > 0:
@@ -474,6 +518,7 @@ func draw_gift(g):
 	d.draw_texture_rect_region(g.UPGRADE_PIXEL_ICONS, Rect2(p - Vector2.ONE * 19, Vector2.ONE * 38), g.icon_cell(icon(g, gift)), Color(Color.WHITE, fade))
 
 func tick(g, dt: float):
+	styles.tick(g, dt)
 	rune.flash = maxf(0, rune.flash - dt)
 	if not cues.is_empty():
 		for key in cues.keys():
@@ -521,13 +566,20 @@ func tick(g, dt: float):
 			fire(g, twin_pos(g), 0.32 + 0.07 * ranks[TWIN])
 			twin_delay = 1.4 / (1.0 + 0.1 * g.training.rank("speed"))
 
+func thread_ready(g) -> bool:
+	return stored < BANK_CAP and cooldown <= 0 and active(FEED) and styles.allowed(g)
+
 func absorb(g, shot, origin: Vector2) -> bool:
 	if not ranks.has(FEED) or not g.double_active or cooldown > 0: return false
 	var near: Vector2 = origin if origin.is_equal_approx(shot.p) else Geometry2D.get_closest_point_to_segment(g.double_position, origin, shot.p)
-	if near.distance_to(g.double_position) > 52 + shot.r: return false
+	var bankable: bool = not g.seal_locked and not shot.has("practice") and not shot.get("boss_shot", false) and not shot.get("guardian_volley", false) and not shot.get("rival", false)
+	if near.distance_to(g.double_position) > 52 + shot.r:
+		if not bankable or not thread_ready(g): return false
+		var crossing = Geometry2D.segment_intersects_segment(origin, shot.p, g.player, g.double_position)
+		if crossing == null: return false
+		near = crossing
 	cooldown = 0.8 / (1.0 + 0.2 * (ranks[FEED] - 1))
-	if not g.seal_locked and not shot.has("practice") and not shot.get("boss_shot", false) and not shot.get("guardian_volley", false) and not shot.get("rival", false):
-		stored = mini(stored + 1, BANK_CAP)
+	if bankable: stored = mini(stored + 1, BANK_CAP)
 	g.add_player_visual(near, 3, "impact", 40, 0.25)
 	return true
 
@@ -646,10 +698,18 @@ func draw(g):
 		return
 	g.draw_menu_backdrop()
 	var en: bool = g.options84.english
-	g.MoonUI.heading(g, 91, "Clone Awakening" if en else "분신 각성", 36)
+	var heading := "Clone Awakening" if en else "분신 각성"
+	if cleared_floor == 9: heading = "Evolution Stone" if en else "분신 진화석"
+	g.MoonUI.heading(g, 91, heading, 36)
 	var subtitle := ("Floor %d cleared" if en else "%d층 돌파") % (cleared_floor - (pending - 1) * g.TOWER_SPAN)
 	if cleared_floor == 3:
-		subtitle = "Awakening stone · Choose a swap ability" if en else "3층 보스의 각성석 · 교대 능력을 하나 고르세요"
+		subtitle = "Choose a path below · Evolve on floor 9" if en else "아래에서 계열을 바꾸고 능력 하나를 고르세요 · 9층에서 진화 가능"
+		var tabs := ["Assault", "Survival & Magic", "Positioning"] if en else ["교대 공격", "생존과 마법", "공간 전술"]
+		for i in PATHS.size():
+			g.cute_button(tab_box(i), tabs[i], offers == PATHS[i])
+		if not g.touch.enabled: g.text_center_fit(Vector2(1093, 664), "Tab", 90, 18, Preview.AMBER)
+	elif cleared_floor == 9:
+		subtitle = "Pick a partner to evolve or start another path" if en else "짝이 맞는 능력을 골라 진화하거나 새 조합을 시작하세요"
 	g.centered(137, subtitle, 19, Color("c8bfdf"))
 	var focus: = 0
 	for i in offers.size():
@@ -676,5 +736,6 @@ func draw(g):
 			g.text_center_fit(Vector2(x, 501), pair[5 if en else 4], 302, 15, Color("edeaff"))
 		g.cute_panel(Rect2(x - 133, 533, 266, 49), c, Color.TRANSPARENT, 18, 0)
 		var action: = ("Upgrade" if en else "강화") if ranks.has(id) else ("Learn" if en else "획득")
+		if not ranks.has(id) and not evolution(id).is_empty(): action = "Evolve" if en else "진화"
 		g.text_center_at(Vector2(x, 564), ("%d   " % (i + 1) if not g.touch.enabled else "") + action, 19, Color("231e38"))
 	if pending > 1: g.centered(645, ("Picks left   %d" if en else "남은 선택   %d회") % pending, 21, Color("ffe1a4"))

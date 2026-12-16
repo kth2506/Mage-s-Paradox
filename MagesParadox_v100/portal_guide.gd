@@ -124,7 +124,8 @@ func hud(g):
 		var loss: = ("%d drops will vanish" if g.options84.english else "남은 전리품 %d개 소멸") % g.gems.size()
 		if stone:
 			loss = "Stone left behind" if g.options84.english else "각성석을 두고 떠납니다"
-			if g.tower_floor() != 3: loss = "Rune left behind" if g.options84.english else "교대 룬을 두고 떠납니다"
+			if g.tower_floor() == 9: loss = "Evolution stone left" if g.options84.english else "진화석을 두고 떠납니다"
+			elif g.tower_floor() != 3: loss = "Rune left behind" if g.options84.english else "교대 룬을 두고 떠납니다"
 		g.text_center_fit(Vector2(center.x, box.end.y - 10), loss, span.x - 12, 16 if g.touch.enabled else 15, GOLD)
 	if g.endless_mode and not g.touch.enabled and box.has_point(g.ui_cursor.position):
 		var detail: String = g.tower_echo.CRESTS[crest][1]

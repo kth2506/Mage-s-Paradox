@@ -190,6 +190,7 @@ func run():
 	assert(g.clone_growth.pending == 1 and not g.clone_growth.vault.climbing and g.clone_growth.offers.size() == 3)
 	await check_golem(g)
 	await check_evolutions(g)
+	await check_clone_styles(g)
 	await check_runes(g)
 	await check_sequences(g)
 	await check_summits(g)
@@ -1449,3 +1450,95 @@ func check_memory_lord(g):
 	tap(g, KEY_ESCAPE)
 	g.climb_save.resume_run(g)
 	assert(g.state == "pause" and g.hp == hp)
+
+func check_clone_styles(g):
+	var c = g.clone_growth
+	for page in c.PATHS.size():
+		for index in 3:
+			g.restart(true)
+			g.endless_round = 3
+			g.enter_endless_round()
+			g.open_exit(g.player)
+			g.player = c.stone
+			assert(c.collect_stone(g, 1))
+			if page == 1: tap(g, KEY_TAB)
+			if page == 2: click_box(g, c.tab_box(2))
+			assert(c.offers == c.PATHS[page])
+			var start: int = c.offers[index]
+			tap(g, KEY_1 + index)
+			assert(c.ranks.has(start))
+			g.endless_round = 9
+			g.enter_endless_round()
+			g.open_exit(g.player)
+			assert(c.stone.is_finite())
+			g.player = c.stone
+			assert(c.collect_stone(g, 1))
+			g.climb_save.resume_run(g)
+			assert(not c.rune.choosing and c.offers[0] == c.partner_id(c.recipe(start), start))
+			tap(g, KEY_1)
+			assert(g.state == "play" and c.active(start))
+
+	g.restart(true)
+	g.state = "play"
+	g.double_active = true
+	g.enemies.clear()
+	g.spawn_enemy(false)
+	var foe = g.enemies[0]
+	var a: Vector2 = g.player
+	var b := a + Vector2.RIGHT * 180
+	g.double_position = b
+	foe.p = a.lerp(b, 0.5)
+	foe.hp = 10000
+	c.acquire(g, c.FEED)
+	var shot := {"r": 4, "p": foe.p + Vector2.DOWN * 10}
+	var origin: Vector2 = foe.p - Vector2.DOWN * 10
+	assert(not c.absorb(g, shot, origin))
+	c.acquire(g, c.SHIELD)
+	shot.boss_shot = true
+	assert(not c.absorb(g, shot, origin))
+	shot.boss_shot = false
+	assert(c.absorb(g, shot, origin) and c.stored == 1)
+	assert(not c.absorb(g, shot, origin))
+	c.cooldown = 0
+	c.stored = c.BANK_CAP
+	assert(not c.absorb(g, shot, origin))
+	var s = c.styles
+	for id in [c.LINK, c.BLINK, c.SPAWN, c.SAVE]:
+		c.acquire(g, id)
+		c.acquire(g, c.partner_id(c.recipe(id), id))
+	s.swap(g, a, b)
+	assert(s.return_left > 0 and s.swaps == 1)
+	g.player += Vector2.DOWN * 180
+	g.double_position += Vector2.DOWN * 180
+	s.tick(g, 0.05)
+	assert(foe.hp < 10000 and foe.slow > 0)
+	s.tick(g, 3)
+	assert(s.line_left == 0 and s.return_left == 0)
+	var hp: float = foe.hp
+	s.swap(g, b, a)
+	assert(foe.hp == hp and s.swaps == 2 and s.guard_left == 0)
+	s.swap(g, a, b)
+	assert(foe.hp < hp and s.return_left == 0 and s.guard_left == 7 and s.guard_pos == b)
+	assert(g.climb_save.capture(g))
+	g.climb_save.resume_run(g)
+	assert(s.guard_left == 7 and s.guard_pos == b and s.line_a == a and s.line_left == 2)
+	g.state = "play"
+	foe = g.enemies[0]
+	g.spells[0].shape = "Bolt"
+	g.shots.clear()
+	s.tick(g, 0.01)
+	assert(not g.shots.is_empty())
+	g.hp = g.max_hp - 10
+	hp = g.hp
+	c.resonate(g, foe, {})
+	c.resonate(g, foe, {"double": true})
+	assert(g.hp == hp)
+	g.player = a
+	for i in 2:
+		c.resonate(g, foe, {})
+		c.resonate(g, foe, {"double": true})
+	assert(g.hp == hp + 4)
+	g.seal_locked = true
+	s.tick(g, 0.1)
+	assert(s.guard_left == 0 and s.line_left == 0)
+	g.restart(true)

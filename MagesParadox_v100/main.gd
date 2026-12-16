@@ -1281,7 +1281,7 @@ func open_exit(position: Vector2):
 		save_meta()
 		announce83("30층 정복 · 달빛 군도 개방")
 	else:
-		if endless_mode and replay_id < 0 and (cleared == 3 or cleared % TOWER_SPAN == 15) and clone_growth.cleared_floor < cleared:
+		if endless_mode and replay_id < 0 and (cleared in [3, 9] or cleared % TOWER_SPAN == 15) and clone_growth.cleared_floor < cleared:
 			clone_growth.drop_stone(self, position)
 		else: announce83("포탈 개방")
 

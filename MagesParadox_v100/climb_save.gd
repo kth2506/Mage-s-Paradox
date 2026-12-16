@@ -100,7 +100,7 @@ const LIVE: = {
 	"pure_surge": "element power center flight wait_left",
 	"ult_traits": "patches ages clock well past shade glint contact blocks exchanged",
 	"twin": "left age start end color caught tallying combo_kills paired full targets",
-	"star_lane": "left flight start finish pickup_radius",
+	"star_lane": "left flight start finish pickup_radius prior_kills result_left total_kills",
 	"star_loop": "anchor trail outline bounds captured ring center_point sparks flash last_count preview echo_bounds armed replayed pickups pulled",
 	"star_loop.imprint": "waiting saved_power preview left shape source target",
 	"boss_link": "cut lure ember ember_span opening strike_damage strike_time strike_origin strike_end strike_center strike_element strike_rank placed seal_mask last_cut split_at portal_return",

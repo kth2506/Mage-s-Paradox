@@ -765,6 +765,10 @@ func _ready():
 	crossing.stream = twin.rush.sound()
 	add_child(crossing)
 	audio_tracks.crossing = crossing
+	var cue_ready := AudioStreamPlayer.new()
+	cue_ready.stream = twin.ready_sound()
+	add_child(cue_ready)
+	audio_tracks.swap_ready = cue_ready
 	var windup: = AudioStreamPlayer.new()
 	windup.stream = audio_tracks.swing.stream
 	add_child(windup)
@@ -3116,6 +3120,7 @@ func update_time_double(dt: float):
 	if not double_active:
 		boss_link.clear_input()
 		return
+	var recharged := double_recharge > 0 and double_recharge <= dt
 	double_recharge = maxf(0.0, double_recharge - dt)
 	if boss_link.tick_input(self, dt) or (twin.queued and (twin.ready(self) or star_lane.ready(self))):
 
@@ -3125,6 +3130,8 @@ func update_time_double(dt: float):
 				if shot.has("practice"): first_climb.move_spark(self, shot)
 		begin_time_double()
 		return
+	if recharged and not room_clear and not boss_spawned and (twin.ready(self) or star_lane.ready(self)):
+		sfx("swap_ready", 1.25 if star_lane.ready(self) else 1.0)
 	echo_pose = maxf(0, echo_pose - dt)
 	double_shot_clock -= dt
 	if double_shot_clock > 0.0: return
@@ -6609,7 +6616,12 @@ func draw_hud():
 		var swap_label: = ("Swap" if options84.english else "교대") if double_active else ("Summon" if options84.english else "소환")
 		if double_recharge > 0: swap_label = cooldown_label(double_recharge)
 		elif rhythm.stars > 0: swap_label = ("Stars ×%d" if options84.english else "별똥별 ×%d") % rhythm.stars
-		if twin.queued: swap_label = ("Queued" if options84.english else "예약") if star_lane.armed(self) else ("Twin queued" if options84.english else "쌍성 예약")
+		if twin.queued:
+			swap_label = "Queued" if options84.english else "예약 완료"
+			swap_tint = star_lane.SKY if star_lane.armed(self) else twin.GOLD
+		elif options84.hints and twin.can_queue(self) and not boss_spawned:
+			swap_label = twin.queue_label(self)
+			swap_tint = star_lane.SKY if star_lane.armed(self) else twin.GOLD
 		var spell: = swap_spell()
 		if charged:
 			swap_label = "방출 ×2" if altar.extra_echo else ECHO_BURSTS[spell.element]
@@ -7187,6 +7199,7 @@ func play_cast_sound():
 
 func cue_gain(key: String) -> float:
 	if key in MOB_SOUNDS: return -20.0 if key == "mob_slam" else -21.0
+	if key == "swap_ready": return -21.0
 	if key == "graze": return -18.0
 	if key in ["threat", "fracture", "riposte"]: return -13.0
 	if key in ["coin", "chain", "ice", "light", "windup"]: return -23.0

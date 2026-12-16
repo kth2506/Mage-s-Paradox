@@ -256,6 +256,7 @@ func draw(g, u: int, magic_label: String, tone: Color):
 	if buffered != "":
 		text = buffered
 	elif g.twin.queued: text = "Queued" if g.options84.english else "예약"
+	elif g.options84.hints and not g.boss_spawned and g.twin.can_queue(g): text = g.twin.queue_label(g)
 	elif g.double_recharge > 0: text = g.cooldown_label(g.double_recharge)
 	elif risk: text = "Risk" if g.options84.english else "위험"
 	elif (g.cues.teaching(g) and g.seal_prompt.release_ready(g)) or g.swap_path.strike_aim(g): text = "Release" if g.options84.english else "손 떼기"

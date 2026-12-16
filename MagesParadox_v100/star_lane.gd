@@ -13,8 +13,14 @@ var flight: = 0.0
 var start: = Vector2.ZERO
 var finish: = Vector2.ZERO
 var pickup_radius: = 0.0
+var prior_kills := 0
+var result_left := 0.0
+var total_kills := 0
 
 func clear():
+	prior_kills = 0
+	total_kills = 0
+	result_left = 0
 	left = 0
 	flight = 0
 	pickup_radius = 0
@@ -29,6 +35,7 @@ func ready(g) -> bool:
 	return armed(g) and g.double_recharge <= 0
 
 func tick(g, dt: float):
+	result_left = maxf(0, result_left - dt)
 	if left <= 0 and flight <= 0: return
 	if not allowed(g):
 		clear()
@@ -37,7 +44,10 @@ func tick(g, dt: float):
 	flight = maxf(0, flight - dt)
 
 func resolve(g, a: Vector2, b: Vector2, used: bool, width: float):
+	result_left = 0
 	if used:
+		total_kills = prior_kills + g.twin.combo_kills
+		result_left = g.swap_path.RECENT_DURATION
 		left = 0
 		start = a
 		finish = b
@@ -50,6 +60,7 @@ func resolve(g, a: Vector2, b: Vector2, used: bool, width: float):
 	if g.twin.combo_kills < KILLS and not (g.first_climb.returning and g.twin.caught > 0): return
 	g.double_recharge = minf(g.double_recharge, g.twin.RESET)
 	g.tower_echo.cooldown_factor = maxf(0.01, g.double_recharge / g.SWAP_COOLDOWN)
+	prior_kills = g.twin.combo_kills
 	left = WINDOW + g.double_recharge
 
 	g.rhythm.return_left = 0
@@ -116,6 +127,18 @@ func draw(g):
 	var side: = direction.orthogonal()
 	var t: = 1.0 - flight / FLIGHT
 	var d = g.draw_target
+	if firing and t >= 0.55:
+		# The two outer runners close into a single three-point landing crest.
+		var u := smoothstep(0.55, 1.0, t)
+		var center: Vector2 = b - Vector2(0, 18)
+		for i in range(-1, 2):
+			var ray := direction.rotated(i * 0.68)
+			var tip := center + ray * (26 + 58 * u)
+			var wing := ray.orthogonal() * (6 - 5 * u)
+			var base := center + ray * (60 * u)
+			var hue := SUN if i == 0 else SKY
+			d.draw_colored_polygon(PackedVector2Array([base, base.lerp(tip, 0.42) + wing, tip, base.lerp(tip, 0.42) - wing]), Color(hue, 1.0 - u))
+			d.draw_line(base, tip, Color(Color.WHITE, 1.0 - u), 2)
 	for sign_y in [-1, 1]:
 		var hue: = SKY if sign_y == 1 else SUN
 		var flank: Vector2 = side * sign_y * EXTRA

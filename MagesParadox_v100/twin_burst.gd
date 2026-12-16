@@ -7,12 +7,16 @@ var rush: = preload("res://swap_rush.gd").new()
 func can_queue(g) -> bool:
 	if g.state != "play" or g.double_recharge <= 0 or g.room_clear or g.seal_locked: return false
 
-	var guided: bool = g.first_climb.eligible(g) and (
-		(g.first_climb.returning and left > g.double_recharge)
-		or (g.star_lane.armed(g) and (g.first_climb.first_trail or g.first_climb.returning)))
-	if g.double_recharge > (RESET if guided else BUFFER): return false
+	# Keep the first lesson's rhythm in ordinary rooms. Boss counters retain
+	# their short input buffer so an early tap cannot commit a late dodge.
+	var window := RESET if g.endless_mode and not g.boss_spawned and g.replay_id < 0 else BUFFER
+	if g.double_recharge > window: return false
 	if g.star_lane.armed(g): return g.star_lane.left > g.double_recharge
-	return left > 0 and g.double_active and g.echo_charge == g.ECHO_CAPACITY
+	return left > g.double_recharge and g.double_active and g.echo_charge == g.ECHO_CAPACITY
+
+func queue_label(g) -> String:
+	if g.star_lane.armed(g): return "Queue trail" if g.options84.english else "별길 예약"
+	return "Queue burst" if g.options84.english else "폭발 예약"
 
 const RESET: = 0.45
 const WINDOW: = 1.25
@@ -184,6 +188,22 @@ func resolve(g, a: Vector2, b: Vector2, el: int, hits: int, filled: bool, bonus:
 	else: g.sfx("swap", 1.0 + 0.035 * mini(hits, 3))
 
 
+# A short bell on the actual cooldown edge, independent of hitstop and slow motion.
+func ready_sound() -> AudioStreamWAV:
+	var wav := AudioStreamWAV.new()
+	wav.mix_rate = 22050
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	var frames := PackedByteArray()
+	var count := int(wav.mix_rate * 0.16)
+	frames.resize(count * 2)
+	for i in count:
+		var t := float(i) / wav.mix_rate
+		var wave := sin(TAU * 784 * t) + 0.36 * sin(TAU * 1174.66 * t)
+		var envelope := smoothstep(0, 0.004, t) * exp(-25 * t) * smoothstep(0, 0.035, 0.16 - t)
+		frames.encode_s16(i * 2, roundi(14000 * wave * envelope))
+	wav.data = frames
+	return wav
+
 func sound(release: bool, trail: = false) -> AudioStreamWAV:
 	var wav: = AudioStreamWAV.new()
 	wav.mix_rate = 22050
@@ -219,14 +239,37 @@ func star(d, p: Vector2, r: float, c: Color):
 	d.draw_rect(Rect2(p - Vector2(r, 2), Vector2(r * 2, 4)), c)
 	d.draw_rect(Rect2(p - Vector2.ONE * 3, Vector2.ONE * 6), Color(Color.WHITE, c.a))
 
+func draw_window(g):
+	if g.room_clear or g.seal_locked or g.boss_link.strike_time > 0: return
+	var waiting: bool = g.double_recharge > 0
+	var lane: bool = g.star_lane.armed(g)
+	if waiting:
+		if not can_queue(g): return
+	elif not lane and not ready(g): return
+	var tint: Color = g.star_lane.SKY if lane else GOLD
+	var remaining: float = g.star_lane.left / g.star_lane.WINDOW if lane else left / WINDOW
+	var amount := clampf(1.0 - g.double_recharge / RESET if waiting else remaining, 0, 1)
+	var d = g.draw_target
+	for p: Vector2 in [g.player, g.double_position]:
+		var at := (p - Vector2(0, 74)).round()
+		var ink := Color("241930")
+		d.draw_rect(Rect2(at + Vector2(-18, 12), Vector2(36, 5)), ink)
+		d.draw_rect(Rect2(at + Vector2(-17, 13), Vector2(34 * amount, 3)), tint)
+		if waiting and queued:
+			var check := PackedVector2Array([at + Vector2(-7, 0), at + Vector2(-2, 5), at + Vector2(8, -6)])
+			d.draw_polyline(check, ink, 7)
+			d.draw_polyline(check, tint, 3)
+		elif waiting:
+			for sign_x in [-1, 1]:
+				var dist := 6.0 + (1.0 - amount) * 11 if g.options84.skill_fx else 9.0
+				star(d, at + Vector2(sign_x * dist, 0), 5, tint)
+		else:
+			var pulse := 6.0 * smoothstep(0.83, 1.0, amount) if g.options84.skill_fx else 0.0
+			star(d, at, 8 + pulse, tint)
+
 func draw(g):
 	var d = g.draw_target
-	if ready(g):
-		for p in [g.player, g.double_position]:
-			var at: Vector2 = p - Vector2(0, 74)
-			star(d, at, 7 + 2 * sin(g.anim_time * 10), GOLD)
-			d.draw_rect(Rect2(at + Vector2(-17, 12), Vector2(34, 4)), Color("241930"))
-			d.draw_rect(Rect2(at + Vector2(-16, 13), Vector2(32 * minf(1, left / WINDOW), 2)), GOLD)
+	draw_window(g)
 	if age >= 0.48 or not g.options84.skill_fx or g.boss_link.strike_time > 0 or g.boss_release.broken > 0: return
 	var t: = age / 0.48
 	var a: = start - Vector2(0, 17)

@@ -299,10 +299,10 @@ func swap_tip(g, step: int):
 	var label: = "Swap" if en else "분신과 교대"
 	if step == TRAIL:
 		label = g.star_lane.label(g, true)
-		if queued: label = "Ready!" if en else "돌진 준비!"
+		if queued: label = "Queued" if en else "돌진 예약"
 	elif back:
 		label = "Again!" if en else "한 번 더!"
-		if queued: label = "Ready!" if en else "반사 준비!"
+		if queued: label = "Queued" if en else "반사 예약"
 	elif g.swap_path.hits > 0:
 		label = ("Pierce ×%d" if en else "관통 ×%d") % g.swap_path.hits
 	var hero: Vector2 = g.cues.screen(g, g.player)

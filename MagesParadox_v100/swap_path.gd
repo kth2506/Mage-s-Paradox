@@ -603,7 +603,8 @@ func hud(g):
 	if not enabled or g.state != "play" or not g.options84.hints: return
 	if g.first_climb.showing_trail(g) or (g.first_climb.cross_tip(g) and not danger): return
 	if g.first_climb.returning and not aiming and not g.twin.paired: return
-	if recent_time > 0 and (g.star_loop.flash > 0 or recent > 0 or g.twin.paired or g.twin.caught > 0) and not g.twin.ready(g) and not g.star_lane.ready(g):
+	var finished: bool = g.star_lane.result_left > 0
+	if recent_time > 0 and (finished or g.star_loop.flash > 0 or recent > 0 or g.twin.paired or g.twin.caught > 0) and not g.twin.ready(g) and not g.star_lane.ready(g):
 		var pos: Vector2 = g.dungeon_view.position + g.project_ground(g.player) * g.dungeon_view.scale
 		var below: = pos.y + 48
 		if g.star_lane.armed(g): pos.y -= 46
@@ -612,7 +613,7 @@ func hud(g):
 			pos.y += 44 + g.rhythm.return_left * 20
 		else:
 			pos.y -= 76 + (RECENT_DURATION - recent_time) * 36
-		if g.twin.caught > 0:
+		if finished or g.twin.caught > 0:
 			if pos.y <= 165:
 				pos.y = maxf(170, below)
 			pos.x = clampf(pos.x, 82, g.W - 82)
@@ -644,8 +645,13 @@ func hud(g):
 			if shattered > 0 and not returning and not g.twin.paired and g.twin.caught == 0 and g.star_loop.flash <= 0:
 				text = ("Shatter ×%d" if g.options84.english else "얼음 파괴 ×%d") % shattered
 				ink = Color("97f3ff")
+			if finished:
+				var count: int = g.star_lane.total_kills
+				text = "Triple swap!" if g.options84.english else "3연속 교대!"
+				if count > 0: text = ("3 swaps · %d kills" if g.options84.english else "3연속 교대 · %d처치") % count
+				ink = g.star_lane.SKY
 			if text.is_empty(): return
-			var width: = 150 if returning or g.twin.paired or shattered > 0 else 108
+			var width: = 150 if finished or returning or g.twin.paired or shattered > 0 else 108
 			var box: = Rect2(pos - Vector2(width * 0.5, 13), Vector2(width, 26))
 			g.pixel_hud_panel(box, ink, true, 0.96)
 			g.text_center_fit(pos + Vector2(0, 5), text, width - 7, 15, ink)

@@ -116,6 +116,7 @@ func run():
 		else: assert(g.state == "play" and g.chest_ult == g.ACTIVE_ULTIMATES[0])
 	await check_entry_cost(g)
 	await check_swaps(g)
+	check_swap_chain(g)
 	g.restart(true)
 	assert(g.crowd.mob_health(1, "Rat", false) == 28)
 	assert(g.crowd.mob_health(1, "Rat", true) == 70)
@@ -263,7 +264,7 @@ func check_swap_feedback(g):
 	g.twin.age = g.twin.rush.KICK_TIME
 	assert(g.twin.rush.recoil(g.twin).is_zero_approx())
 	g.twin.age = 0
-	for cue in ["twin", "star_lane"]:
+	for cue in ["twin", "star_lane", "swap_ready"]:
 		var samples: PackedByteArray = g.audio_tracks[cue].stream.data
 		var peak := 0
 		for i in range(0, samples.size(), 2):
@@ -1236,3 +1237,51 @@ func check_lower_poses(g):
 		assert(g.crown.sheet_pose(g, e, 0) == 1)
 		g.seal_locked = true
 		assert(g.crown.sheet_pose(g, e, 4) == 4)
+
+func check_swap_chain(g):
+	g.restart(true, false, false, false, 0, 17)
+	g.first_climb.inaugural = false
+	g.double_active = true
+	g.double_position = g.double_landing()
+	for e in g.enemies: e.hp = 1
+	tap(g, KEY_R)
+	assert(g.twin.full and g.twin.combo_kills == 3 and g.twin.can_queue(g))
+	g.boss_spawned = true
+	assert(not g.twin.can_queue(g))
+	g.boss_spawned = false
+	tap(g, KEY_R)
+	tap(g, KEY_R)
+	assert(g.twin.queued and g.swap_casts == 1)
+	g.audio_next.erase("swap_ready")
+	g.update_time_double(g.twin.RESET)
+	assert(g.swap_casts == 2 and g.twin.paired and g.star_lane.armed(g))
+	assert(not g.audio_next.has("swap_ready") and not g.twin.queued)
+	assert(g.climb_save.capture(g))
+	g.climb_save.resume_run(g)
+	tap(g, KEY_ESCAPE)
+	assert(g.star_lane.prior_kills == 3 and g.twin.can_queue(g))
+	g.spawn_enemy(false)
+	g.enemies.back().p = g.player.lerp(g.double_position, 0.5)
+	g.enemies.back().hp = 1
+	var press := InputEventScreenTouch.new()
+	press.position = g.get_global_transform_with_canvas() * g.touch.CLONE
+	press.pressed = true
+	g.touch.handle(g, press)
+	press.pressed = false
+	g.touch.handle(g, press)
+	assert(g.twin.queued)
+	g.update_time_double(g.twin.RESET)
+	assert(g.swap_casts == 3 and g.star_lane.total_kills == 4 and g.star_lane.result_left > 0)
+	assert(g.twin.combo_kills == 1 and not g.twin.queued)
+	g.restart(true)
+	g.double_active = true
+	g.double_position = g.double_landing()
+	g.begin_time_double()
+	g.audio_next.erase("swap_ready")
+	g.update_time_double(g.twin.RESET)
+	assert(g.twin.ready(g) and g.audio_next.has("swap_ready"))
+	g.audio_next.erase("swap_ready")
+	g.update_time_double(0.02)
+	assert(not g.audio_next.has("swap_ready"))
+	g.update_time_double(g.twin.WINDOW)
+	assert(not g.twin.ready(g) and not g.twin.queued)

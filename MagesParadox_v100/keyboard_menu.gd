@@ -72,8 +72,9 @@ func layout(g, reset: bool):
 			rows.append([t.STRIP])
 			rows.append([t.TRACK])
 			rows.append([t.resume_box(), t.NEW] if g.climb_save.floor_no > 0 else [t.START])
-			rows.append([t.BUILD, t.UPGRADES, g.collection.ENTRY])
+			rows.append([t.BUILD, t.LEGACIES, t.UPGRADES, g.collection.ENTRY])
 			start.y = 3
+		"shortcut_fee": rows = [[g.title_menu.CANCEL, g.title_menu.PAY]]
 		"more":
 			rows = [[g.TITLE_ARCHIVE], [g.TITLE_GRIMOIRE], [g.TITLE_QUIT], [g.TITLE_BACK]]
 		"pause": grid(g.pause_count(), 1, g.pause_rect84)
@@ -237,6 +238,7 @@ func sync(g, refresh: = false, key: = KEY_NONE):
 	if reset:
 		if key == KEY_ESCAPE or (key == KEY_TAB and page in ["stats84", "reactions"]):
 			back = return_boxes.get(next, Rect2())
+			if next == "title" and page == "perks": back = g.title_menu.LEGACIES
 			if next == "title" and page in ["loadout", "meta"]:
 				back = g.title_menu.BUILD if page == "loadout" else g.title_menu.UPGRADES
 		elif current.has_area():

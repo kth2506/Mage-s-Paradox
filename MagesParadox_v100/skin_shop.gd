@@ -2,7 +2,7 @@ extends RefCounted
 
 const OPEN := Rect2(532, 109, 180, 46)
 const ACTION := Rect2(458, 546, 364, 60)
-const PRICES := [0, 150, 300, 500]
+const PRICES := [0, 2500, 5000, 10000]
 const KO := ["달빛 마법사", "벚꽃의 전령", "서리 결정", "태양의 왕관"]
 const EN := ["Moon Mage", "Cherry Blossom", "Frost Crystal", "Sun Crown"]
 const TINT := [Color.WHITE, Color(1.85, 0.86, 0.88), Color(0.65, 1.95, 1.45), Color(2.05, 1.52, 0.46)]

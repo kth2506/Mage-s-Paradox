@@ -11,6 +11,7 @@ const LINK: = Rect2(840, 585, 230, 56)
 const FOLD: = BACK
 const LEGACIES: = Rect2(525, 585, 230, 56)
 var expanded: = false
+var from_title := false
 var editing: = false
 var before_auto: = {}
 var choosing: = false
@@ -252,6 +253,18 @@ func clear_scroll(g):
 	g.set_catalog_row(0)
 	g.menu_notice = ""
 
+func open_legacies(g, direct := false):
+	from_title = direct
+	g.state = "loadout"
+	editing = false
+	choosing = false
+	expanded = true
+	if direct:
+		legacy = 0
+		clear_scroll(g)
+	g.catalog_grab_offset = -1
+	g.menu_notice = ""
+
 func handle(g, event) -> bool:
 	if g.state not in ["loadout", "meta"]: return false
 	var meta: bool = g.state == "meta"
@@ -281,6 +294,9 @@ func handle(g, event) -> bool:
 	if not meta and expanded:
 		if FOLD.has_point(p) or (key and event.keycode == KEY_ESCAPE) or (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed):
 			expanded = false
+			if from_title:
+				from_title = false
+				g.state = "title"
 			g.catalog_grab_offset = -1
 			g.menu_notice = ""
 			return true
@@ -344,10 +360,7 @@ func handle(g, event) -> bool:
 		g.state = "title"
 		return true
 	if not meta and LEGACIES.has_point(p):
-		editing = false
-		expanded = true
-		g.catalog_grab_offset = -1
-		g.menu_notice = ""
+		open_legacies(g)
 		return true
 	if (META_LINK if meta else LINK).has_point(p) or (key and event.keycode == KEY_TAB):
 		editing = false
@@ -398,7 +411,7 @@ func header(g, items: Array):
 			link_button(g, LINK, "영구 강화", "power")
 			return
 		g.MoonUI.heading(g, 62, "유산 선택")
-		g.cute_button(FOLD, "Back" if g.options84.english else "마법 편성으로", true)
+		g.cute_button(FOLD, "Back" if g.options84.english else ("첫 화면으로" if from_title else "마법 편성으로"), true)
 		for i in PERKS.size():
 			chip(g, filter_rect(false, i), PERKS[i], i == legacy)
 	if items.is_empty():

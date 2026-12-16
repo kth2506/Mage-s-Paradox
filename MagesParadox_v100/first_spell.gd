@@ -43,6 +43,9 @@ func begin(g, start_route := 0, recipe := -1, style := -1):
 	route = start_route
 	if route > 0:
 		var ult: int = recipe if recipe in g.ACTIVE_ULTIMATES else g.ACTIVE_ULTIMATES[0]
+		if route == 5:
+			g.title_menu.confirm_shortcut(g, ult, style)
+			return
 		g.restart(true, route == 1, route == 2, route == 3, route if route >= 4 else 0, ult, style)
 		return
 	phase = BROWSE

@@ -856,6 +856,8 @@ func set_start_magic(treasure: int, focus: int):
 	support_training[0] = spell_supports(spells[0]).size()
 
 func restart(start_endless: bool = false, start_at_islands: bool = false, start_at_spire: bool = false, start_at_dream: bool = false, start_high: int = 0, treasure: int = -1, focus: int = -1):
+	var paid_start: bool = start_endless and start_high == 5 and not climb_save.restoring and replay_id < 0
+	if paid_start and (state != "shortcut_fee" or not meta.sky_crowned or meta.shards < title_menu.ENTRY_COST): return
 	pending_cast_sounds = 0
 	next_cast_sound = 0
 	audio_next.clear()
@@ -1044,7 +1046,11 @@ func restart(start_endless: bool = false, start_at_islands: bool = false, start_
 		if not climb_save.restoring:
 			first_climb.begin(self)
 			clone_growth.milestone(self, tower_floor(), true)
-		climb_save.capture(self)
+		# Commit the entry fee and new checkpoint in the same profile write.
+		if paid_start: meta.shards -= title_menu.ENTRY_COST
+		if not climb_save.capture(self) and paid_start:
+			meta.shards += title_menu.ENTRY_COST
+			state = "title"
 		return
 	enter_room()
 	if replay_id < 0 and int(meta.runs) == 0:
@@ -1752,6 +1758,9 @@ func _unhandled_input(event):
 		dispatch_input(event)
 
 func dispatch_input(event):
+	if state == "shortcut_fee":
+		title_menu.fee_input(self, event)
+		return
 	if state == "memory_room":
 		past_mage.room.handle(self, event)
 		return
@@ -4833,7 +4842,7 @@ func project_ground(point: Vector2) -> Vector2:
 	return point + dungeon_camera_offset()
 
 func update_dungeon_lighting(dt: float = 0.0):
-	var show_ground: bool = state not in ["memory_room", "merchant_book", "skins", "upgrade_guides", "journal", "field_map", "worldmap86", "settings84", "lore", "story", "reforge_slot", "reforge_element", "reforge_shape", "reforge_recipe", "reforge_confirm", "general_change", "grimoire", "title", "meta", "loadout", "archive", "dead", "win"]
+	var show_ground: bool = state not in ["shortcut_fee", "memory_room", "merchant_book", "skins", "upgrade_guides", "journal", "field_map", "worldmap86", "settings84", "lore", "story", "reforge_slot", "reforge_element", "reforge_shape", "reforge_recipe", "reforge_confirm", "general_change", "grimoire", "title", "meta", "loadout", "archive", "dead", "win"]
 	dungeon_backdrop.visible = show_ground
 	var in_opening_room: = is_intro_cellblock()
 	var zoom: = 0.94 if in_opening_room else TOP_DOWN_ZOOM
@@ -5832,6 +5841,10 @@ func draw_screen():
 	draw_target = self
 	world_draw98 = false
 	draw_target.draw_set_transform(Vector2.ZERO)
+	if state == "shortcut_fee":
+		draw_offset83 = Vector2.ZERO
+		title_menu.draw_fee(self)
+		return
 	if state == "memory_room":
 		draw_offset83 = Vector2.ZERO
 		past_mage.room.draw(self)
@@ -8182,6 +8195,7 @@ func menu_click(p: Vector2, bulk: bool = false):
 			sanctuary.expanded = false
 			sanctuary.editing = false
 			state = "loadout"
+		elif title_menu.LEGACIES.has_point(p): sanctuary.open_legacies(self, true)
 		elif title_menu.UPGRADES.has_point(p): state = "meta"
 		elif title_menu.SETTINGS.has_point(p): open_settings84("title")
 		elif title_menu.MORE.has_point(p): title_more_open = true

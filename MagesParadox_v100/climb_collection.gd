@@ -1,6 +1,6 @@
 extends RefCounted
 
-const ENTRY: = Rect2(1042, 566, 166, 80)
+const ENTRY: = Rect2(1084, 566, 124, 86)
 const CLAIM_ALL: = Rect2(858, 24, 178, 44)
 const REWARDS: = [30, 40, 60, 60, 100, 30, 40, 45]
 const BACK: = Rect2(1050, 24, 190, 44)

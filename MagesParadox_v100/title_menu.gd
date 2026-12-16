@@ -10,8 +10,15 @@ const CREAM: = Color("fff2d6")
 const START: = Rect2(708, 441, 480, 77)
 const NEW: = Rect2(1016, 441, 172, 77)
 var confirm_until: = 0
-const BUILD: = Rect2(688, 566, 166, 80)
-const UPGRADES: = Rect2(865, 566, 166, 80)
+const BUILD := Rect2(688, 566, 124, 86)
+const LEGACIES := Rect2(820, 566, 124, 86)
+const UPGRADES := Rect2(952, 566, 124, 86)
+const ENTRY_COST := 500
+const PAY := Rect2(648, 471, 245, 58)
+const CANCEL := Rect2(387, 471, 245, 58)
+var previous_screen := "title"
+var pending_ult := -1
+var pending_focus := -1
 const SETTINGS: = Rect2(1056, 24, 89, 39)
 const MORE: = Rect2(1155, 24, 102, 39)
 const DEFAULT: = Rect2(705, 350, 171, 30)
@@ -104,13 +111,45 @@ func start(g):
 var first_spell: = preload("res://first_spell.gd").new()
 
 func new_run(g):
-	if g.climb_save.floor_no > 0 and Time.get_ticks_msec() >= confirm_until:
+	# The paid route already confirms replacement together with the fee.
+	if selected != 5 and g.climb_save.floor_no > 0 and Time.get_ticks_msec() >= confirm_until:
 		confirm_until = Time.get_ticks_msec() + 4000
 		return
 	confirm_until = 0
 	if not enabled(g, selected): return
 	g.replay_id = -1
 	first_spell.begin(g, selected)
+
+func confirm_shortcut(g, ult: int, style: int):
+	previous_screen = "dead" if g.state == "dead" else "title"
+	pending_ult = ult
+	pending_focus = style
+	g.state = "shortcut_fee"
+
+func fee_input(g, event):
+	var key: int = event.keycode if event is InputEventKey and event.pressed and not event.echo else KEY_NONE
+	var click: bool = event is InputEventMouseButton and event.pressed
+	var left: bool = click and event.button_index == MOUSE_BUTTON_LEFT
+	var p: Vector2 = g.make_input_local(event).position if left else Vector2.INF
+	if key == KEY_ESCAPE or CANCEL.has_point(p) or (click and event.button_index == MOUSE_BUTTON_RIGHT):
+		g.state = previous_screen
+	elif PAY.has_point(p) and g.meta.shards >= ENTRY_COST and enabled(g, 5):
+		g.restart(true, false, false, false, 5, pending_ult, pending_focus)
+
+func draw_fee(g):
+	var en: bool = g.options84.english
+	var balance: int = g.meta.shards - ENTRY_COST
+	g.draw_menu_backdrop()
+	g.MoonUI.page(g, Rect2(300, 133, 680, 454))
+	g.MoonUI.heading(g, 215, "Start on floor 150" if en else "150층에서 출발", 31)
+	g.centered(271, ("Each new start costs %d shards" if en else "새로 출발할 때마다 파편 %d개를 사용해요") % ENTRY_COST, 21, CREAM)
+	g.draw_currency_value(Rect2(493, 300, 294, 48), g.Currency.SHARD, ("%d  →  %d" % [g.meta.shards, balance]) if balance >= 0 else str(g.meta.shards), 26, g.MOON_GOLD)
+	var note := "Resuming a saved run is free" if en else "저장한 등반은 무료로 이어갈 수 있어요"
+	if g.climb_save.floor_no > 0: note = ("Replaces your F%d save" if en else "기존 %d층 이어하기 기록을 덮어써요") % g.climb_save.floor_no
+	if balance < 0: note = ("Need %d more shards" if en else "파편이 %d개 부족해요") % -balance
+	g.centered(399, note, 20, Color("ffada5") if balance < 0 else Color("e1d3ff"))
+	g.cute_button(CANCEL, "Back" if en else "돌아가기")
+	g.cute_button(PAY, "Pay & start" if en else "파편 사용 후 출발", true, balance >= 0)
 
 func adjust(g, delta: int):
 	var value: = clampi(int(g.meta.climb_percent) + delta, 75, 200)
@@ -143,6 +182,7 @@ func handle(g, event) -> bool:
 		if not event.echo:
 			match event.keycode:
 				KEY_N: new_run(g);return true
+				KEY_L: g.sanctuary.open_legacies(g, true);return true
 				KEY_B: g.menu_click(BUILD.get_center());return true
 				KEY_U: g.menu_click(UPGRADES.get_center());return true
 				KEY_J: g.open_journal("title");return true
@@ -297,6 +337,10 @@ func draw_start(g):
 	var center: = face.get_center()
 	var title: = ("Start adventure" if g.options84.english else "모험 시작") if selected == 0 else ("%dF Challenge" if g.options84.english else "%d층부터 도전") % (maxi(1, selected * g.TOWER_SPAN))
 	if resume: title = ("%dF · Resume" if g.options84.english else "%d층 이어하기") % g.climb_save.floor_no
+	if selected == 5 and enabled(g, selected):
+		var cost := ("New run · %d shards" if g.options84.english else "새 출발 · 파편 %d개") % ENTRY_COST
+		if g.meta.shards < ENTRY_COST: cost += ("  (%d short)" if g.options84.english else "  (%d개 부족)") % (ENTRY_COST - g.meta.shards)
+		g.text_center_fit(Vector2(CENTER, 538), cost, 455, 16, g.MOON_GOLD)
 	var sprite: = int(g.anim_time * 4) % 2 if hot else 0
 	var p: = face.position + Vector2(16 if resume else 27, 10)
 	g.draw_texture_rect_region(g.MOON_MAGE, Rect2(p, Vector2(68, 57)), g.MAGE_REGIONS[sprite])
@@ -371,19 +415,24 @@ func draw(g):
 	draw_strip(g)
 	draw_difficulty(g)
 	draw_start(g)
-	for i in range(3):
-		var r: Rect2 = [BUILD, UPGRADES, g.collection.ENTRY][i]
+	for i in 4:
+		var r: Rect2 = [BUILD, LEGACIES, UPGRADES, g.collection.ENTRY][i]
 		var hot: = hover(g, r)
 		var face: Rect2 = g.button_face(r, false, hot)
 		var center: = face.get_center()
-		icon(g, center + Vector2(-49, 0), g.UPGRADE_PIXEL_ICONS, [0, 5, 16][i], 46)
-		g.text_center_fit(center + Vector2(22, 6), ("Spells" if i == 0 and g.options84.english else ["마법 편성", "영구 강화", "등반 수첩"][i]), 106, 18, g.BUTTON_TEXT)
+		var labels := ["Spells", "Legacies", "Upgrades", "Journal"] if g.options84.english else ["마법 편성", "유산 선택", "영구 강화", "등반 수첩"]
+		icon(g, center - Vector2(0, 13), g.UPGRADE_PIXEL_ICONS, [0, g.UPGRADE_ICON_KEYS.find("mastery"), 5, 16][i], 38)
+		g.text_center_fit(center + Vector2(0, 26), labels[i], 108, 17, g.BUTTON_TEXT)
+	if hover(g, LEGACIES):
+		var hint := ("Equipped %d/%d" if g.options84.english else "장착 %d/%d점") % [g.perk_points(), g.perk_budget()]
+		if not g.touch.enabled: hint += "  ·  L"
+		g.text_center_fit(Vector2(882, 680), hint, 222, 16, g.MOON_GOLD)
 	if hover(g, BUILD):
 		var spells: Array = g.starting_spells(g.meta.starter_kit_active, g.meta.equipped46)
 		for j in range(spells.size()):
 			g.draw_skill_icon(Vector2(BUILD.get_center().x + (j - (spells.size() - 1) * 0.5) * 36, 675), spells[j].element, spells[j].shape, 32)
 	if hover(g, UPGRADES):
-		g.draw_currency_value(Rect2(870, 658, 156, 35), g.Currency.SHARD, str(int(g.meta.shards)), 17)
+		g.draw_currency_value(Rect2(936, 658, 156, 35), g.Currency.SHARD, str(int(g.meta.shards)), 17)
 	var new_friends: bool = g.collection.rewards.pending(g) != 0
 	if hover(g, g.collection.ENTRY):
 		var text: = "받을 파편 %d개" % g.collection.pending_total(g)

@@ -30,10 +30,21 @@ func run():
 		g.meta[key] = true
 	var first = g.title_menu.first_spell
 	var previous := 0
+	var menu = g.title_menu
+	g.meta.shards = 2 * menu.ENTRY_COST
 	for route in 6:
+		g.state = "title"
 		g.title_menu.selected = route
 		g.title_menu.confirm_until = Time.get_ticks_msec() + 4000
 		g.title_menu.new_run(g)
+		assert(g.meta.shards == 2 * menu.ENTRY_COST)
+		if route == 5:
+			assert(g.state == "shortcut_fee")
+			g.queue_redraw()
+			await process_frame
+			await process_frame
+			click_box(g, menu.PAY)
+			assert(g.meta.shards == menu.ENTRY_COST)
 		if route == 0:
 			assert(g.state == "first_spell")
 			first.approach(0)
@@ -70,11 +81,17 @@ func run():
 			g.enter_exit()
 			await check_sanctuary(g, 2)
 			assert(g.tower_floor() == 61 and g.clone_growth.ranks.size() == 2)
+		g.state = "dead"
 		g.retry_result()
+		if route == 5:
+			assert(g.state == "shortcut_fee" and g.meta.shards == menu.ENTRY_COST)
+			click_box(g, menu.PAY)
+			assert(g.meta.shards == 0)
 		assert(first.route == route)
 		if route > 0:
 			assert(g.state == "clone_growth" and g.chest_ult == g.ACTIVE_ULTIMATES[route])
 		else: assert(g.state == "first_spell")
+	await check_entry_cost(g)
 	await check_swaps(g)
 	g.restart(true)
 	assert(g.crowd.mob_health(1, "Rat", false) == 28)
@@ -423,14 +440,14 @@ func click_box(g, box: Rect2):
 func check_skins(g):
 	g.state = "meta"
 	var shop = g.skins
-	g.meta.shards = 150
+	g.meta.shards = shop.PRICES[1]
 	click_box(g, shop.OPEN)
 	assert(g.state == "skins")
 	click_box(g, shop.card(3))
 	click_box(g, shop.ACTION)
-	assert(g.meta.skin == 0 and g.meta.shards == 150)
+	assert(g.meta.skin == 0 and g.meta.shards == shop.PRICES[1])
 	click_box(g, shop.card(1))
-	assert(g.meta.skin == 0 and g.meta.shards == 150)
+	assert(g.meta.skin == 0 and g.meta.shards == shop.PRICES[1])
 	g.queue_redraw()
 	await process_frame
 	await process_frame
@@ -446,11 +463,20 @@ func check_skins(g):
 	g.meta.skins = [0]
 	g.load_meta()
 	assert(g.meta.skin == 1 and g.meta.skins == [0, 1] and g.meta.shards == 0)
-	g.meta.shards = 500
+	# Ownership from a lower price tier remains valid, even at zero balance.
+	g.meta.skins = [0, 1, 2]
+	g.save_meta()
+	g.load_meta()
+	shop.selected = 2
+	shop.equip(g)
+	assert(g.meta.skin == 2 and g.meta.shards == 0)
+	shop.selected = 1
+	shop.equip(g)
+	g.meta.shards = shop.PRICES[3]
 	g.climb_save.blocked = true
 	shop.selected = 3
 	shop.equip(g)
-	assert(shop.failed and g.meta.skin == 1 and not g.meta.skins.has(3) and g.meta.shards == 500)
+	assert(shop.failed and g.meta.skin == 1 and not g.meta.skins.has(3) and g.meta.shards == shop.PRICES[3])
 	g.climb_save.blocked = false
 
 func press_key(g, code: Key):
@@ -565,3 +591,48 @@ func check_sanctuary(g, index: int):
 	Input.action_release("ui_up")
 	assert(g.tower_floor() == next and g.state == "play" and not c.in_vault and not v.climbing)
 	assert(c.ranks[offers[index]] == rank)
+
+func check_entry_cost(g):
+	var menu = g.title_menu
+	var checkpoint: String = g.meta.checkpoint
+	g.state = "title"
+	g.load_meta()
+	assert(g.meta.shards == 0 and checkpoint == g.meta.checkpoint)
+	menu.start(g)
+	assert(g.state == "clone_growth" and g.tower_floor() == 150 and g.meta.shards == 0)
+	g.state = "dead"
+	g.retry_climb()
+	click_box(g, menu.PAY)
+	assert(g.state == "shortcut_fee" and g.meta.shards == 0)
+	press_key(g, KEY_ESCAPE)
+	assert(g.state == "dead" and g.meta.checkpoint == checkpoint)
+	g.state = "title"
+	g.meta.shards = menu.ENTRY_COST
+	g.climb_save.blocked = true
+	menu.new_run(g)
+	click_box(g, menu.CANCEL)
+	assert(g.state == "title" and g.meta.shards == menu.ENTRY_COST and g.meta.checkpoint == checkpoint)
+	menu.new_run(g)
+	click_box(g, menu.PAY)
+	assert(g.state == "title" and g.climb_save.failed and g.meta.shards == menu.ENTRY_COST)
+	assert(g.meta.checkpoint == checkpoint)
+	g.climb_save.blocked = false
+	g.queue_redraw()
+	await process_frame
+	await process_frame
+	click_box(g, menu.LEGACIES)
+	assert(g.state == "loadout" and g.sanctuary.expanded)
+	g.queue_redraw()
+	await process_frame
+	await process_frame
+	press_key(g, KEY_ESCAPE)
+	assert(g.state == "title")
+	press_key(g, KEY_L)
+	assert(g.state == "loadout" and g.sanctuary.expanded)
+	click_box(g, g.sanctuary.FOLD)
+	assert(g.state == "title")
+	click_box(g, menu.BUILD)
+	click_box(g, g.sanctuary.LEGACIES)
+	assert(g.sanctuary.expanded)
+	press_key(g, KEY_ESCAPE)
+	assert(g.state == "loadout" and not g.sanctuary.expanded)

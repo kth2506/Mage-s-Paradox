@@ -177,6 +177,7 @@ func run():
 	await check_golem(g)
 	await check_evolutions(g)
 	await check_runes(g)
+	await check_sequences(g)
 	await check_duel(g)
 	await check_skins(g)
 	await check_lessons(g)
@@ -777,3 +778,115 @@ func check_runes(g):
 			g.shield_hp = 30
 			rune.trigger(g, g.player, g.double_position, 1)
 			assert(g.shield_hp == 30 and rune.uses == 2)
+
+# Find a reachable spot that is clear for the entire beat, including moving sweeps.
+func dodge_spot(g) -> Vector2:
+	for radius in [96, 135, 168, 200]:
+		for i in 24:
+			var offset := Vector2.from_angle(i * TAU / 24) * float(radius)
+			var p: Vector2 = g.player + offset
+			var clear := true
+			for m in g.boss_counter_regions:
+				if m.has("sweep"):
+					if g.seal_pressure.sweeps.contact(g, m, p, 0, m.art_span) < INF: clear = false
+				elif g.mirror.inside(m, p): clear = false
+			if not clear: continue
+			for j in range(1, 13):
+				if not g.on_floor(g.player + offset * j / 12.0, 14): clear = false
+			if clear: return p
+	return Vector2.INF
+
+func check_sequences(g):
+	var seq = g.sequences
+	var seen := {}
+	g.restart(true)
+	for n in range(3, 361, 3):
+		var steps: Array = seq.plan(n, 0)
+		if n < 12:
+			assert(steps.is_empty())
+			continue
+		assert(not seen.has(str(steps)), "Duplicate sequence on F%d" % n)
+		seen[str(steps)] = n
+		assert(steps != seq.plan(n, 1))
+		for i in steps.size(): assert(steps.find(steps[i]) == i)
+		g.endless_round = n
+		g.enter_endless_round()
+		g.boss_cycle_elapsed = 60
+		g.update_room_spawns(0.03)
+		var boss = g.enemies.back()
+		assert(boss.boss)
+		boss.major_clock = 0
+		g.phase_guard = 0
+		g.double_active = false
+		g.step(0.03, 0.03)
+		assert(seq.live(g), "Missing pattern on F%d" % n)
+		assert(g.boss_counter_regions[0].sequence == steps)
+		g.double_active = false
+		g.mirror.bait = 0
+		for i in steps.size():
+			assert(seq.live(g) and g.boss_counter_regions[0].beat == i, "Interrupted F%d step %d" % [n, i])
+			var mark = g.boss_counter_regions[0]
+			assert(mark.warning >= 1.0 and not seq.caption(g).is_empty())
+			if n == 171 and i == 1:
+				g.update_biome82(0.21)
+				assert(g.climb_save.capture(g))
+				g.climb_save.resume_run(g)
+				g.state = "play"
+				boss = g.mirror.boss(g)
+				assert(seq.live(g) and g.boss_counter_regions[0].beat == i)
+				assert(is_equal_approx(g.boss_counter_regions[0].warning, mark.warning))
+			if n in [30, 63, 171, 183]:
+				g.queue_redraw()
+				await process_frame
+				await process_frame
+			var destination := dodge_spot(g)
+			assert(destination.is_finite(), "No escape on F%d step %d" % [n, i])
+			for frame in 110:
+				g.player = g.player.move_toward(destination, 245 * 0.04)
+				g.update_biome82(0.04)
+				if not seq.live(g) or g.boss_counter_regions[0].beat != i: break
+		assert(not seq.live(g) and g.boss_exposure > 0, "No opening on F%d" % n)
+		assert(not seq.due(g, boss))
+		assert(seq.due(g, boss))
+		g.boss_phase = 1
+		assert(not seq.due(g, boss))
+		g.seal_locked = true
+		assert(not seq.due(g, boss))
+		g.seal_locked = false
+	# Intercept both fork branches with the clone before they reach the player.
+	g.restart(true)
+	g.endless_round = 42
+	g.enter_endless_round()
+	g.boss_cycle_elapsed = 60
+	g.update_room_spawns(0.03)
+	var enemy = g.enemies.back()
+	seq.cast(g, enemy)
+	g.double_active = true
+	g.double_position = g.boss_counter_regions[0].sweep[1]
+	for frame in 80: g.update_biome82(0.04)
+	assert(not seq.live(g) and g.boss_exposure > 0 and not g.boss_pattern_hit)
+	# Standing on the cross must hurt and deny the opening.
+	g.restart(true)
+	g.endless_round = 12
+	g.enter_endless_round()
+	g.boss_cycle_elapsed = 60
+	g.update_room_spawns(0.03)
+	g.double_active = false
+	g.shield_hp = 0
+	g.boss_hit_grace = 0
+	var hp: float = g.hp
+	seq.cast(g, g.enemies.back())
+	for frame in 55: g.update_biome82(0.04)
+	assert(g.hp < hp and g.boss_pattern_hit and g.boss_exposure <= 0)
+	# Reaching the golem seal mid-sequence removes all pending attacks.
+	g.restart(true)
+	g.endless_round = 171
+	g.enter_endless_round()
+	g.boss_cycle_elapsed = 60
+	g.update_room_spawns(0.03)
+	var golem = g.enemies.back()
+	seq.cast(g, golem)
+	golem.hp = golem.max * g.boss_thresholds()[0] - 1
+	g.step(0.03, 0.03)
+	assert(g.seal_locked and not seq.live(g) and not seq.advance(g))
+	assert(not g.biome_marks82.any(func(m): return m.get("signature", false)))

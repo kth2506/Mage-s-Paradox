@@ -541,6 +541,7 @@ var contact_cooldown := 0.0
 var seal_mob_grace: = 0.0
 var duels: = preload("res://tower_duels.gd").new()
 var dream_lights: = preload("res://dream_lights.gd").new()
+var sequences := preload("res://boss_sequences.gd").new()
 var royal: = preload("res://royal_assault.gd").new()
 var seal_pressure: = preload("res://seal_pressure.gd").new()
 var seal_locked: = false
@@ -2307,6 +2308,9 @@ func step(dt, combat_seconds: float = -1.0):
 				e.erase("dive_stun")
 			e["major_clock"] = float(e.get("major_clock", 0.7)) - cast_dt
 			if e.major_clock <= 0 and phase_guard <= 0 and boss_counter_regions.is_empty() and not guardian_volley_pending and warden_charge_time <= 0 and float(e.get("attack_windup", 0)) <= 0:
+				if sequences.due(self, e):
+					sequences.cast(self, e)
+					continue
 				if crown.id >= 0 and royal.due(self, e):
 					royal.cast(self, e)
 				elif reef_net.due(self, e):
@@ -8755,6 +8759,7 @@ func update_biome82(dt: float):
 		endless_variation_active = false
 	biome_marks82 = biome_marks82.filter( func(entry82): return not entry82.active or entry82.duration > 0.0)
 	if not boss_counter_regions.is_empty() and not biome_marks82.any( func(mark): return mark.get("signature", false)):
+		if sequences.advance(self): return
 		if seal_locked and island_region < 0 and crown.id < 0 and stage == 0:
 			seal_pressure.miss(self)
 		if seal_locked and island_region == 1:
@@ -8872,7 +8877,9 @@ func draw_boss_hud():
 		elif boss_exposure > 0: caption = ("Opening  %.1fs" if options84.english else "공격 기회  %.1f초") % boss_exposure
 		elif e.get("major_casting", false) and not boss_counter_regions.is_empty(): caption = mirror.PATTERNS[mirror.armed_cast][0] if mirror.armed_cast >= 0 else (archipelago.SIGNATURES[island_region] if island_region >= 0 else MAJOR_NAMES[stage])
 		if not seal_locked and boss_exposure <= 0 and crown.id >= 0 and e.get("major_casting", false): caption = upper.BOOK.DATA[upper.k][4] if crown == upper else sovereign.MOVES[sovereign.key] if crown == sovereign else crown.SIGNATURES[crown.id]
-		if not seal_locked and not boss_counter_regions.is_empty() and boss_counter_regions[0].has("royal"):
+		if sequences.live(self) and boss_exposure <= 0:
+			caption = sequences.caption(self)
+		elif not seal_locked and not boss_counter_regions.is_empty() and boss_counter_regions[0].has("royal"):
 			var kind: int = boss_counter_regions[0].royal
 			caption = royal.ENGLISH[kind] if options84.english else royal.TITLES[kind]
 		elif reef_net.live(self):

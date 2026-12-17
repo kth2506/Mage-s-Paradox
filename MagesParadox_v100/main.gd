@@ -551,6 +551,7 @@ var sequences := preload("res://boss_sequences.gd").new()
 var royal: = preload("res://royal_assault.gd").new()
 var summit := preload("res://summit_seal.gd").new()
 var seal_pressure: = preload("res://seal_pressure.gd").new()
+const SealClues := preload("res://seal_clues.gd")
 var seal_locked: = false
 var reef_net: = preload("res://reef_net.gd").new()
 var clockfall: = preload("res://clockfall.gd").new()
@@ -1098,6 +1099,7 @@ func district_name() -> String:
 
 func enter_room(continue_from_player: bool = false):
 	summit.kind = -1
+	summit.returning = false
 	districts.select(tower_floor() if endless_mode else 0)
 	cues.lesson.reset()
 	tower_echo.flash = 0
@@ -1526,6 +1528,8 @@ func update_room_spawns(dt: float):
 			journey_boss_reinforce = maxf(1.2, 2.5 - portal_batches * 0.2) if endless_mode else maxf(1.8, 4.2 - portal_batches * 0.24)
 		return
 	if boss_spawned:
+		# Let the player read a new rule before adding more targets to the board.
+		if summit.live(self) or sequences.memory.active(self) or (seal_locked and seal_pressure.reading(self)): return
 		journey_boss_reinforce -= dt
 		if journey_boss_reinforce > 0.0: return
 		var count: = 2 + (floori(float(difficulty_round()) / 6.0) if endless_mode else 0)
@@ -1539,7 +1543,7 @@ func update_room_spawns(dt: float):
 		for i in range(count):
 			spawn_enemy(false, false, posmod(room_spawns, 4), i, false, seats[i] if not seats.is_empty() else Vector2.INF)
 		journey_boss_reinforce = reinforcement_timeout() + 1.0
-		if pressing: journey_boss_reinforce = maxf(1.35, journey_boss_reinforce * 0.54)
+		if pressing: journey_boss_reinforce = maxf(3.5, journey_boss_reinforce)
 		return
 	if endless_mode:
 		boss_cycle_elapsed += dt
@@ -4933,7 +4937,9 @@ func update_combat_camera(dt: float, swapped: = false):
 		elif seal_locked and crown == upper and upper.k != 4:
 			focus = upper.badge.frame(focus, player, anchor, zoom)
 	focus = focus.clamp(min_focus, max_focus)
-	if seal_locked and crown == sovereign and sovereign.key in [2, 3]:
+	if sequences.memory.active(self):
+		focus = sequences.memory.frame(self, focus, anchor, zoom)
+	elif seal_locked and crown == sovereign and sovereign.key in [2, 3]:
 		focus = sovereign.trial.keep_visible(self, focus, anchor, zoom)
 	elif seal_locked and crown == sovereign and sovereign.key == 4 and not summit.live(self):
 		focus = sovereign.keep.frame_gate(self, sovereign, focus, anchor, zoom)
@@ -8831,6 +8837,9 @@ func update_biome82(dt: float):
 	if room_clear:
 		biome_marks82.clear()
 		return
+	if sequences.memory.active(self):
+		var lead: Dictionary = boss_counter_regions[0]
+		lead.read_left = maxf(0, lead.read_left - dt)
 	if seal_locked: seal_pressure.tick(self, dt)
 	elif crown == sovereign:
 		sovereign.terrain_tick(self, dt)
@@ -8950,7 +8959,7 @@ func update_biome82(dt: float):
 			else:
 				seal_pressure.miss(self)
 				seal_retry = 1.4
-		elif not boss_pattern_hit and (guardian_started or endless_variation_active or landed_in_counter_position()):
+		elif boss_exposure <= 0 and not boss_pattern_hit and (guardian_started or endless_variation_active or landed_in_counter_position()):
 			expose_boss()
 		boss_counter_regions.clear()
 		endless_variation_active = false
@@ -9054,6 +9063,7 @@ func draw_boss_hud():
 		var caption: = ""
 		if seal_locked and not cues.teaching(self):
 			caption = seal_caption()
+			SealClues.draw(self)
 		elif boss_exposure > 0 and mirror.feedback_time > 0 and mirror.feedback.begins_with("봉인 해제"):
 			var bonus: = roundi((BOSS_EXPOSURE_MULTIPLIER - 1) * 100)
 			caption = ("Seal broken  ·  +%d%% damage" if options84.english else "봉인 해제  ·  주는 피해 +%d%%") % bonus
@@ -9065,6 +9075,7 @@ func draw_boss_hud():
 		if not seal_locked and boss_exposure <= 0 and crown.id >= 0 and e.get("major_casting", false): caption = upper.BOOK.DATA[upper.k][4] if crown == upper else sovereign.MOVES[sovereign.key] if crown == sovereign else crown.SIGNATURES[crown.id]
 		if sequences.live(self) and boss_exposure <= 0:
 			caption = sequences.caption(self)
+			sequences.preview(self)
 		elif not seal_locked and not boss_counter_regions.is_empty() and boss_counter_regions[0].has("royal"):
 			var kind: int = boss_counter_regions[0].royal
 			caption = royal.ENGLISH[kind] if options84.english else royal.TITLES[kind]
@@ -9102,7 +9113,7 @@ func draw_boss_hud():
 			cues.glyphs.draw(self, sign, Vector2(466, 102), 1.0, anim_time)
 		if not caption.is_empty():
 			cute_panel(Rect2(490, 85, 300, 34), MoonUI.INK.lerp(accent, 0.12), accent, 13, 1)
-			text_center_fit(Vector2(640, 108), caption, 282, 19 if touch.enabled else 17, accent)
+			text_center_fit(Vector2(640, 108), caption, 282, CombatHUD.fit_size(self, ui_text(caption), 282, 19 if touch.enabled else 17), accent)
 			var fraction: = 0.0
 			if seal_locked:
 				if summit.live(self): fraction = summit.meter(self)

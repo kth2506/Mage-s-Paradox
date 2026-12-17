@@ -47,8 +47,8 @@ func herd(c, p: Vector2, q: Vector2) -> bool:
 func chick(c) -> Vector2:
 	return c.center + Vector2([-86, 94, -8][c.count] * c.turn, [60, 24, 89][c.count])
 
-func downpour(c) -> float:
-	return 2.36 if c.turn > 0 else 2.04
+func downpour(_c) -> float:
+	return 2.85
 
 func roof(c, p: Vector2, q: Vector2) -> bool:
 	var bird: = chick(c)
@@ -120,8 +120,8 @@ func fits(c, p: Vector2, q: Vector2) -> bool:
 		9: return cuts(c, p, q) != 0
 	return false
 
-func strike_time(c) -> float:
-	return 2.65 if c.turn > 0 else 2.22
+func strike_time(_c) -> float:
+	return 3.1
 
 func letter(c, p: Vector2, q: Vector2) -> Vector2:
 	if not c.armed: return c.start

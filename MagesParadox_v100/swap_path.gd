@@ -59,7 +59,11 @@ func keyboard(g, event) -> bool:
 		opening_aim = g.boss_link.opportunity(g)
 		auto_flank = opening_aim
 		var goal: Vector2
-		if g.reef_net.placement(g).is_finite():
+		if g.sequences.memory.active(g):
+			# Start from the nearest footprint, never the hidden solution.
+			goal = g.sequences.memory.nearest(g, g.player, RANGE)
+			if not goal.is_finite(): goal = g.double_landing()
+		elif g.reef_net.placement(g).is_finite():
 			net_aim = true
 			auto_flank = false
 			opening_aim = false
@@ -271,10 +275,13 @@ func crosses(e: Dictionary, a: Vector2, b: Vector2, locked: bool, extra: = 0.0) 
 func landing(g, delta: Vector2) -> Vector2:
 	var offset: = delta.limit_length(RANGE)
 	var p: Vector2 = g.player + offset
+	if g.sequences.memory.active(g):
+		var mark: Vector2 = g.sequences.memory.nearest(g, p, 48)
+		if mark.is_finite(): return mark
 	if not g.seal_locked and not g.boss_counter_regions.is_empty() and g.boss_counter_regions[0].has("royal"):
 		p = g.royal.aim(g, p)
 	elif g.summit.live(g):
-		var seat: Vector2 = g.summit.copy_goal(g)
+		var seat: Vector2 = g.summit.opposite_pad(g.player) if g.summit.blind_return(g) else g.summit.copy_goal(g)
 		if seat.is_finite() and seat.distance_to(p) < 52 and seat.distance_to(g.player) <= RANGE: p = seat
 	elif g.crown == g.upper: p = g.upper.assist(g, p)
 	elif g.sovereign.trial.lava.active(g): p = g.sovereign.trial.lava.snap(g, p)

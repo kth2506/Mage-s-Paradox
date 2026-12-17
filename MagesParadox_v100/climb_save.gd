@@ -113,7 +113,7 @@ const LIVE: = {
 }
 const BATTLE: = {
 	"cues.lesson": "started completed remaining weight anchor zoom follow_up",
-	"summit": "kind written_from written_to hub order elapsed timer charge last accepted retry",
+	"summit": "kind returning written_from written_to hub order elapsed timer charge last accepted retry",
 	"duels": "left rest source impact energized_at",
 	"seal_pressure": "clock beat region empowered misses elapsed best milestone warning_left impact_left flash start end cuts",
 	"clock_echo": "start end left fired step_index force sealed",

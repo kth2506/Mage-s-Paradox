@@ -40,7 +40,7 @@ var flash: = 0.0
 
 func begin(g, s):
 	hub = g.player
-	pace = 1.0 + 0.08 * (g.boss_phase - 1) + 0.06 * int(g.tower_floor() > 180)
+	pace = 1.0
 	passage = 0
 	flash = 0
 	if g.island_region != 7:

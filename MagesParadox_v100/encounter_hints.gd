@@ -141,6 +141,13 @@ func recap(now: float) -> String:
 func retry_tip(g) -> Array:
 	var en: bool = g.options84.english
 	if g.summit.live(g):
+		if g.summit.returning:
+			match g.summit.rule(g):
+				g.summit.REWRITE: return ["Read the recorded arrow", "Swap from tip to tail"] if en else ["화살표 방향을 확인하고", "끝에서 시작으로 교대해요"]
+				g.summit.MOON:
+					if g.summit.kind != g.summit.ARCHIVE:
+						return ["Watch three moons", "Walk in reverse"] if en else ["마지막에 켜진 달부터", "거꾸로 밟아 보세요"]
+				g.summit.FLEET: return ["Anchor the clone", "Aim in reverse order"] if en else ["분신을 가운데에 두고", "걸었던 역순으로 겨눠요"]
 		match g.summit.rule(g):
 			g.summit.FORGE: return ["Swap before impact", "Leave clone on anvil"] if en else ["망치가 닿기 전 교대해", "모루에 분신을 남겨요"]
 			g.summit.TIDE: return ["Clone on blue", "Hide behind it"] if en else ["파란 발판에 분신을 두고", "그 뒤에 숨어요"]
@@ -155,6 +162,10 @@ func retry_tip(g) -> Array:
 			3: return ["Leave your clone", "under the hammer"] if en else ["망치가 떨어질 곳에", "분신만 남겨요"]
 			6: return ["Hide behind your clone", "until the book hits"] if en else ["책이 날아올 때까지", "분신 뒤에 숨어요"]
 			9: return ["Lure the ember", "Swap through the boss"] if en else ["혼불을 분신에게 넘기고", "교대로 보스를 관통해요"]
+		if g.endless_mode:
+			var clue: String = g.SealClues.line(g)
+			var split := clue.find(" ", maxi(0, clue.length() / 2 - 3))
+			if split > 0: return [clue.left(split), clue.substr(split + 1)]
 	if g.swap_casts == 0:
 		if g.touch.enabled: return ["Place behind a foe", "Tap Swap"] if en else ["적 뒤에 분신을 배치하고", "분신 버튼을 눌러요"]
 		return ["Q · Place behind foe", "R · Swap through"] if en else ["Q로 적 뒤에 분신 배치", "R로 교대해 관통해요"]

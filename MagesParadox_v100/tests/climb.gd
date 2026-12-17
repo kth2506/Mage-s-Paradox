@@ -228,6 +228,7 @@ func run():
 	await check_runes(g)
 	await check_sequences(g)
 	await check_summits(g)
+	check_boss_logic(g)
 	check_region_art(g)
 	check_upper_poses(g)
 	check_lower_poses(g)
@@ -1116,7 +1117,9 @@ func check_sequences(g):
 				await process_frame
 			var destination := dodge_spot(g)
 			assert(destination.is_finite(), "No escape on F%d step %d" % [n, i])
-			for frame in 110:
+			var timeout := 0.0
+			for m in g.boss_counter_regions: timeout = maxf(timeout, m.warning + m.duration)
+			for frame in ceili(timeout / 0.04) + 3:
 				g.player = g.player.move_toward(destination, 245 * 0.04)
 				g.update_biome82(0.04)
 				if not seq.live(g) or g.boss_counter_regions[0].beat != i: break
@@ -1166,9 +1169,97 @@ func check_sequences(g):
 	assert(g.seal_locked and not seq.live(g) and not seq.advance(g))
 	assert(not g.biome_marks82.any(func(m): return m.get("signature", false)))
 
+func check_boss_logic(g):
+	var seq = g.sequences
+	var memory = seq.memory
+	var pressure = g.seal_pressure
+	assert(g.SealClues.CLUES.size() == 60)
+	assert(memory.answer(memory.MIDDLE, [30, 10, 20]) == 2)
+	assert(memory.answer(memory.SKIP_NEAR, [10, 30, 20]) == 1)
+	assert(memory.answer(memory.SKIP_FAR, [10, 20, 30]) == 1)
+	assert(memory.answer(memory.FROM_FIRST, [0, 190, 110]) == 1)
+	assert(memory.answer(memory.FROM_LAST, [180, 115, 0]) == 0)
+	var phases := 0
+	var rules := {}
+	g.restart(true)
+	for n in range(3, 361, 3):
+		g.endless_round = n
+		g.enter_endless_round()
+		g.enemies.clear()
+		g.boss_cycle_elapsed = 60
+		g.update_room_spawns(0.03)
+		var boss: Dictionary = g.mirror.boss(g)
+		assert(not boss.is_empty() and not g.boss_title().is_empty())
+		if n >= 18:
+			var route: Array = seq.plan(n, 0)
+			var p: Vector2 = g.player
+			var previous := [p + Vector2(-165, 35), p + Vector2(105, -89)].slice(0, route.size() - 2)
+			boss.sequence_turn = 1
+			g.phase_guard = 0
+			g.double_active = true
+			seq.beat(g, route, route.size() - 2, boss.p, 1, previous)
+			var lead: Dictionary = g.boss_counter_regions[0]
+			assert(memory.active(g) and lead.read_time > 2)
+			rules[lead.recall] = true
+			var correct: Vector2 = lead.prints[lead.solution]
+			assert(correct.distance_to(p) <= g.swap_path.RANGE and g.on_floor(correct, 13))
+			g.double_position = correct
+			g.player = correct
+			assert(not memory.counter(g, lead, boss))
+			g.player = p + Vector2(0, 100)
+			if lead.prints.size() > 1:
+				g.double_position = lead.prints[(lead.solution + 1) % lead.prints.size()]
+				assert(not memory.counter(g, lead, boss))
+			if n == 18:
+				g.double_active = false
+				g.double_recharge = 0
+				press_key(g, KEY_Q)
+				assert(g.double_active and g.double_position.is_equal_approx(correct))
+			if n == 306:
+				g.update_biome82(0.28)
+				assert(g.climb_save.capture(g))
+				g.climb_save.resume_run(g)
+				g.state = "play"
+				boss = g.mirror.boss(g)
+				var restored: Dictionary = g.boss_counter_regions[0]
+				assert(restored.prints == lead.prints and restored.solution == lead.solution)
+				assert(restored.read_left == lead.read_left)
+			g.double_position = correct
+			g.biome_marks82.clear()
+			g.update_biome82(0.03)
+			assert(not seq.live(g) and g.boss_exposure > g.BOSS_EXPOSURE_DURATION)
+			assert(g.double_recharge == 0)
+		# Enter every native seal, including both phases on the second circuit.
+		# Clear each after checking its live state so the next threshold is reachable.
+		for threshold in g.boss_thresholds():
+			g.phase_guard = 0
+			boss.hp = boss.max * threshold - 1
+			g.step(0.03, 0.03)
+			assert(g.seal_locked and not memory.active(g), "Missing seal on F%d" % n)
+			g.phase_guard = 0
+			g.seal_prompt.refresh(g)
+			assert(not g.seal_caption().is_empty())
+			for lang in [true, false]:
+				g.options84.english = lang
+				assert(not g.SealClues.line(g).is_empty())
+			pressure.watch(g, 35.0)
+			assert(pressure.misses == 0 and pressure.impact_left == 0)
+			if n == 171:
+				pressure.miss(g)
+				assert(pressure.misses == 1)
+				g.crown.count = 1
+				pressure.watch(g, 0.1)
+				assert(pressure.misses == 0 and pressure.elapsed == 0)
+			g.update_biome82(0.04)
+			g.complete_clone_seal()
+			phases += 1
+	assert(phases == 191 and rules.size() == memory.RULES.size())
+	print("PASS boss logic: 120 fights, %d phases, %d memory rules" % [phases, rules.size()])
+
 func check_summits(g):
 	var s = g.summit
-	for n in [30, 60, 90, 120, 150, 180, 210, 360]:
+	var routes := {}
+	for n in range(30, 361, 30):
 		g.restart(true)
 		g.endless_round = n
 		g.enter_endless_round()
@@ -1187,17 +1278,23 @@ func check_summits(g):
 		g.step(0.03, 0.03)
 		assert(s.live(g) and g.boss_phase == 2 and g.crown.count == 0)
 		assert(s.kind == (n / 30 - 1) % 6)
+		assert(s.returning == (n > 180))
 		g.phase_guard = 0
 		g.journey_boss_reinforce = 100
+		var route := []
 		for i in g.crown.goal:
 			var mode: int = s.rule(g)
+			route.append(mode)
 			assert(g.cues.retry_tip(g).size() == 2)
 			g.player = s.hub
 			g.double_position = s.hub
 			assert(not s.update(g, boss, 0.05))
 			assert(g.crown.count == i)
 			if mode != s.MOON:
-				assert(s.objective(g, g.seal_prompt) in [g.seal_prompt.PLACE, g.seal_prompt.STEP])
+				if s.blind_return(g) or (mode == s.FLEET and s.returning):
+					assert(s.objective(g, g.seal_prompt) == g.seal_prompt.NONE)
+				else:
+					assert(s.objective(g, g.seal_prompt) in [g.seal_prompt.PLACE, g.seal_prompt.STEP])
 				assert(g.on_floor(s.hero_goal(g), 14) and g.on_floor(s.copy_goal(g), 14))
 				g.player = s.hero_goal(g)
 				g.double_position = s.copy_goal(g)
@@ -1205,7 +1302,7 @@ func check_summits(g):
 				s.FORGE:
 					assert(not s.update(g, boss, 0.03))
 					assert(s.timer > 0 and not s.accepted)
-					assert(not s.update(g, boss, 1.6) and g.crown.count == i)
+					assert(not s.update(g, boss, s.HAMMER + 0.05) and g.crown.count == i)
 					assert(not s.update(g, boss, 0.03))
 					g.double_recharge = 0
 					g.begin_time_double()
@@ -1229,11 +1326,16 @@ func check_summits(g):
 					assert(s.accepted)
 				s.REWRITE:
 					assert(s.written_from.distance_to(s.written_to) > 160)
-					g.player = s.written_from
-					g.double_position = s.written_to
+					var spin: int = {270:1, 300:-1, 360:[0, 1, -1][s.order[0]]}.get(n, 0)
+					var angle := spin * PI / 2
+					g.player = s.hub + (s.written_from - s.hub).rotated(angle)
+					g.double_position = s.hub + (s.written_to - s.hub).rotated(angle)
 					g.double_recharge = 0
 					g.begin_time_double()
 					assert(not s.accepted)
+					if s.returning:
+						assert(s.retry > 0)
+						assert(s.opposite_pad(g.player).is_equal_approx(g.double_position))
 					g.double_recharge = 0
 					g.begin_time_double()
 					assert(s.accepted)
@@ -1244,9 +1346,15 @@ func check_summits(g):
 						g.player = s.hub
 						assert(not s.update(g, boss, 0.1))
 						s.elapsed = 3
-					g.player = s.moon(s.order[i])
+					var order_index: int = 2 - i if n in [300, 330] else i
+					g.player = s.moon(s.order[order_index])
 					assert(g.on_floor(g.player, 14))
 				s.FLEET:
+					if s.returning:
+						var index: int = i - 3 if n == 330 else 5 - i
+						assert(s.ship(g).is_equal_approx(s.moon(s.order[index])))
+						g.player = s.moon(s.order[(index + 1) % 3])
+						assert(not s.update(g, boss, 0.65) and s.charge == 0)
 					g.player = s.hub * 2 - s.hero_goal(g)
 					assert(not s.update(g, boss, 0.6) and s.charge == 0)
 					g.player = s.hero_goal(g)
@@ -1265,6 +1373,8 @@ func check_summits(g):
 			g.step(0.03, 0.03)
 			assert(g.crown.count == i + 1, "F%d step %d" % [n, i])
 		assert(not g.seal_locked and g.boss_exposure > 0)
+		assert(not routes.has(str(route)), "Repeated summit on F%d" % n)
+		routes[str(route)] = n
 
 func check_retry(g):
 	var first = g.title_menu.first_spell

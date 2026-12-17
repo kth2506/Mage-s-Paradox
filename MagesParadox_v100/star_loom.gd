@@ -50,7 +50,7 @@ func needs_pull(g, s) -> bool:
 func tick(g, s, dt: float) -> bool:
 	s.linked = g.double_active and s.threads(g.player, g.double_position)
 	if not s.linked and not wing.is_zero_approx():
-		phase += dt * (2.45 if g.tower_floor() > 180 else 2.1)
+		phase += dt * 1.8
 		s.anchors[1] = center + wing * cos(phase)
 		s.linked = g.double_active and s.threads(g.player, g.double_position)
 	if s.linked and not wing.is_zero_approx():

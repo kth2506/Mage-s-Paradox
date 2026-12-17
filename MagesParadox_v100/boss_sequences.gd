@@ -1,5 +1,7 @@
 extends RefCounted
 
+var memory := preload("res://boss_memory.gd").new()
+
 # A sequence takes one major attack slot. Original attacks retain their own cursor.
 enum {SPLIT, RIPPLE, FORK, RETURN, CROSS, TIDE, COIL, TWINS, HOUR, TRAIL, PINCH, ECLIPSE, FEINT, WEAVE}
 const CALLS := [
@@ -18,38 +20,44 @@ const CALLS := [
 	["엇박자 · 줄 사이로", "Offbeat · Between lines"],
 	["매듭 · 분신으로 차단", "Knot · Block with clone"]
 ]
-# Each column is a boss in the district. A later beat locks onto the new position.
+# Ten guardians per region. The return climb reads the original motif backwards
+# and adds a pair of related attacks (the first three recall their seal lesson).
 const ROUTES := [
-	[[], [], [], [CROSS], [FORK], [TIDE], [RIPPLE], [TWINS], [HOUR], [PINCH, RETURN]],
-	[[TIDE, CROSS], [SPLIT, FORK], [TWINS, RIPPLE], [FORK, TIDE], [RIPPLE, PINCH],
+	[[], [], [], [CROSS], [FORK], [TRAIL, PINCH], [SPLIT, CROSS], [RIPPLE, TWINS], [WEAVE, HOUR], [PINCH, RETURN]],
+	[[CROSS, RETURN], [TIDE, CROSS], [TWINS, RIPPLE], [FORK, TIDE], [RIPPLE, PINCH],
 	 [WEAVE, RETURN], [PINCH, SPLIT], [CROSS, TWINS], [COIL, FORK], [FEINT, TIDE, RETURN]],
-	[[HOUR, TRAIL], [FEINT, PINCH], [TRAIL, CROSS], [RETURN, HOUR], [ECLIPSE, SPLIT],
-	 [CROSS, COIL], [FORK, FEINT], [HOUR, RETURN], [TWINS, TRAIL], [PINCH, HOUR, ECLIPSE]],
-	[[COIL, TWINS, RETURN], [WEAVE, CROSS, RIPPLE], [ECLIPSE, FORK, TRAIL], [SPLIT, RETURN, HOUR], [TWINS, TIDE, COIL],
+	[[HOUR, TRAIL, CROSS], [FEINT, PINCH, HOUR], [TRAIL, CROSS, RETURN], [RETURN, HOUR, FORK], [ECLIPSE, SPLIT, TIDE],
+	 [COIL, CROSS, HOUR], [FORK, FEINT, RIPPLE], [HOUR, RETURN, PINCH], [TWINS, TRAIL, SPLIT], [PINCH, HOUR, ECLIPSE]],
+	[[TRAIL, TWINS, RETURN], [WEAVE, CROSS, RIPPLE], [ECLIPSE, FORK, TRAIL], [SPLIT, RETURN, HOUR], [TWINS, TIDE, COIL],
 	 [FEINT, WEAVE, CROSS], [TRAIL, PINCH, RETURN], [HOUR, TWINS, FORK], [RIPPLE, COIL, SPLIT], [CROSS, RETURN, ECLIPSE]],
 	[[FORK, TIDE, TRAIL], [COIL, FEINT, RETURN], [TRAIL, WEAVE, SPLIT], [TWINS, PINCH, HOUR], [SPLIT, ECLIPSE, CROSS],
-	 [TIDE, TRAIL, WEAVE], [PINCH, RETURN, FORK], [CROSS, HOUR, FEINT], [WEAVE, TWINS, COIL], [HOUR, SPLIT, TIDE, PINCH]],
-	[[RETURN, FORK, ECLIPSE], [FEINT, TRAIL, SPLIT], [TWINS, COIL, PINCH], [WEAVE, RETURN, HOUR], [ECLIPSE, CROSS, FEINT],
-	 [TRAIL, TWINS, RETURN], [PINCH, WEAVE, TIDE], [COIL, SPLIT, TRAIL], [FORK, ECLIPSE, TWINS], [RETURN, HOUR, WEAVE, CROSS]]
+	 [TIDE, TRAIL, WEAVE, COIL], [PINCH, RETURN, FORK, ECLIPSE], [CROSS, HOUR, FEINT, TIDE], [WEAVE, TWINS, COIL, SPLIT], [HOUR, SPLIT, TIDE, PINCH]],
+	[[RIPPLE, FORK, ECLIPSE, RETURN], [FEINT, TRAIL, SPLIT, TWINS], [TWINS, COIL, PINCH, RIPPLE], [WEAVE, RETURN, HOUR, CROSS], [ECLIPSE, CROSS, FEINT, TIDE],
+	 [TRAIL, TWINS, RETURN, WEAVE], [PINCH, WEAVE, TIDE, TWINS], [COIL, SPLIT, TRAIL, ECLIPSE], [FORK, ECLIPSE, TWINS, RETURN], [RETURN, HOUR, WEAVE, CROSS]]
+]
+const REPRISE := [
+	[TRAIL, CROSS, PINCH, RETURN], [SPLIT, FORK, FEINT, WEAVE], [TWINS, TRAIL, FORK, RETURN],
+	[HOUR, PINCH, FEINT], [TWINS, WEAVE, SPLIT], [SPLIT, FORK], [TIDE, FEINT], [COIL, TIDE], [CROSS, RETURN], [HOUR, CROSS],
+	[RIPPLE, COIL], [TWINS, WEAVE], [ECLIPSE, COIL], [RETURN, TRAIL], [COIL, TIDE],
+	[TWINS, SPLIT], [CROSS, FORK], [HOUR, COIL], [ECLIPSE, RETURN], [RIPPLE],
+	[COIL], [SPLIT], [TWINS], [TIDE], [HOUR], [TRAIL], [CROSS], [ECLIPSE], [HOUR], [RETURN],
+	[PINCH], [FEINT], [RETURN], [TIDE], [ECLIPSE], [TWINS], [WEAVE], [RIPPLE], [TWINS], [HOUR],
+	[CROSS], [HOUR], [RETURN], [TIDE], [PINCH]
 ]
 
 func plan(floor_no: int, turn: int) -> Array:
-	var index := (floor_no - 1) / 3
-	var lap := index / 60
-	var base: Array = ROUTES[(index / 10) % 6][index % 10]
 	if floor_no < 12: return []
-	if lap == 0 and turn == 0: return base.duplicate()
-	# Decode an ordered sample without replacement. 101 is coprime to
-	# 14 * 13 * 12 * 11, so later summits do not reset to the 180-floor loop.
-	var count := 4 if lap > 0 else mini(4, base.size() + 1)
-	var pool := range(CALLS.size())
-	var seed := (index - 60) * 101 + turn * 47 if lap > 0 else index * 101 + turn * 47
-	var result := []
-	for i in count:
-		var slot := seed % pool.size()
-		seed /= pool.size()
-		result.append(pool.pop_at(slot))
-	return result
+	var index := (floor_no - 1) / 3
+	var route: Array = ROUTES[(index / 10) % 6][index % 10].duplicate()
+	if index >= 60:
+		route.reverse()
+		if route.size() < 4: route.append_array(REPRISE[index % 60])
+	elif turn > 0 and route.size() == 1:
+		route.append(HOUR if route.front() == CROSS else SPLIT)
+	# Change the starting point, keeping the guardian's own moves recognizable.
+	for i in range((turn + maxi(0, index / 60 - 1)) % route.size()):
+		route.append(route.pop_front())
+	return route
 
 func due(g, boss: Dictionary) -> bool:
 	if g.tower_floor() < 12 or g.replay_id >= 0 or g.seal_locked or not g.endless_mode: return false
@@ -83,14 +91,16 @@ func bar(g, p: Vector2, horizontal: bool, delay: float):
 func wave(g, path: PackedVector2Array, delay: float, span := 1.05):
 	g.seal_pressure.sweeps.launch(g, path, delay, span, 27)
 
-func beat(g, steps: Array, index: int, previous: Vector2, side: int):
+func beat(g, steps: Array, index: int, previous: Vector2, side: int, prints: Array = []):
 	var p: Vector2 = g.player
 	var axis := previous.direction_to(p)
 	if axis.is_zero_approx(): axis = Vector2.RIGHT
 	var flank := axis.orthogonal() * side
 	var copy: Vector2 = g.double_position if g.double_active else p + flank * 155
 	var first: int = g.biome_marks82.size()
-	var delay := 0.95 if index == 0 else 0.83
+	# The penultimate windup doubles as thinking time for the memory counter.
+	var delay := 0.96
+	if index + 2 == steps.size(): delay = 1.85 if prints.is_empty() else 2.28
 	match steps[index]:
 		SPLIT:
 			for sign_x in [-1, 1]: bar(g, p + Vector2(sign_x * 137, 0), false, delay + 0.28)
@@ -145,6 +155,7 @@ func beat(g, steps: Array, index: int, previous: Vector2, side: int):
 	lead.beat = index
 	lead.anchor = p
 	lead.side = side
+	memory.record(g, lead, prints, g.mirror.boss(g))
 	g.endless_variation_active = true
 	var span := 0.0
 	for m in g.boss_counter_regions: span = maxf(span, m.warning + m.duration)
@@ -163,10 +174,26 @@ func advance(g) -> bool:
 		if m.has("blocked"): return false
 	var boss: Dictionary = g.mirror.boss(g)
 	if boss.is_empty(): return false
-	beat(g, lead.sequence, lead.beat + 1, lead.anchor, -lead.side)
+	var source: Vector2 = lead.anchor
+	if lead.has("recall"):
+		if memory.counter(g, lead, boss): return false
+		source = lead.prints[lead.solution]
+	beat(g, lead.sequence, lead.beat + 1, source, -lead.side, lead.get("prints", []))
+	if lead.has("recall"): g.boss_counter_regions[0].missed_print = lead.solution + 1
 	return true
 
 func caption(g) -> String:
 	var lead: Dictionary = g.boss_counter_regions[0]
 	var call: String = CALLS[lead.sequence[lead.beat]][int(g.options84.english)]
+	if lead.has("missed_print"):
+		return (("Print %d  ·  " if g.options84.english else "%d번 잔상  ·  ") % lead.missed_print) + call
 	return "%d/%d  %s" % [lead.beat + 1, lead.sequence.size(), call]
+
+func preview(g):
+	var lead: Dictionary = g.boss_counter_regions[0]
+	if lead.has("recall"): memory.hud(g, lead)
+	if lead.beat + 1 >= lead.sequence.size(): return
+	var en: bool = g.options84.english
+	var name: String = CALLS[lead.sequence[lead.beat + 1]][int(en)].get_slice(" · ", 0)
+	g.cute_panel(Rect2(797, 85, 147, 34), Color("201c39ed"), memory.GOLD, 10, 1)
+	g.text_center_fit(Vector2(870, 107), ("Next · " if en else "다음 · ") + name, 136, 16, memory.GOLD)

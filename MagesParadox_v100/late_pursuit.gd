@@ -20,8 +20,7 @@ static func fire(g):
 	var turn: = 1 if (g.mirror.pattern_cursor + g.boss_phase) % 2 else -1
 	var flank: = axis.orthogonal() * turn
 	var first: int = g.biome_marks82.size()
-	var delay: = 1.28 if f <= 120 else 1.15
-	if g.boss_phase > 0: delay -= 0.12
+	var delay := 1.45
 	var sweep = g.seal_pressure.sweeps
 
 

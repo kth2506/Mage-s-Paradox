@@ -92,7 +92,7 @@ func keep_visible(g, focus: Vector2, anchor: Vector2, zoom: float) -> Vector2:
 
 func begin(g, c, e):
 	c.goal = GOALS[c.key]
-	pace = 1.0 + 0.1 * (g.boss_phase - 1) + 0.08 * int(g.tower_floor() > 180)
+	pace = 1.0
 	hub = g.player
 
 	for i in 140:

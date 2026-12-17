@@ -205,7 +205,7 @@ func strike(g, p: Vector2, delay: float):
 	g.biome_marks82[-1]["major"] = true
 
 func beat() -> float:
-	return (1.15 if hard else 1.35) - 0.12 * count
+	return 1.45
 
 
 

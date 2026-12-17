@@ -12,23 +12,25 @@ func begin(g):
 	beat = 0
 	region = posmod(g.tower_floor() - 1, 180) / 30
 	empowered = g.boss_phase > 1 or g.tower_floor() % 30 == 0 or g.tower_floor() > 180
-	clock = 0.3 if empowered else 0.55
+	clock = 0.7
 
 	if g.tower_floor() > 3:
-		g.journey_boss_reinforce = minf(g.journey_boss_reinforce, 0.8)
+		g.journey_boss_reinforce = maxf(g.journey_boss_reinforce, 1.5)
+
+func reading(g) -> bool:
+	if g.phase_guard > 0 or g.cues.teaching(g): return true
+	return elapsed < 2.4
 
 func tick(g, dt: float):
 	if g.summit.live(g): return
-	if g.phase_guard > 0 or g.tower_floor() <= 3: return
+	if reading(g) or g.tower_floor() <= 3: return
 	clock -= dt
 	if clock > 0: return
 	var origin: Vector2 = g.player
-	var delay: = 1.3 if empowered else 1.55
+	var delay := 1.65
 	var alt: = beat % 2 == 1
 
 
-	var rush: = minf(1.0, beat * 0.5) * clampf((region - 2) / 3.0, 0, 1)
-	delay -= rush * 0.26
 	var first: int = g.biome_marks82.size()
 	if not sweeps.cast(g, beat, delay):
 		regional_wave(g, origin, alt, delay)
@@ -38,12 +40,12 @@ func tick(g, dt: float):
 		mark.major = true
 		mark.seal_pressure = true
 		if mark.has("sweep"):
-			mark.duration *= 1.2 - 0.23 * rush
+			mark.duration *= 1.2
 			mark.art_span = mark.duration
 		clear_after = maxf(clear_after, mark.warning + mark.duration)
 	beat += 1
 
-	clock = maxf(clear_after + 0.45, maxf(3.55, (4.45 if empowered else 5.25) - 0.26 * beat - 0.4 * rush))
+	clock = maxf(clear_after + 1.15, 5.25)
 	g.sfx("warning")
 
 func regional_wave(g, origin: Vector2, alt: bool, delay: float):
@@ -91,7 +93,7 @@ func opening_wave(g, origin: Vector2, alt: bool, delay: float):
 				lane(g, origin + axis * side * 112, alt, delay + 0.68)
 
 
-const WINDOW: = 10.0
+const HINT_AFTER := 7.0
 const FRACTION: = 0.45
 const FLASH: = 0.43
 const WIDTH: = 38.0
@@ -206,6 +208,8 @@ func watch(g, dt: float):
 		best = done
 		milestone = 0
 		elapsed = 0
+		misses = maxi(0, misses - 1)
+		warning_left = 0
 		if g.tower_floor() >= 12 and g.double_active and steps(g) > 1: cut(g)
 		return
 	var part: = partial(g)
@@ -213,8 +217,8 @@ func watch(g, dt: float):
 		milestone = part
 		elapsed = 0
 		return
-	elapsed += dt
-	if elapsed >= WINDOW: miss(g)
+	# A quiet player is observing. Only an actual failed mechanic counts as a miss.
+	elapsed = minf(elapsed + dt, HINT_AFTER)
 
 func miss(g, base: = 0.0):
 	if not g.seal_locked or g.phase_guard > 0: return
@@ -253,4 +257,3 @@ func draw_attempts(g):
 		if i < misses or impact_left > 0: g.draw_colored_polygon(points, Color("ff635d"))
 		g.draw_polyline(points, tint, 1.5)
 	g.text_center_fit(Vector2(box.position.x + box.size.x / 2 + 31, 107), label, box.size.x - 70, 16, tint)
-	g.draw_rect(Rect2(box.position + Vector2(12, 29), Vector2((box.size.x - 24) * clampf(elapsed / WINDOW, 0, 1), 3)), tint)

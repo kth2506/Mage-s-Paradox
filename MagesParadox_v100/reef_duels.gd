@@ -382,8 +382,8 @@ func clear_rail(g, p: Vector2, q: Vector2) -> bool:
 
 
 
-func period(g, s) -> float:
-	return 1.85 - 0.14 * s.progress - 0.12 * (g.boss_phase - 1) - 0.08 * int(g.tower_floor() > 180)
+func period(_g, _s) -> float:
+	return 2.25
 
 func fraction(g, s) -> float:
 	var t: float = s.elapsed / period(g, s)

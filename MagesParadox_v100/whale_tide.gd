@@ -25,8 +25,8 @@ func axis(c) -> Vector2:
 	if c.turn > 0: return [Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT][c.count % 3]
 	return Vector2.from_angle( - PI / 4 + PI / 4 * c.count)
 
-func period(c) -> float:
-	return 2.6 if c.turn > 0 else 2.3
+func period(_c) -> float:
+	return 3.15
 
 func aligned(c, p: Vector2, q: Vector2) -> bool:
 	var dir: = axis(c)

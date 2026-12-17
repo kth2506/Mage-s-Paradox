@@ -71,7 +71,7 @@ func tick(g, c, t, dt: float) -> bool:
 		turn = - turn
 		recoil = 0.38
 		g.sfx("snap")
-	var speed: float = (0.77 + 0.1 * c.count) * t.pace
+	var speed: float = 0.77 * t.pace
 	angle += dt * turn * speed * (0.43 if both else 1.0)
 	return false
 

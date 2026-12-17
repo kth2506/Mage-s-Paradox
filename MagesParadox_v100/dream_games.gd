@@ -78,7 +78,7 @@ func begin(g, c, e):
 	flight = 0
 	hiding = false
 	alarm = false
-	pace = 1.0 + 0.1 * int(c.hard) + 0.06 * (g.boss_phase - 1)
+	pace = 1.0
 	c.goal = (4 if c.id == 1 else 2) + int(c.hard)
 	var trial = g.sovereign.trial
 	hub = g.player
@@ -172,8 +172,8 @@ func snow(g, c, e, step: float, dt: float):
 			g.double_recharge = minf(g.double_recharge, 0.15)
 			g.sfx("snap")
 
-func sleep_time(c) -> float:
-	return (1.76 - 0.12 * c.count) / pace
+func sleep_time(_c) -> float:
+	return 1.95 / pace
 
 func warning(c) -> bool:
 	return not hiding and c.timer >= sleep_time(c) - 0.51

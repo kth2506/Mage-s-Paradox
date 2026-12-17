@@ -7887,6 +7887,7 @@ func load_meta():
 		meta[currency] = int(meta[currency])
 	climb_save.floor_no = climb_save.unpack(self).get("floor", 0)
 	collection.rewards.normalize(self)
+	meta.viewed_homecomings = saved_ids(meta.viewed_homecomings,8)
 	skins.normalize(self)
 	meta.perks46 = saved_ids(meta.perks46, PERK_NAMES.size())
 	if not meta.lessons is Dictionary: meta.lessons = {}
@@ -7911,7 +7912,6 @@ func load_meta():
 	if meta.tower_crowned: meta.spire_unlocked = true
 	if meta.spire_unlocked: meta.archipelago_unlocked = true
 	if not meta.heard_signals is Dictionary: meta.heard_signals = {}
-	meta.viewed_homecomings = saved_ids(meta.viewed_homecomings,8)
 	if not meta.restored_days is Dictionary: meta.restored_days = {}
 	if not meta.clone_stats is Dictionary: meta.clone_stats = {}
 	if not meta.endless_journal is Array: meta.endless_journal = []

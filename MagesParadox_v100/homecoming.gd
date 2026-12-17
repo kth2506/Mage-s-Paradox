@@ -87,9 +87,9 @@ static func draw(g,id: int,step: int,age: float,clock: float):
 	g.draw_rect(Rect2(346,278,588,21),wall)
 	g.draw_rect(Rect2(346,278,588,5),Art.GOLD)
 	# The first mage stands left, the apprentice between the two teachers.
-	Art.sprite(g,Art.MAGE,Vector2(456,336),9)
-	Art.sprite(g,Art.CHILD,Vector2(640,339),8,true)
-	Art.sprite(g,Art.MAGE,Vector2(824,336),9,true)
+	Art.mage(g,Vector2(434,336),9,false,true)
+	Art.sprite(g,Art.CHILD,Vector2(640,338),4,true)
+	Art.mage(g,Vector2(846,336),9,true)
 	for x in [521,731]: g.draw_rect(Rect2(x,379,28,87),wall)
 	g.draw_rect(Rect2(493,371,294,32),Art.NIGHT)
 	g.draw_rect(Rect2(497,374,286,22),wall)

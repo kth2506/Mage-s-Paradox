@@ -43,8 +43,8 @@ static func draw(g,p: Vector2,n: int,elapsed: float, missing := false):
 		if missing: step = 0
 		child.x+=step
 		mage.x-=step
-	if not missing: Art.sprite(g,Art.CHILD,child,2)
-	Art.sprite(g,Art.MAGE,mage,2,true)
+	if not missing: Art.sprite(g,Art.CHILD,child,1)
+	Art.mage(g,mage,2,true)
 	if n==7:
 		var knot := child.lerp(mage, smoothstep(0.7,1.65,t))
 		if missing: knot = Vector2(4,8)+p

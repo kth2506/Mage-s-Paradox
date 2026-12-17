@@ -6,43 +6,47 @@ const NIGHT := Color("14132c")
 const GOLD := Color("ffe396")
 const MINT := Color("8bffe5")
 const RED := Color("ff5966")
-const COLORS := {"#":NIGHT,"r":RED,"o":Color("a13259"),"h":Color("a05a4b"),"f":Color("ffcc93"),"w":Color("fff8da"),"t":MINT,"b":Color("31848e"),"p":Color("714b99"),"v":Color("bc82df"),"y":GOLD}
+const COLORS := {"a":Color("633248"),"c":Color("de8051"),"s":Color("ee996b"),"l":Color("267375"),"u":Color("f77f87"),"#":NIGHT,"r":RED,"o":Color("a13259"),"h":Color("a05a4b"),"f":Color("ffcc93"),"w":Color("fff8da"),"t":MINT,"b":Color("31848e"),"p":Color("714b99"),"v":Color("bc82df"),"y":GOLD}
 const CHILD := [
-	"....####....",
-	"...#ohhh#...",
-	"....#rr#....",
-	"..##hhhh##..",
-	".#ohhhhffh#.",
-	".#ohhhffhf#.",
-	".#ohf#ff#f#.",
-	".#ohffffff#.",
-	"..#rrrrrr#..",
-	".#rr#bttb##.",
-	"#ro#btttt#f#",
-	".##f#byyb##.",
-	"..##bbbbbb#.",
-	"..#btttttt#.",
-	"..#########.",
-	"...#oo##oo#."
+	"........#####.......",
+	".......#ahhch#......",
+	"......#ahcchha#.....",
+	"......#aahhha#......",
+	".......#rrry#.......",
+	".....##ahhhh##......",
+	"....#ahhccchhh#.....",
+	"...#ahhchhhhchh#....",
+	"..#ahchhhhhhfhch#...",
+	"..#ahhhahhhfffhh#...",
+	"..#ahhaahhfffffh#...",
+	"..#ahaahfsffffsf#...",
+	"..#aaahff##fff#f#...",
+	"..#aafsff#wfffwf#...",
+	"...#asfffssfffss#...",
+	"....##ssffffffs#....",
+	".....#orrruuur#.....",
+	"...##rrroorrry#.....",
+	"..#rrro#lbttwwb#....",
+	".#uroo#lblbttwtb#...",
+	"#rrro#lbb#lttbtbf#..",
+	".#ro#bsff#yyyyyl#...",
+	"..###l#ff#bbbybl#...",
+	"....#ll##btbtbtl#...",
+	"...#llbbttbtbtbtb#..",
+	"...#lbttbtbtbtbbl#..",
+	"...##yyyyyyyyyyl##..",
+	".....###aa##aa##....",
+	"......#aoo##aoo#....",
+	"......####.#####...."
 ]
-const MAGE := [
-	"......###...",
-	".....#vpp#..",
-	"....#vpppp#.",
-	"...#vppp###.",
-	"...#yyrpp#..",
-	".##pppppp##.",
-	"#vvvvpppppp#",
-	".###f#ff#f#.",
-	"...#ffffff#.",
-	"..#rrrrrr#..",
-	".#pppypppp#.",
-	".#vp#pppp#f#",
-	".#pp#pppp##.",
-	"#vpppppppp#.",
-	"###########.",
-	"..#oo##oo#.."
-]
+
+static func mage(g,p: Vector2,s: int,flip := false,past := false):
+	var scale := s*0.041
+	var feet := p+Vector2(0,7*s)
+	var tint: Color = Color("c7c7ff") if past else g.skins.tint(g)
+	g.gait.draw(g,feet,scale,tint,g.gait.IDLE,flip,g.gait.SIDE)
+	if not past and s>=5: g.skins.charm(g,feet,scale,g.meta.skin)
+
 const CRYSTAL := ["....#....","...#w#...","..#wvv#..",".#wvvvp#.","#wvvvppp#",".#vvppp#.","..#vpp#..","...#p#...","....#...."]
 const SCARF := [".#######.","#rrrrrrr#","#r#####r#","#rrrorr#.","#orrrr#..",".##rrro#.","...#ror#.","..#rro#..","..#r#r#.."]
 const KNOT := ["..#####..",".#ywwwy#.","#yw###wy#","#y#...#y#","#y#.###y#","#yw#rywy#",".#yyrry#.","..##yy#..","...#y#..."]
@@ -83,8 +87,8 @@ static func draw(g,p: Vector2,zone: int,time: float,answer := false):
 			var u := j/45.0
 			var sag := roundi(sin(u*PI)*(3 if answer else 10+bob))
 			g.draw_rect(Rect2(child+Vector2(8+4*j,10+sag),Vector2(4,4)),GOLD)
-	sprite(g,CHILD,child,4)
-	sprite(g,MAGE,teacher,4,true)
+	sprite(g,CHILD,child,2)
+	mage(g,teacher,4,true)
 	if zone==2:
 		sprite(g,SCARF,p+Vector2(0,18+bob),4)
 	elif zone==3:

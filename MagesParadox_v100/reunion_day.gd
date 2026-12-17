@@ -38,7 +38,7 @@ static func draw(g,n: int,reply: bool,age: float):
 			var p := Vector2(518+122*i,237-roundi(12*u))
 			Art.sprite(g,[Art.KNOT,Art.SCARF,Day.CUP][i],p,5)
 			if reply:
-				Art.sprite(g,Art.MAGE,p+Vector2(0,60),4,i>0)
+				Art.mage(g,p+Vector2(0,60),4,i>0,true)
 				g.MoonUI.glint(g,p+Vector2(26,-16),7,Art.GOLD)
 		return
 	var center := Vector2(640,222)

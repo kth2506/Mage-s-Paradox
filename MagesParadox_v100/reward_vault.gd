@@ -106,7 +106,7 @@ func draw_mage(g, scale: float):
 	g.skins.walk(g, gait, feet, scale, true)
 	if g.tower_floor() > 240:
 		var bob := roundi(sin(time*7)*2) if g.options84.skill_fx else 0
-		Reunion.Art.sprite(g,Reunion.Art.CHILD,feet+Vector2(53,-30+bob),4,true)
+		Reunion.Art.sprite(g,Reunion.Art.CHILD,feet+Vector2(53,-30+bob),2,true)
 
 func draw_altar(g, p: Vector2, tint: Color, id: int):
 	Stone.altar(g,p,p == altar(selected))

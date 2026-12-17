@@ -247,6 +247,7 @@ func run():
 	await check_signals(g)
 	await check_reunion(g)
 	await check_ending_gallery(g)
+	await check_secret_climb(g)
 	print("PASS climb")
 	quit()
 
@@ -653,6 +654,12 @@ func click_box(g, box: Rect2):
 	g.dispatch_input(click)
 
 func check_skins(g):
+	g.meta.viewed_homecomings=[]
+	g.skins.normalize(g)
+	g.skins.selected=4
+	var balance: int = g.meta.shards
+	g.skins.equip(g)
+	assert(g.meta.skin==0 and g.meta.shards==balance and 4 not in g.meta.skins)
 	g.state = "meta"
 	var shop = g.skins
 	g.meta.shards = shop.PRICES[1]
@@ -2544,6 +2551,14 @@ func check_shared_day(g):
 					assert(g.fit_text(words,784,26)==words,words)
 			home.age = 1
 			home.next(g)
+		if mask==7:
+			assert(home.phase==scene.SECRET)
+			for entry in home.Letter.LINES:
+				for lang in [1,2]: assert(g.fit_text(entry[lang],784,24)==entry[lang])
+				home.age=1
+				home.next(g)
+			assert(home.finished and g.meta.checkpoint==checkpoint)
+			continue
 		assert(home.phase==scene.LEAVE)
 		home.next(g)
 		for j in 25: home.tick(g,0.05)
@@ -2585,10 +2600,30 @@ func check_ending_gallery(g):
 			r.age=1
 			press_key(g,KEY_SPACE)
 			assert(id in g.meta.viewed_homecomings)
+			assert(g.skins.FIRST_REWARD+id in g.meta.skins)
+			assert(r.pending_letter==(cycle==0 and id==7))
+			if r.pending_letter:
+				r.age=1
+				press_key(g,KEY_ENTER)
+				assert(r.phase==r.SECRET)
+				await process_frame
 			press_key(g,KEY_ESCAPE)
 			assert(book.replay==null and gallery.selected==id and gallery.visible)
 			assert(g.meta.checkpoint==checkpoint and g.meta.restored_days.size()==3)
 	assert(g.meta.viewed_homecomings==range(8))
+	press_key(g,KEY_H)
+	assert(book.replay.phase==book.replay.SECRET)
+	press_key(g,KEY_ESCAPE)
+	assert(book.replay==null and g.meta.checkpoint==checkpoint)
+	var old: int = g.meta.shards
+	g.meta.skins=[0]
+	g.skins.normalize(g)
+	for i in 8:
+		g.skins.selected=4+i
+		g.skins.equip(g)
+		assert(g.meta.skin==4+i and g.meta.shards==old)
+	g.load_meta()
+	assert(g.meta.skin==11 and g.meta.skins.size()==9)
 	assert(g.saved_ids(g.read_meta_snapshot(g.META_SAVE).viewed_homecomings,8)==range(8))
 	for en in [false,true]:
 		g.options84.english=en
@@ -2604,3 +2639,49 @@ func check_ending_gallery(g):
 	assert(gallery.visible)
 	click_box(g,g.JOURNAL_BACK)
 	assert(not gallery.visible and g.state=="journal")
+
+func check_secret_climb(g):
+	# The last ending can be the base one. Resume on both sides of the handoff.
+	g.meta.restored_days={}
+	g.meta.viewed_homecomings=range(1,8)
+	g.meta.skin=0
+	g.skins.normalize(g)
+	g.restart(true)
+	g.endless_round=360
+	g.enter_endless_round()
+	g.open_exit(g.player)
+	g.player=g.exit_position
+	g.enter_exit()
+	var v = g.clone_growth.vault
+	g.clone_growth.claim(g,1)
+	v.pos.y=v.TOP
+	v.tick(g,0.05)
+	check_passage(g)
+	var r = v.reunion
+	r.phase=r.TALK
+	r.line=r.HOME.size()-2
+	r.hero=Vector2(608,430)
+	r.child=Vector2(672,430)
+	r.age=1
+	press_key(g,KEY_SPACE)
+	assert(r.pending_letter and 4 in g.meta.skins and g.meta.skin==0)
+	g.climb_save.resume_run(g)
+	assert(v.reunion.pending_letter)
+	for j in 5: g._process(0.05)
+	press_key(g,KEY_ENTER)
+	assert(v.reunion.phase==r.SECRET)
+	for i in r.Letter.LINES.size():
+		for j in 5: g._process(0.05)
+		if i==4:
+			g.climb_save.resume_run(g)
+			assert(v.reunion.phase==r.SECRET and v.reunion.line==4)
+			for j in 5: g._process(0.05)
+		await process_frame
+		press_key(g,KEY_ENTER)
+	assert(v.reunion.phase==r.LEAVE)
+	press_key(g,KEY_ENTER)
+	for i in 30:
+		g._process(0.05)
+		if g.passage.active(): break
+	check_passage(g)
+	assert(g.state=="play" and g.tower_floor()==361)

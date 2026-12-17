@@ -4,6 +4,7 @@ const Scene := preload("res://reunion.gd")
 const Ending := preload("res://homecoming.gd")
 const Art := preload("res://thread_scene.gd")
 const OPEN := Rect2(70,24,278,48)
+const SECRET := Rect2(70,24,276,50)
 const PLAY := Rect2(836,592,352,66)
 const LABELS := [["아침","Morning"],["낮","Noon"],["저녁","Evening"]]
 var visible := false
@@ -28,7 +29,11 @@ func play(g):
 	g.apprentice.replay = replay
 
 func handle(g,key: int,p: Vector2):
-	if key in [KEY_ESCAPE,KEY_G] or g.JOURNAL_BACK.has_point(p):
+	if g.meta.viewed_homecomings.size()==8 and (key==KEY_H or SECRET.has_point(p)):
+		g.apprentice.replay = Scene.new()
+		g.apprentice.replay.replay_floor = 360
+		g.apprentice.replay.start_letter(g)
+	elif key in [KEY_ESCAPE,KEY_G] or g.JOURNAL_BACK.has_point(p):
 		visible = false
 	elif key in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE] or PLAY.has_point(p): play(g)
 	elif key==KEY_UP: selected = posmod(selected-2,8)
@@ -55,6 +60,7 @@ func draw(g):
 		g.cute_button(OPEN,("Endings" if en else "엔딩 도감")+"   %d / 8"%count+("" if g.touch.enabled else "   G"))
 		return
 	g.MoonUI.heading(g,66,("F360 · Endings" if en else "360층 · 엔딩 도감")+"   %d / 8"%count)
+	if count==8: g.cute_button(SECRET,("Hidden ending" if en else "히든 엔딩")+("" if g.touch.enabled else " · H"),true)
 	g.cute_button(g.JOURNAL_BACK,"Back · Esc" if en else "돌아가기 · Esc")
 	for i in 8:
 		var r := card(i)
@@ -65,7 +71,12 @@ func draw(g):
 		g.cute_panel(r,Color("392d48") if active else Color("18152f"),Art.GOLD if active else Color("55496b"),14,3 if active else 1)
 		if r.has_point(g.ui_cursor.position): g.draw_hover_rim(r,14)
 		var c := r.position+Vector2(70,50)
-		if i==0: Art.sprite(g,Art.MAGE,c,4)
+		if seen:
+			var skin: int = g.skins.FIRST_REWARD+i
+			var feet := c+Vector2(0,39)
+			g.gait.draw(g,feet,0.19,g.skins.TINT[skin],g.gait.IDLE,false,g.gait.SIDE)
+			g.skins.charm(g,feet,0.19,skin)
+		elif i==0: Art.mage(g,c,4)
 		else:
 			var k := 0
 			var total := int(bool(i&1))+int(bool(i&2))+int(bool(i&4))
@@ -82,6 +93,8 @@ func draw(g):
 	var help := "Reach the F360 sanctuary stairs." if en else "360층 성소의 계단을 올라가면 열려요."
 	if unlocked:
 		help = "Viewing the last line records this ending." if en else "마지막 대사까지 보면 감상 완료로 기록돼요."
+		var reward: String = (g.skins.EN if en else g.skins.KO)[g.skins.FIRST_REWARD+selected]
+		help = (("Skin owned · " if en else "보유 스킨 · ") if selected in g.meta.viewed_homecomings else ("Watch to unlock · " if en else "감상 보상 · "))+reward
 		var action := ("Replay" if en else "다시보기") if selected in g.meta.viewed_homecomings else ("Watch" if en else "감상하기")
 		g.cute_button(PLAY,action+("" if g.touch.enabled else "   Enter"),true)
 	elif g.apprentice.count_pages(g)>=12:

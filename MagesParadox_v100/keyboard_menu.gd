@@ -135,7 +135,7 @@ func layout(g, reset: bool):
 		"skins":
 			grid(g.skins.PRICES.size(), 4, g.skins.card)
 			rows.append([g.skins.ACTION, s.BACK])
-			start.x = g.skins.selected
+			start = Vector2i(g.skins.selected%4,int(g.skins.selected/4))
 		"meta", "perks":
 			var meta: = page == "meta"
 			if meta: rows.append([s.FILTER, g.upgrade_guide.OPEN, g.skins.OPEN, s.META_LINK])

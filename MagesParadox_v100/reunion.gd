@@ -52,7 +52,9 @@ const HOME := [
 	[1,"잔은 세 개면 되겠지?", "Three cups, then?"]
 ]
 const CUP := preload("res://lab_memory.gd").CUP
-enum { OFF, APPROACH, TALK, LEAVE }
+const Letter := preload("res://tomorrow_letter.gd")
+enum { OFF, APPROACH, TALK, LEAVE, SECRET }
+var pending_letter := false
 var phase := OFF
 var line := 0
 var question := 0
@@ -105,10 +107,30 @@ func choose(g,i: int):
 	question = i
 	next(g)
 
+func start_letter(g):
+	phase = SECRET
+	pending_letter = false
+	line = 0
+	age = 0
+	g.sfx("rise")
+
 func next(g,skip := false):
 	if g.passage.active(): return
 	if skip:
 		depart(g)
+		return
+	if phase==SECRET:
+		if age<0.18: return
+		age = 0
+		line += 1
+		if line==Letter.LINES.size():
+			if replay_floor:
+				finished = true
+				return
+			phase = LEAVE
+			g.sfx("rise")
+		else: g.sfx("chain" if line in [3,6] else "tap")
+		if not replay_floor: g.climb_save.capture(g)
 		return
 	if phase != TALK:
 		auto_walk = true
@@ -118,6 +140,10 @@ func next(g,skip := false):
 	if homecoming(g) and line == KNOCK and age < 0.65: return
 	line += 1
 	age = 0
+	if pending_letter and line==script_for(g).size():
+		start_letter(g)
+		if not replay_floor: g.climb_save.capture(g)
+		return
 	if line == script_for(g).size():
 		phase = LEAVE
 		g.sfx("rise")
@@ -131,6 +157,8 @@ func next(g,skip := false):
 		var id := Ending.variant(memories)
 		if id not in g.meta.viewed_homecomings:
 			g.meta.viewed_homecomings.append(id)
+			g.skins.unlock(g,id)
+			pending_letter = g.meta.viewed_homecomings.size()==8 and phase==TALK
 			if replay_floor: g.save_meta()
 	if replay_floor == 0: g.climb_save.capture(g)
 
@@ -156,6 +184,7 @@ func tap(g,p: Vector2):
 func tick(g,dt: float):
 	var old := age
 	age += dt
+	if phase==SECRET: return
 	if phase == TALK:
 		if old<0.38 and age>=0.38 and moment(g)==Day.MOMENTS[4][0]: g.sfx("tap",1.08)
 		if homecoming(g) and line==KNOCK and old<0.42 and age>=0.42: g.sfx("tap",1.08)
@@ -184,6 +213,10 @@ func draw(g):
 	var home: bool = homecoming(g)
 	var en: bool = g.options84.english
 	var clock: float = g.anim_time if g.options84.skill_fx else 0
+	if phase==SECRET:
+		Letter.draw(g,line,age,en)
+		g.cute_button(SKIP,"Skip · Esc" if en else "건너뛰기 · Esc")
+		return
 	Region.backdrop(g,4 if home else 1,clock)
 	var ending := Ending.variant(memories) if home else 0
 	var inside := ending!=0 and phase==TALK and line>=INSIDE
@@ -232,16 +265,16 @@ func draw_landing(g,home: bool,clock: float):
 			if phase==LEAVE:
 				var climb := inverse_lerp(430,183,hero.y)
 				past = past.lerp(Vector2(640,80),minf(1,climb*1.6))
-		Art.sprite(g,Art.MAGE,past,5)
+		Art.mage(g,past,5,false,true)
 	var stride := 0
 	if phase!=TALK and child.x<952 and (child.x>672 or child.y<430):
 		stride = roundi(absf(sin(clock*12))*5)
 	var scale := lerpf(0.18,0.31,inverse_lerp(183,430,hero.y))
-	var size := roundi(scale*20)
+	var size := roundi(scale*10)
 	for feet in [hero,child]:
 		g.draw_rect(Rect2(feet-Vector2(36,6),Vector2(72,12)),Color("100e2499"))
 	g.skins.walk(g,gait,hero,scale,true)
-	Art.sprite(g,Art.CHILD,child-Vector2(0,8*size+stride),size,true)
+	Art.sprite(g,Art.CHILD,child-Vector2(0,15*size+stride),size,true)
 	var beat := moment(g)
 	if not beat.is_empty():
 		Day.draw(g,beat[3],beat[4],age)
@@ -277,6 +310,11 @@ func draw_dialogue(g,home: bool,en: bool,beat: Array,ending: int,inside: bool):
 		if home and line==KNOCK:
 			tip = ("Listen…" if en else "똑, 똑…") if age<0.65 else ("Knock once · Space / Tap" if en else "한 번 두드리기 · Space / 화면 누르기")
 			if 4 in memories and age>=0.65: tip = "Answer with your heel · Space / Tap" if en else "발뒤꿈치로 답하기 · Space / 화면 누르기"
+		if home and line==script_for(g).size()-1:
+			var skin: int = g.skins.FIRST_REWARD+ending
+			var reward: String = (g.skins.EN if en else g.skins.KO)[skin]
+			tip = ("Skin · " if en else "보상 스킨 · ")+reward+("   /   Space" if not g.touch.enabled else "")
+			if pending_letter: tip += " · Hidden ending" if en else " · 히든 엔딩으로"
 		if inside and ending==Ending.ALL and line==INSIDE+2:
 			tip = "Pass the broom · Space / Tap" if en else "빗자루 건네기 · Space / 화면 누르기"
 	elif phase==LEAVE:

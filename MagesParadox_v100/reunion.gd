@@ -4,7 +4,8 @@ const Art := preload("res://thread_scene.gd")
 const Stone := preload("res://moon_stone.gd")
 const Region := preload("res://sanctuary_region.gd")
 const SKIP := Rect2(1020,38,202,52)
-const QUESTION := 2
+const Day := preload("res://reunion_day.gd")
+var memories := []
 const KNOCK := 6
 const QUESTIONS := [
 	["그날 밤이 기억나니?", "Do you remember that night?"],
@@ -72,16 +73,25 @@ func depart(g):
 		g.passage.begin(g,true)
 
 func begin(g):
+	if not homecoming(g): memories = Day.collect(g)
 	phase = APPROACH
 	gait.reset()
 	g.sfx("tap",0.93)
 
 func script_for(g) -> Array:
 	if homecoming(g): return HOME
-	return MEET + ANSWERS[question] + TOGETHER
+	var lines := MEET.slice(0,2)
+	for n in memories: lines.append_array(Day.MOMENTS[n])
+	if memories.size()==Day.MOMENTS.size(): lines.append_array(Day.WHOLE)
+	return lines + [MEET.back()] + ANSWERS[question] + TOGETHER
+
+func moment(g) -> Array:
+	if phase!=TALK or homecoming(g) or memories.is_empty(): return []
+	var entry: Array = script_for(g)[line]
+	return entry if entry.size()>3 else []
 
 func asking(g) -> bool:
-	return phase == TALK and not homecoming(g) and line == QUESTION
+	return phase == TALK and not homecoming(g) and script_for(g)[line] == MEET.back()
 
 func button(i: int) -> Rect2:
 	return Rect2(246+404*i,601,384,54)
@@ -100,12 +110,15 @@ func next(g,skip := false):
 		auto_walk = true
 		return
 	if age < 0.18: return
+	if moment(g)==Day.MOMENTS[4][0] and age<0.6: return
 	if homecoming(g) and line == KNOCK and age < 0.65: return
 	line += 1
 	age = 0
 	if line == script_for(g).size():
 		phase = LEAVE
 		g.sfx("rise")
+	elif moment(g)==Day.MOMENTS[4][1]: g.sfx("hit",0.82)
+	elif moment(g)==Day.WHOLE[1]: g.sfx("rise")
 	else: g.sfx("tap",1.08 if script_for(g)[line][0]==0 else 0.9)
 	if replay_floor == 0: g.climb_save.capture(g)
 
@@ -132,6 +145,7 @@ func tick(g,dt: float):
 	var old := age
 	age += dt
 	if phase == TALK:
+		if old<0.38 and age>=0.38 and moment(g)==Day.MOMENTS[4][0]: g.sfx("tap",1.08)
 		if homecoming(g) and line==KNOCK and old<0.42 and age>=0.42: g.sfx("tap",1.08)
 		return
 	var move: Vector2 = g.move_input()
@@ -207,7 +221,10 @@ func draw(g):
 		g.draw_rect(Rect2(feet-Vector2(36,6),Vector2(72,12)),Color("100e2499"))
 	g.skins.walk(g,gait,hero,scale,true)
 	Art.sprite(g,Art.CHILD,child-Vector2(0,8*size+stride),size,true)
-	if phase==TALK:
+	var beat := moment(g)
+	if not beat.is_empty():
+		Day.draw(g,beat[3],beat[4],age)
+	elif phase==TALK:
 		Art.sprite(g,Art.SCARF,Vector2(640,393),4)
 		g.MoonUI.glint(g,Vector2(640,355),8+roundi(sin(clock*4)*3),Art.GOLD)
 	elif phase==APPROACH:
@@ -231,6 +248,8 @@ func draw(g):
 				g.text_center_fit(button(i).get_center()+Vector2(0,7),str(i+1)+"   "+QUESTIONS[i][int(en)],356,20,tint)
 			return
 		tip = "Next · Space / Tap" if en else "다음 · Space / 화면 누르기"
+		if beat==Day.MOMENTS[4][0]:
+			tip = ("Listen…" if en else "똑, 똑…") if age<0.6 else ("Stamp your heel · Space / Tap" if en else "발뒤꿈치로 답하기 · Space / 화면 누르기")
 		if home and line==KNOCK:
 			tip = ("Listen…" if en else "똑, 똑…") if age<0.65 else ("Knock once · Space / Tap" if en else "한 번 두드리기 · Space / 화면 누르기")
 	elif phase==LEAVE:

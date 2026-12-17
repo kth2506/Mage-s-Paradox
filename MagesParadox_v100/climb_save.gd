@@ -93,7 +93,7 @@ const LIVE: = {
 	"clone_growth": "explosions shards stone stone_age activations",
 	"clone_growth.styles": "frost_ready boss_shatter line_left pulse line_a line_b anchor return_left drain_cd swaps guard_left guard_clock guard_pos",
 	"clone_growth.rune": "active choosing uses",
-	"clone_growth.vault.reunion": "phase line age hero child question",
+	"clone_growth.vault.reunion": "phase line age hero child question memories",
 	"clone_growth.vault": "climbing shortcut pos selected reward",
 	"rhythm": "pierced",
 	"signal_mail": "point second returning completed reply hint knock",
@@ -298,6 +298,8 @@ func resume_run(g):
 	g.pause_return = data.screen if data.get("screen") in ["upgrade", "awakening"] else "play"
 	g.state = "pause" if g.clone_growth.offers.is_empty() and not g.clone_growth.vault.climbing else "clone_growth"
 	if data.get("screen") == "memory_room":
+		var joined: int = g.past_mage.room.joined_day
+		if joined in g.past_mage.room.Day.LINES: g.meta.restored_days[str(joined)] = true
 		g.state = "memory_room"
 		g.past_mage.room.paused = g.past_mage.duel >= 0
 	restoring = false

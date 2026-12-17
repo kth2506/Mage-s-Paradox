@@ -50,6 +50,7 @@ static func handle(g,room,key: int,p: Vector2) -> bool:
 			room.page = 0
 		else:
 			room.joined_day = room.page
+			g.meta.restored_days[str(room.page)] = true
 			g.sfx("chain",1.1)
 	elif choices.size()>1 and (key in [KEY_LEFT,KEY_RIGHT] or PREV.has_point(p) or NEXT.has_point(p)):
 		var step := -1 if key==KEY_LEFT or PREV.has_point(p) else 1

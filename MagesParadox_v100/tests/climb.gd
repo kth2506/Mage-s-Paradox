@@ -2358,7 +2358,9 @@ func check_signals(g):
 	assert(not g.apprentice.signals and g.apprentice.visible)
 
 func check_reunion(g):
+	g.meta.restored_days = {}
 	for n in [240,360,240]:
+		if n==240 and not g.options84.english: g.meta.restored_days = {"4":true,"7":true,"10":true}
 		g.restart(true)
 		g.endless_round = n
 		g.enter_endless_round()
@@ -2389,11 +2391,18 @@ func check_reunion(g):
 			if n==240:
 				for j in 5: g._process(0.05)
 				press_key(g,KEY_ENTER)
+				for i in 8:
+					assert(not v.reunion.moment(g).is_empty())
+					if i==3:
+						g.climb_save.resume_run(g)
+						assert(v.reunion.memories==[4,7,10] and v.reunion.line==5)
+					for j in 15: g._process(0.05)
+					press_key(g,KEY_SPACE)
 				assert(v.reunion.asking(g))
 				for j in 5: g._process(0.05)
 				press_key(g,KEY_2)
 				g.climb_save.resume_run(g)
-				assert(v.reunion.question==1 and v.reunion.line==3)
+				assert(v.reunion.question==1 and v.reunion.line==11)
 			while v.reunion.phase==v.Reunion.TALK:
 				for j in 5: g._process(0.05)
 				if n==360 and v.reunion.line==v.Reunion.KNOCK:
@@ -2411,6 +2420,7 @@ func check_reunion(g):
 				if g.passage.active(): break
 		check_passage(g)
 		assert(g.state=="play" and g.tower_floor()==n+1 and c.ranks==ranks)
+		g.meta.restored_days = {}
 		if n==360: g.options84.english=true
 	g.options84.english=false
 	var checkpoint: String = g.meta.checkpoint
@@ -2458,6 +2468,7 @@ func check_shared_day(g):
 	assert(room.joined_day==4 and past.duel<0)
 	g.climb_save.resume_run(g)
 	assert(room.page==4 and room.joined_day==4)
+	assert(g.read_meta_snapshot(g.META_SAVE).restored_days == {"4":true})
 	g.meta.heard_signals["7"]=true
 	for en in [false,true]:
 		g.options84.english=en
@@ -2483,3 +2494,33 @@ func check_shared_day(g):
 	g.meta.heard_signals=saved
 	g.restart(true)
 	assert(room.page==0 and room.joined_day==0)
+	assert(g.meta.restored_days.size()==3)
+	var scene = g.clone_growth.vault.Reunion
+	for mask in 8:
+		g.meta.restored_days = {}
+		var expected := []
+		for i in 3:
+			if mask & (1<<i):
+				expected.append(4+3*i)
+				g.meta.restored_days[str(4+3*i)] = true
+		var r = scene.new()
+		r.replay_floor = 240
+		r.begin(g)
+		assert(r.memories == expected)
+		r.phase = scene.TALK
+		for j in 2:
+			r.question = j
+			r.line = 2
+			var seen := []
+			while not r.asking(g):
+				var beat: Array = r.moment(g)
+				assert(not beat.is_empty())
+				if not beat[4]: seen.append(beat[3])
+				for lang in [1,2]:
+					assert(g.fit_text(beat[lang],784,26)==beat[lang],beat[lang])
+				r.age = 1
+				r.next(g)
+			assert(seen==expected+([-1] if mask==7 else []))
+			r.age = 1
+			r.choose(g,j)
+			assert(r.script_for(g)[r.line]==scene.ANSWERS[j][0])

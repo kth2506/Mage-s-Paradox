@@ -2,10 +2,11 @@ extends RefCounted
 
 # Each key starts a three-floor encounter. The intervening encounters stay quiet.
 const Scene := preload("res://thread_scene.gd")
+const Memory := preload("res://lab_memory.gd")
 const LINES := {
-	4: ["분신  “방금 누가 문을 두드렸어.”", "Double  “Someone just knocked.”"],
-	7: ["분신  “두 번… 실험실에서도 저랬지.”", "Double  “Twice… just like back at the lab.”"],
-	10: ["분신  “다시 들리면 우리 둘이 답해 보자.”", "Double  “Next time, let’s answer together.”"],
+	4: ["조수  “똑똑. 선생님, 일어나셨어요?”", "Apprentice  “Knock knock. Awake?”"],
+	7: ["조수  “한 번 더 묶으니까 따뜻하죠?”", "Apprentice  “One more knot. Warmer?”"],
+	10: ["조수  “내일은 선생님 차례예요.”", "Apprentice  “Tea’s on you tomorrow.”"],
 	13: ["“선생님…? 제 말 들리세요?”", "“Teacher… can you hear me?”"],
 	19: ["“같이 주문을 외울 때만 목소리가 닿아요.”", "“I only hear you when you cast together.”"],
 	25: ["“파도 소리가 나요. 거기서도 들려요?”", "“I hear waves. Can you hear them too?”"],
@@ -86,7 +87,7 @@ func respond(g, reward: bool):
 	completed = true
 	var start := encounter(g)
 	g.meta.heard_signals[str(start)] = true
-	reply = 4.2
+	reply = 5.4 if Memory.REPLIES.has(start) else 4.2
 	knock = 0
 	if not reward: return
 	flight = 0.6
@@ -233,7 +234,13 @@ func hud(g):
 			else: line = "Swap through the letter twice" if en else "조수의 신호 · 편지를 두 번 관통"
 	if line.is_empty(): return
 	var tint := GOLD if completed else CYAN
-	g.CombatHUD.panel(g,Rect2(413,17,454,61 if start>=13 else 40),tint,DARK,12)
+	if Memory.REPLIES.has(start):
+		g.CombatHUD.panel(g,Rect2(413,10,454,78),GOLD,DARK,12)
+		Memory.draw(g,Vector2(496,49),start,5.4-reply)
+		g.text_center_fit(Vector2(714,30),Memory.CAPTIONS[start][int(en)],270,14,GOLD)
+		g.text_center_fit(Vector2(714,53),line,270,17,CYAN)
+		g.text_center_fit(Vector2(714,75),Memory.REPLIES[start][int(en)],270,17,Color("fff2ce"))
+		return
+	g.CombatHUD.panel(g,Rect2(413,17,454,61),tint,DARK,12)
 	g.text_center_fit(Vector2(640,43),line,434,18,tint)
-	if start>=13:
-		g.text_center_fit(Vector2(640,66),"Shield +8 · Gather loot" if en else "보호막 +8 · 전리품 회수",412,15,Color("fff2ce"))
+	g.text_center_fit(Vector2(640,66),"Shield +8 · Gather loot" if en else "보호막 +8 · 전리품 회수",412,15,Color("fff2ce"))

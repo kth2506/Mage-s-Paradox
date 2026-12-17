@@ -242,8 +242,16 @@ func draw_signals(g,en: bool):
 		var y := 100+k*78
 		g.cute_panel(Rect2(468,y,750,68),Page.INK,Color("51426e"),12,1)
 		g.text_center_fit(Vector2(526,y+41),("F%d" if en else "%d층")%n,90,18,Page.GOLD)
-		g.text_center_fit(Vector2(884,y+41),line,610,20,Page.CREAM if heard else Color("9d90b4"))
+		if heard and g.signal_mail.Memory.REPLIES.has(n):
+			g.signal_mail.Memory.draw(g,Vector2(655,y+34),n,g.anim_time)
+			g.text_center_fit(Vector2(970,y+27),line,446,19,Scene.MINT)
+			g.text_center_fit(Vector2(970,y+53),g.signal_mail.Memory.REPLIES[n][int(en)],446,19,Page.CREAM)
+		else:
+			g.text_center_fit(Vector2(884,y+41),line,610,20,Page.CREAM if heard else Color("9d90b4"))
 		k+=1
 	if region>=3 and count_pages(g)>=region:
 		Scene.draw(g,Vector2(842,505),(region-1)%6,g.anim_time)
+	if region==0:
+		g.text_center_fit(Vector2(838,625),"F4, 7, 10 · Swap before the boss to recall a day together." if en else "4·7·10층 구간에서 보스 등장 전 교대하면 조수와 보낸 하루가 떠오릅니다.",720,18,Page.LILAC)
+		return
 	g.text_center_fit(Vector2(838,625),"Swap through a signal before the boss arrives." if en else "해당 층부터 보스 등장 전까지 교대로 신호에 답하세요.",720,18,Page.LILAC)

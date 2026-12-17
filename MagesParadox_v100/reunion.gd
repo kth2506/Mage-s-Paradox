@@ -48,7 +48,7 @@ const HOME := [
 	[0,"어서 와요. 오늘은 선생님이 차 끓일 차례예요.", "Welcome home. It’s your turn to make tea."],
 	[1,"잔은 세 개면 되겠지?", "Three cups, then?"]
 ]
-const CUP := ["..#####..","..#www#..","..#www###","..#tyw#w#","..#ttt###","...###...","#########",".#yyyyy#.","..#####.."]
+const CUP := preload("res://lab_memory.gd").CUP
 enum { OFF, APPROACH, TALK, LEAVE }
 var phase := OFF
 var line := 0

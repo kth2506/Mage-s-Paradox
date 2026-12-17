@@ -2279,6 +2279,21 @@ func check_signals(g):
 			assert(not mail.completed)
 			mail.swapped(g,g.player,g.player+Vector2.RIGHT*150,true)
 			assert(mail.completed and mail.reply>0 and g.shield_hp == shield)
+			assert(g.meta.heard_signals.has(str(n)) and mail.Memory.REPLIES.has(n))
+			var duration: float = mail.reply
+			g.notice_time83 = 1
+			mail.tick(g,0.1)
+			assert(mail.reply==duration)
+			g.notice_time83 = 0
+			g.floor_intro = 0
+			g.cues.key = ""
+			mail.tick(g,0.1)
+			assert(mail.reply < duration)
+			g.queue_redraw()
+			await process_frame
+			assert(g.climb_save.capture(g))
+			g.climb_save.resume_run(g)
+			assert(mail.completed and mail.reply > 0 and g.shield_hp == shield)
 			continue
 		assert(mail.point.is_finite() and g.on_floor(mail.point,13))
 		var a: Vector2 = g.player

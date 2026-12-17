@@ -232,6 +232,7 @@ func run():
 	check_upper_poses(g)
 	check_lower_poses(g)
 	await check_duel(g)
+	await check_shared_day(g)
 	check_memory_replay(g)
 	await check_skins(g)
 	await check_lessons(g)
@@ -2435,3 +2436,50 @@ func check_reunion(g):
 		press_key(g,KEY_ESCAPE)
 		assert(g.apprentice.replay == null and g.state == "journal" and g.meta.checkpoint == checkpoint)
 		for j in 4: press_key(g,KEY_UP)
+
+func check_shared_day(g):
+	var saved: Dictionary = g.meta.heard_signals
+	g.meta.heard_signals = {}
+	g.restart(true)
+	var past = g.past_mage
+	var room = past.room
+	past.fallen = true
+	past.floor_number = 1
+	past.build.assign([{"element":0,"shape":"Bolt","power":3,"past":true}])
+	assert(past.meet(g))
+	press_key(g,KEY_M)
+	assert(room.page==0)
+	g.meta.heard_signals = {"4":true,"10":true}
+	click_box(g,room.Day.OPEN)
+	assert(room.page==10)
+	press_key(g,KEY_LEFT)
+	assert(room.page==4)
+	click_box(g,room.Day.JOIN)
+	assert(room.joined_day==4 and past.duel<0)
+	g.climb_save.resume_run(g)
+	assert(room.page==4 and room.joined_day==4)
+	g.meta.heard_signals["7"]=true
+	for en in [false,true]:
+		g.options84.english=en
+		for n in room.Day.LINES:
+			for pair in room.Day.LINES[n]:
+				var words: String = pair[int(en)]
+				assert(g.fit_text(words,412 if pair!=room.Day.LINES[n][4] else 954,18)==g.ui_text(words),words)
+			press_key(g,KEY_RIGHT)
+			press_key(g,KEY_R)
+			assert(room.page!=0 and room.joined_day==room.page)
+			g.queue_redraw()
+			await process_frame
+	g.options84.english=false
+	press_key(g,KEY_ESCAPE)
+	assert(room.page==0 and past.offered(g))
+	press_key(g,KEY_F)
+	assert(past.duel==0)
+	press_key(g,KEY_R)
+	assert(past.duel==1)
+	past.end_duel(g)
+	past.inherited=0
+	assert(room.voice(g,false)==room.Day.LINES[room.joined_day][4][0])
+	g.meta.heard_signals=saved
+	g.restart(true)
+	assert(room.page==0 and room.joined_day==0)

@@ -98,7 +98,7 @@ const LIVE: = {
 	"rhythm": "pierced",
 	"signal_mail": "point second returning completed reply hint knock",
 	"past_mage": "damage_at_start flawless fallen teamed chosen skin best_count best_angle recalled_count recalled_axis",
-	"past_mage.room": "origin hit",
+	"past_mage.room": "origin hit page joined_day",
 	"first_climb": "showcase_left showcase_slot showcase_power old_radius partner reading returning first_trail finish_left reveal_left trail_from trail_to trail_element beats prompt age rest retry_at hammer_tries show_result cheapest affordable",
 	"pure_surge": "element power center flight wait_left",
 	"ult_traits": "patches ages clock well past shade glint contact blocks exchanged",

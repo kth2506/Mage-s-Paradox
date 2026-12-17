@@ -9,6 +9,10 @@ const PAUSE := Rect2(1050, 34, 142, 52)
 const GOLD := Color("ffdc94")
 const MINT := Color("82f7e3")
 const ROSE := Color("ff91ab")
+const Day := preload("res://shared_day.gd")
+var page := 0
+var joined_day := 0
+var day_time := 0.0
 var origin := {}
 var hit := false
 var paused := false
@@ -24,6 +28,9 @@ var sparks := []
 var stride := preload("res://mage_stride.gd").new()
 
 func reset():
+	page = 0
+	joined_day = 0
+	day_time = 0
 	origin = {}
 	hit = false
 	paused = false
@@ -75,6 +82,7 @@ func handle(g, event):
 	var p: Vector2 = g.make_input_local(event).position if click else Vector2.INF
 	var past = g.past_mage
 	if origin.is_empty():
+		if Day.handle(g,self,key,p): return
 		for i in past.build.size():
 			if key == KEY_1 + i or slot(i, past.build.size()).has_point(p):
 				past.chosen = i
@@ -110,6 +118,7 @@ func swap(g):
 
 func tick(g, dt: float):
 	var past = g.past_mage
+	if page!=0: day_time += dt
 	if paused: return
 	if transfer_left > 0:
 		transfer_left = maxf(0, transfer_left - dt)
@@ -144,6 +153,9 @@ func draw(g):
 	g.draw_menu_backdrop()
 	g.MoonUI.heading(g, 75, ("F%d · Memory Room" if en else "%d층 · 기억의 방") % past.floor_number, 32)
 	g.cute_panel(FIELD, Color("191731ec"), Color("67588e"), 24, 2)
+	if origin.is_empty() and page in Day.pages(g):
+		Day.draw(g,self,en)
+		return
 	var mid := FIELD.get_center()
 	for r in [132, 145, 193]:
 		g.draw_arc(mid, r, 0, TAU, 96, Color("51426c"), 2)
@@ -239,6 +251,7 @@ func voice(g, en: bool) -> String:
 		return "“I fell here. Show me you can go further, and my spell is yours.”" if en else "“난 여기서 쓰러졌어. 나보다 멀리 갈 수 있다는 걸 보여 주면 내 주문을 줄게.”"
 	if past.inherited < 0:
 		return "“Next time, watch where I aim.”" if en else "“아직 늦지 않았어. 다음엔 내가 어디를 노리는지 잘 봐.”"
+	if joined_day in Day.LINES: return Day.LINES[joined_day][4][int(en)]
 	return "“Take my spell. Bring our apprentice home.”" if en else "“내 주문을 가져가. 우리 조수를 꼭 데려와 줘.”"
 
 # Two ends of the same thread. Winning lets the remembered light cross the gap.
@@ -292,6 +305,8 @@ func draw_choice(g, en: bool):
 	g.text_center_fit(hero + Vector2(0, 34), "You" if en else "현재의 나", 188, 18, MINT)
 	g.text_center_fit(rival + Vector2(0, 34), "Past self" if en else "과거의 나", 188, 18, ROSE)
 	if origin.is_empty():
+		if not Day.pages(g).is_empty():
+			g.cute_button(Day.OPEN,("Compare memories" if en else "기억 비교")+("" if g.touch.enabled else " · M"))
 		var record := "Spells from your last climb" if en else "지난 등반에서 내가 쓰던 주문"
 		if past.recalled_count > 0 and spell.shape == "Bolt":
 			record = "They’ll counter along your old swap line" if en else "지난번 교대 방향을 따라 반격해요"

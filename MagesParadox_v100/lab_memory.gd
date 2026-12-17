@@ -14,7 +14,7 @@ const CAPTIONS := {
 }
 
 # The same 144 x 60 strip fits both the combat header and a recovered signal.
-static func draw(g,p: Vector2,n: int,elapsed: float):
+static func draw(g,p: Vector2,n: int,elapsed: float, missing := false):
 	var t := fposmod(elapsed,5.4) if g.options84.skill_fx else 2.5
 	var area := Rect2(p-Vector2(72,30),Vector2(144,60))
 	var zone := 1 if n==4 else (0 if n==7 else 4)
@@ -28,7 +28,7 @@ static func draw(g,p: Vector2,n: int,elapsed: float):
 		g.draw_rect(Rect2(p+Vector2(-9,-25),Vector2(18,48)),Art.NIGHT)
 		g.draw_rect(Rect2(p+Vector2(-6,-23),Vector2(12,46)),Color("874443"))
 		g.draw_rect(Rect2(p+Vector2(-6,2),Vector2(4,4)),Art.GOLD)
-		for j in 3:
+		for j in (2 if missing else 3):
 			var beat: float = [0.12,0.54,1.45][j]
 			if t>=beat and (t<beat+0.36 or not g.options84.skill_fx):
 				var side := 1 if j==2 else -1
@@ -40,17 +40,20 @@ static func draw(g,p: Vector2,n: int,elapsed: float):
 			var y := int(t*(10+i%3*5)+i*17)%47
 			g.draw_rect(Rect2(p+Vector2(i*12-68,y-29),Vector2(2,2)),Color("fff8da"))
 		var step := roundi(20*smoothstep(0.2,1.3,t))
+		if missing: step = 0
 		child.x+=step
 		mage.x-=step
-	Art.sprite(g,Art.CHILD,child,2)
+	if not missing: Art.sprite(g,Art.CHILD,child,2)
 	Art.sprite(g,Art.MAGE,mage,2,true)
 	if n==7:
 		var knot := child.lerp(mage, smoothstep(0.7,1.65,t))
+		if missing: knot = Vector2(4,8)+p
 		Art.sprite(g,Art.SCARF,knot+Vector2(-4,6),2)
 	elif n==10:
 		g.draw_rect(Rect2(p+Vector2(-20,12),Vector2(40,11)),Color("783b42"))
 		g.draw_rect(Rect2(p+Vector2(-22,11),Vector2(44,3)),Art.GOLD)
 		for side in [-1,1]:
+			if missing and side<0: continue
 			var cup := p+Vector2(11*side,6)
 			Art.sprite(g,CUP,cup,1,side<0)
 			for j in 3:

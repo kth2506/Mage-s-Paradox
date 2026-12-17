@@ -1835,6 +1835,9 @@ func check_clone_stats(g):
 	assert(g.hp > 0 and g.meta.clone_stats.is_empty())
 	var c = g.clone_growth
 	for id in [c.TRAIL,c.TWIN,c.COLLAPSE,c.FREEZE]: c.acquire(g,id)
+	c.signal_evolution(g,c.TRAIL,g.player)
+	c.signal_link(g,c.TRAIL,g.player)
+	c.signal_link(g,c.TRAIL,g.player)
 	g.endless_round = 23
 	g.take_damage(g.hp + 50,-1,true,"봉인 붕괴",true)
 	g.take_damage(20,-1,false,"접촉 피해",true)
@@ -1844,6 +1847,12 @@ func check_clone_stats(g):
 	assert(all.runs.count == 1 and all.runs.deaths == {"봉인 붕괴":1})
 	assert(all["Frost Pursuit"].best == 23 and all["Twin Shades"].count == 1)
 	assert(g.meta.endless_journal[0].clone_builds.size() == 3)
+	assert(all["Frost Pursuit"].triggers == 2 and all["Frost Pursuit"].unused == 0)
+	assert(all["Glacial Rift"].unused == 1 and all["Twin Shades"].triggers == 1)
+	assert(g.meta.endless_journal[0].clone_triggers["Frost Pursuit"] == 2)
+	var old := {"test":{"count":5,"best":37,"deaths":{}}}
+	g.clone_stats.add(old,"test",20,"",0)
+	assert(old.test.count == 6 and old.test.samples == 1 and old.test.unused == 1)
 	g.restart(true)
 	g.island_start = true
 	g.endless_round = 4
@@ -1866,13 +1875,30 @@ func check_clone_stats(g):
 	assert(g.clone_stats.visible)
 	tap(g,KEY_TAB)
 	assert(g.clone_stats.route == 0)
+	for i in 3: tap(g,KEY_UP)
+	assert(g.clone_stats.selected == 9)
+	tap(g,KEY_P)
+	assert(g.meta.clone_goal == "Frost Pursuit")
+	assert(not g.clone_stats.needed(g,c.TRAIL) and not g.clone_stats.needed(g,c.FEED))
+	for id in [c.TWIN,c.COLLAPSE,c.FREEZE]: assert(g.clone_stats.needed(g,id))
+	g.meta.clone_goal = ""
+	g.load_meta()
+	assert(g.meta.clone_goal == "Frost Pursuit")
 	g.queue_redraw()
 	await process_frame
 	await process_frame
 	tap(g,KEY_E)
 	var csv := FileAccess.open(g.clone_stats.FILE,FileAccess.READ)
-	assert(csv and csv.get_csv_line().size() == 16)
+	assert(csv and csv.get_csv_line().size() == 19)
 	var total := csv.get_csv_line()
 	assert(total[0] == "all" and total[2] == "14" and total[4] == "34" and total[7] == "1")
+	var twin := csv.get_csv_line()
+	assert(twin[16] == "1" and twin[17] == "1" and twin[18] == "0")
+	tap(g,KEY_P)
+	assert(g.meta.clone_goal == "")
+	tap(g,KEY_DOWN)
+	tap(g,KEY_DOWN)
+	tap(g,KEY_DOWN)
+	assert(g.clone_stats.selected == -1)
 	tap(g,KEY_ESCAPE)
 	assert(not g.clone_stats.visible and g.state == "journal")

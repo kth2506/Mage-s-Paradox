@@ -343,7 +343,9 @@ func draw(g):
 		if not c.ranks.has(id) and not c.evolution(id).is_empty(): title = ("Evolve · " if en else "진화 · ") + title
 		g.cute_panel(Rect2(p.x - 141, 225, 282, 40), Color("191633"), GOLD if hot else color, 14, 2)
 		if c.advances_link(id): title = ("Link · " if en else "연계 · ") + c.name_for(g, id)
-		g.text_center_fit(Vector2(p.x + 10, 252), title, 222, 20, GOLD if hot else color)
+		var goal_item: bool = g.clone_stats.needed(g,id)
+		if goal_item: title = ("Goal · " if en else "목표 · ") + title
+		g.text_center_fit(Vector2(p.x + 10, 252), title, 222, 18 if goal_item else 20, GOLD if hot or goal_item else color)
 		if not g.touch.enabled: Page.key(g, Vector2(p.x - 117, 245), str(i + 1), hot)
 		g.draw_texture_rect(g.GLOW_ART, Rect2(p - Vector2(112, 125), Vector2(224, 211)), false, Color(color, 0.74 if hot else 0.26))
 		if hot:

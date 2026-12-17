@@ -813,6 +813,10 @@ func draw(g):
 		subtitle = "Choose a path below · Evolve on floor 9" if en else "아래에서 계열을 바꾸고 능력 하나를 고르세요 · 9층에서 진화 가능"
 		var tabs := ["Assault", "Survival & Magic", "Positioning"] if en else ["교대 공격", "생존과 마법", "공간 전술"]
 		for i in PATHS.size():
+			for id in PATHS[i]:
+				if g.clone_stats.needed(g,id):
+					tabs[i] = ("Goal · " if en else "목표 · ") + tabs[i]
+					break
 			g.cute_button(tab_box(i), tabs[i], offers == PATHS[i])
 		if not g.touch.enabled: g.text_center_fit(Vector2(1093, 664), "Tab", 90, 18, Preview.AMBER)
 	elif cleared_floor == 9:
@@ -844,6 +848,7 @@ func draw(g):
 		g.cute_panel(Rect2(x - 133, 533, 266, 49), c, Color.TRANSPARENT, 18, 0)
 		var action: = ("Upgrade" if en else "강화") if ranks.has(id) else ("Learn" if en else "획득")
 		if not ranks.has(id) and not evolution(id).is_empty(): action = "Evolve" if en else "진화"
+		if g.clone_stats.needed(g,id): action = ("Goal · " if en else "목표 · ") + action
 		g.text_center_at(Vector2(x, 564), ("%d   " % (i + 1) if not g.touch.enabled else "") + action, 19, Color("231e38"))
 	if cleared_floor == 9 and pending == 1:
 		var first := evolution(offers[0])

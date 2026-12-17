@@ -89,7 +89,7 @@ const LIVE: = {
 	ult_last ult_fx ult_pulses ult_damage ult_elements ult_wave_hits hazard_clock
 	echo_hazards echo_ult_timer echo_ult_warning echo_ult_kind echo_ult_pos
 	active_encounter_index event_remaining challenge_wave essence83 reforge_cache
-	choices held_choice chain_pick awakening facing_left""",
+	choices held_choice chain_pick awakening levelup_fx facing_left""",
 	"altar": "crossed time_left",
 	"clone_growth": "explosions shards stone stone_age activations",
 	"clone_growth.styles": "frost_ready boss_shatter line_left pulse line_a line_b anchor return_left drain_cd swaps guard_left guard_clock guard_pos",
@@ -304,6 +304,10 @@ func resume_run(g):
 	g.floor_intro = 0
 	g.update_combat_camera(2)
 	g.pause_return = data.screen if data.get("screen") in ["upgrade", "awakening"] else "play"
+	# Older checkpoints saved the delay but not the feedback or rounded carry.
+	if g.pause_return == "awakening" and g.levelup_fx <= 0:
+		g.levelup_fx = g.LevelRise.DURATION - g.LevelRise.LIFT + g.awakening
+	g.settle_xp()
 	g.state = "pause" if g.clone_growth.offers.is_empty() and not g.clone_growth.vault.climbing else "clone_growth"
 	if data.get("screen") == "memory_room":
 		var joined: int = g.past_mage.room.joined_day

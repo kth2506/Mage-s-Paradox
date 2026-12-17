@@ -121,17 +121,21 @@ func borrowed(g) -> bool:
 
 func gather_choice(g):
 	var remaining: int = g.needed() - g.xp
+	if remaining <= 0: return
+	# Count drops already travelling to the mage once. Difficulty and pet
+	# bonuses apply to the batch, including any XP carried from the last star.
+	var incoming := 0
 	for item in g.gems:
-		if remaining <= 0: break
-		if item.kind == "xp":
-			item.speed = maxf(item.speed, 100)
-			remaining -= int(item.get("value",1))
+		if item.kind == "xp" and (item.speed > 0 or item.get("magnetized", false)):
+			incoming += int(item.value)
+	for item in g.gems:
+		if item.kind != "xp" or item.speed > 0 or item.get("magnetized", false): continue
+		if g.projected_xp(incoming) >= remaining: break
+		item.speed = 100.0
+		incoming += int(item.value)
 
-func opening_step(g, dt: float) -> bool:
-	# Let the first ultimate and seal lesson play out before opening a card picker.
-	if inaugural and g.tower_floor() <= 3 and (g.ult_fx > 0 or g.seal_locked): return true
-
-
+func holding_for_seal(g) -> bool:
+	if inaugural and g.tower_floor() <= 3 and g.seal_locked: return true
 	if g.stage != 0 and g.cues.lesson.remaining > 0 and g.cues.teaching(g): return true
 
 
@@ -140,6 +144,14 @@ func opening_step(g, dt: float) -> bool:
 		if g.teaching_seal() and not g.boss_counter_regions.is_empty():
 			var mark: Dictionary = g.boss_counter_regions.front()
 			if mark.get("lesson", false) and not mark.active: return true
+	return false
+
+func holding_for_cast(g) -> bool:
+	return inaugural and g.tower_floor() <= 3 and g.ult_fx > 0
+
+func opening_step(g, dt: float) -> bool:
+	# Let the first ultimate and seal lesson play out before opening a card picker.
+	if holding_for_cast(g) or holding_for_seal(g): return true
 	if showcase_left > 0:
 		showcase_left = maxf(0, showcase_left - dt)
 		return showcase_left > 0

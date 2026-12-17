@@ -254,6 +254,7 @@ func run():
 	check_pal_growth(g)
 	await check_pet_meeting(g)
 	await check_pet_art(g)
+	await check_level_progress(g)
 	print("PASS climb")
 	quit()
 
@@ -3234,3 +3235,115 @@ func check_pet_art(g):
 		pet.tick(g,r,0.02)
 		assert(pet.spark==0 and pet.flight==0 and pet.pulse==0)
 		g.seal_locked=false
+
+func check_level_progress(g):
+	g.meta.equipped46 = []
+	g.meta.ranks.fill(0)
+	g.meta.climb_stamps = {}
+	g.meta.climb_pal = -1
+	g.meta.pal_levels = {}
+	g.meta.runs = 2
+	g.meta.climb_percent = 75
+	g.options84.skill_fx = true
+	g.options84.english = false
+	g.replay_id = -1
+	g.restart(true)
+	var stars = g.xp_stars
+	assert(g.level == 1 and g.needed() == 3 and g.xp_gain_multiplier() == 0.75)
+	# Four stars, one already moving, are enough. Invoking the guide twice
+	# must not pull the fifth, and even a fractional pickup must show up.
+	for i in 5:
+		g.gems.append({"p":g.player, "kind":"xp", "tier":0, "speed":150.0 if i == 1 else 0.0, "value":1})
+	for i in 2: g.first_climb.gather_choice(g)
+	assert(g.gems[3].speed > 0 and g.gems[4].speed == 0)
+	g.take_drop(g.gems[0])
+	g.gems.clear()
+	assert(stars.start_xp == 0 and stars.pulse_left > 0 and stars.progress(g) == "0.75/3")
+	assert(g.projected_xp(3) == 3)
+	assert(stars.amount(2.99999) == "2.99")
+	g.receive_xp(3)
+	g.process_level_gain(false)
+	assert(g.state == "awakening" and g.level == 2 and g.xp_progress() == 0.0)
+	assert(g.levelup_fx == g.LevelRise.DURATION and g.awakening == g.LevelRise.LIFT)
+	var health: float = g.max_hp
+	g._process(0.63)
+	assert(g.state == "awakening" and g.levelup_fx > 0)
+	var remaining: float = g.levelup_fx
+	assert(g.climb_save.capture(g))
+	var checkpoint: Dictionary = g.climb_save.unpack(g)
+	g.climb_save.resume_run(g)
+	assert(g.pause_return == "awakening" and g.levelup_fx == remaining)
+	g._process(0.1)
+	assert(g.levelup_fx == remaining)
+	# Legacy saves can have nearly one whole XP stranded in the remainder.
+	checkpoint.live.game.erase("levelup_fx")
+	checkpoint.game.xp_fraction = 0.9999999999999998
+	g.meta.checkpoint = Marshalls.raw_to_base64(var_to_bytes(checkpoint))
+	g.climb_save.resume_run(g)
+	assert(g.levelup_fx > 0 and g.xp == 1 and g.xp_fraction == 0.0)
+	g.state = g.pause_return
+	for i in 12:
+		g._process(0.05)
+		if g.state == "upgrade": break
+	assert(g.state == "upgrade" and g.levelup_fx > 0 and g.max_hp == health)
+	await process_frame
+	g.select_upgrade(0)
+	assert(g.state == "play" and g.levelup_fx == 0 and g.next_card_at > g.elapsed)
+	g.settle_xp(8)
+	g.process_level_gain(false)
+	assert(g.level == 2 and stars.progress(g) == "6/6 +3" and stars.waiting(g) == "4초 후 강화")
+	g.first_climb.inaugural = true
+	g.seal_locked = true
+	assert(g.first_climb.opening_step(g, 0.03) and stars.waiting(g) == "봉인 후 강화")
+	g.seal_locked = false
+	g.ult_fx = 1.0
+	assert(g.first_climb.opening_step(g, 0.03) and stars.waiting(g) == "궁극기 후 강화")
+	g.ult_fx = 0
+	g.elapsed = g.next_card_at
+	g.process_level_gain(false)
+	assert(g.level == 3 and g.xp == 3 and stars.progress(g) == "3/14")
+	g.meta.climb_percent = 100
+	g.restart(true)
+	assert(g.awakening == 0 and g.levelup_fx == 0 and g.xp == 0 and stars.pulse_left == 0)
+	for bonus in [0.15, 0.2, 0.35]:
+		g.run_xp_bonus = bonus
+		g.shop_gold_bonus = bonus
+		g.xp = 0
+		var before: int = g.gold
+		var goal := roundi(20 * (1 + bonus))
+		assert(g.projected_xp(20) == goal and g.projected_gold(20) == goal)
+		for n in 20:
+			g.receive_xp(1)
+			g.gain_gold(1)
+		assert(g.xp == goal and g.gold == before + goal and g.gold_fraction == 0 and g.xp_fraction == 0)
+	# An immediate second card needs its own feedback even after reading the first.
+	g.restart(true)
+	g.endless_round = 4
+	g.enter_endless_round()
+	g.receive_xp(11)
+	g.process_level_gain(false)
+	for i in 36: g._process(1.0 / 30)
+	assert(g.state == "upgrade" and g.levelup_fx == 0 and g.level == 2 and g.xp == 8)
+	g.select_upgrade(0)
+	assert(g.level == 3 and g.xp == 2 and g.state == "upgrade" and g.levelup_fx == g.LevelRise.DURATION)
+	assert(not g.chain_pick.is_empty())
+	await process_frame
+	g.select_upgrade(0)
+	assert(g.state == "play" and g.levelup_fx == 0)
+	for key in g.collection.goals: g.meta.climb_stamps[key] = true
+	g.meta.pal_levels = {"12":4,"13":4,"18":4}
+	g.restart(true)
+	assert(g.combat_notes.general(g, "study") == "경험치 획득  106 → 121.9%")
+	assert(g.combat_notes.general(g, "fortune") == "골드 획득  106 → 112.36%")
+	assert(g.combat_notes.general(g, "wind") == "기본 이동  252.35 → 259.92/초")
+	g.options84.skill_fx = false
+	g.run_difficulty = 1.75
+	g.run_xp_bonus = 0.35
+	assert(g.projected_xp(2000) == 5008)
+	for i in 2000: g.receive_xp(1)
+	assert(g.xp == 5008 and is_equal_approx(g.xp_fraction, 0.5))
+	g.settle_xp(10)
+	assert(g.xp_progress() == 5018.5)
+	g.process_level_gain(false)
+	for i in 6: g._process(0.05)
+	assert(g.state == "upgrade" and g.level == 2 and g.xp_progress() == 5015.5)

@@ -23,7 +23,7 @@ func restart():
 
 func reward_label(g) -> String:
 	if vouchers < VOUCHER_CAP: return "Free shop refresh +1" if g.options84.english else "상점 무료 교체권 +1"
-	return "+%d G" % floori(g.gold_fraction + g.gold_reward(SURPLUS_GOLD))
+	return "+%d G" % g.projected_gold(SURPLUS_GOLD)
 
 func grant(g) -> String:
 	var label: = reward_label(g)

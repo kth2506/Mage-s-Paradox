@@ -59,39 +59,57 @@ static func player(g):
 	d.draw_circle(p, 30, Color("42335e"))
 	d.draw_texture_rect_region(g.MOON_MAGE, Rect2(16, 19, 59, 45), PORTRAIT)
 	g.MoonUI.glint(g, p + Vector2(-22, -24), 4, IVORY)
-	g.cute_panel(Rect2(17, 64, 64, 22), Color("281932"), edge, 10, 1)
-	g.text_center_fit(Vector2(49, 80), "Lv.%d" % g.level, 58, 15, GOLD)
+	var rising: bool = g.levelup_fx > 0
+	g.cute_panel(Rect2(17, 64, 64, 22), GOLD if rising else Color("281932"), edge, 10, 1)
+	g.text_center_fit(Vector2(49, 80), "Lv.%d" % g.level, 58, 15, INK if rising else GOLD)
 	d.draw_texture_rect_region(g.UPGRADE_PIXEL_ICONS, Rect2(86, 14, 25, 25), g.icon_cell(g.UPGRADE_ICON_KEYS.find("leech")))
 	g.label_fit(Vector2(114, 32), "HP   %d / %d" % [ceili(maxf(0, g.hp)), ceili(g.max_hp)], 150, 17, Color("ff969f") if critical else IVORY)
 	if g.shield_hp > 0:
 		d.draw_texture_rect_region(g.UPGRADE_PIXEL_ICONS, Rect2(255, 15, 22, 22), g.icon_cell(g.UPGRADE_ICON_KEYS.find("guard")))
 		g.label_fit(Vector2(277, 32), "+%d" % ceili(g.shield_hp), 53, 16, JADE)
 	gauge(g, Rect2(93, 37, 230, 11), health, ROSE.lerp(Color("ff895c"), pulse), loss_chip(g, health))
-	experience(g, Rect2(114, 61, 209, 8))
+	experience(g, Vector2(114, 65))
 
-static func experience(g, bar: Rect2):
+static func card_experience(g):
+	panel(g, Rect2(56, 32, 264, 42), Color("826d83"))
+	experience(g, Vector2(96, 53))
+
+static func experience(g, origin: Vector2):
 	var stars = g.xp_stars
 	var needed: float = g.needed()
-	var fraction: float = g.xp / needed
-	gauge(g, bar, fraction, SKY)
-	if fraction >= 1 and g.next_card_at > g.elapsed:
-
-		var progress: float = 1.0 - (g.next_card_at - g.elapsed) / g.OPENING_PICK_GAP
-		var tip: = bar.position + Vector2(bar.size.x * progress, bar.size.y * 0.5)
-		g.MoonUI.glint(g, tip, 7, IVORY)
+	var total: float = g.xp_progress()
+	var fraction := clampf(total / needed, 0.0, 1.0)
+	var ready := total >= needed
+	var bar := Rect2(origin - Vector2(0, 5), Vector2(124, 10))
+	var caption: String = stars.progress(g)
+	var number_width := 79.0
+	if ready:
+		# Don't use the XP fill as a second clock during the tutorial.
+		bar = Rect2(origin - Vector2(0, 10), Vector2(98, 20))
+		g.cute_panel(bar, GOLD, Color.TRANSPARENT, 6, 0)
+		g.text_center_fit(bar.get_center() + Vector2(0, 5), stars.waiting(g), 94, 14, INK)
+		number_width += 26
+	else:
+		gauge(g, bar, fraction, SKY)
+	var size := fit_size(g, caption, number_width, 16)
+	g.text_center_fit(origin + Vector2(210 - number_width / 2, 5), caption, number_width, size, GOLD if ready else IVORY)
 	var pulse: = 0.0
-	if stars.pulse_left > 0 and g.xp > stars.start_xp:
+	if stars.pulse_left > 0 and total > stars.start_xp and g.options84.skill_fx:
 		var t: float = 1.0 - stars.pulse_left / stars.PULSE_TIME
 		pulse = sin(PI * pow(t, 0.65))
 		var left: = pixels(bar.size.x, stars.start_xp / needed)
 		var right: = pixels(bar.size.x, fraction)
-		if right > left:
+		if not ready and right > left:
 			var streak: = Rect2(bar.position + Vector2(left, 1), Vector2(right - left, bar.size.y - 2))
 			g.cute_panel(streak, Color("befff7", 0.86 * pulse), Color.TRANSPARENT, 3, 0)
 			if g.options84.glow:
 				var tip: = streak.position + Vector2(streak.size.x * ease(t, 0.42), 3)
 				g.MoonUI.glint(g, tip, roundi(6 * pulse), Color(IVORY, pulse))
-	g.draw_target.draw_texture_rect_region(stars.sprites[0], Rect2(89, 55, 19, 19).grow(roundi(2 * pulse)), Rect2(5, 6, 13, 13))
+	var icon := origin - Vector2(16, 0)
+	if ready or g.levelup_fx > 0:
+		g.draw_target.draw_texture_rect(stars.sprites[4 + int(pulse > 0.5)], Rect2(icon - Vector2(14, 11), Vector2(27, 22)), false)
+	else:
+		g.draw_target.draw_texture_rect_region(stars.sprites[0], Rect2(icon - Vector2(9, 10), Vector2(19, 19)).grow(roundi(2 * pulse)), Rect2(5, 6, 13, 13))
 
 
 static func fit_size(g, value: String, width: float, size: int) -> int:

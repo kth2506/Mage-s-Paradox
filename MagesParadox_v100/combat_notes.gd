@@ -9,10 +9,9 @@ func change(label: String, a: float, b: float, unit: = "") -> String:
 func general(g, kind: String) -> String:
 	var n: int = g.run_upgrade_level(kind)
 	match kind:
-		"wind": return change("기본 이동", 245 * g.speed_mult, 245 * (g.speed_mult + 0.03), "/초")
+		"wind": return change("기본 이동", g.base_walk_speed(), g.base_walk_speed(0.03), "/초")
 		"fortune":
-			var rate: float = g.run_difficulty * (1 + 0.05 * g.rank46(18) + g.shop_gold_bonus + g.rate(29))
-			return change("골드 획득", 100 * rate, 100 * rate + 6 * g.run_difficulty, "%")
+			return change("골드 획득", g.gold_reward(100), g.gold_reward(100, 0.06), "%")
 		"precision": return change("치명타 피해", 100 * g.critical_multiplier(), 100 * g.critical_multiplier() + 8, "%")
 		"shell": return change("피해 감소", 100 * g.armor_reduction(g.armor), 100 * g.armor_reduction(g.armor + 10), "%")
 		"hourglass":
@@ -21,14 +20,14 @@ func general(g, kind: String) -> String:
 			var now: float = g.ultimate_cooldown_duration(id)
 			return change(g.ULT_NAMES[id], now, now * (1 - 0.02 * (n + 1)) / (1 - 0.02 * n), "초")
 		"resonance": return change("분신 메아리 배율", 100 + 10 * n, 110 + 10 * n, "%")
-		"study": return change("경험치 획득", 100 * g.xp_gain_multiplier(), 100 * g.xp_gain_multiplier() + 15 * g.run_difficulty, "%")
+		"study": return change("경험치 획득", 100 * g.xp_gain_multiplier(), 100 * g.xp_gain_multiplier(0.15), "%")
 		"strength": return change("공격 배율", 100 * g.effective_damage85(), 100 * g.effective_damage85(g.damage_mult + 0.12), "%")
 		"guard": return change("최대 체력", g.max_hp, g.max_hp + 15) + "\n방어력 +5" + ("" if g.no_heal else "  ·  체력 +15")
 		"magnet": return change("전리품 획득 반경", g.xp_pickup_range(), g.xp_pickup_range() + 45)
-		"threat": return change("적 체력", 100 + 15 * n, 115 + 15 * n, "%") + "\n" + change("받는 피해", 100 + 10 * n, 110 + 10 * n, "%") + "\n" + change("경험치", 100 * g.xp_gain_multiplier(), 100 * g.xp_gain_multiplier() + 35 * g.run_difficulty, "%")
+		"threat": return change("적 체력", 100 + 15 * n, 115 + 15 * n, "%") + "\n" + change("받는 피해", 100 + 10 * n, 110 + 10 * n, "%") + "\n" + change("경험치", 100 * g.xp_gain_multiplier(), 100 * g.xp_gain_multiplier(0.35), "%")
 		"horde":
 			var step: int = g.HORDE_PERCENT_PER_LEVEL
-			return change("웨이브 적 수", 100 + n * step, 100 + (n + 1) * step, "%") + "\n" + change("경험치", 100 * g.xp_gain_multiplier(), 100 * g.xp_gain_multiplier() + 20 * g.run_difficulty, "%") + ("\n마지막 증원은 빠른 약체 무리" if n + 1 == g.RUN_UPGRADE_CAP else "")
+			return change("웨이브 적 수", 100 + n * step, 100 + (n + 1) * step, "%") + "\n" + change("경험치", 100 * g.xp_gain_multiplier(), 100 * g.xp_gain_multiplier(0.2), "%") + ("\n마지막 증원은 빠른 약체 무리" if n + 1 == g.RUN_UPGRADE_CAP else "")
 	return ""
 
 func support(g, spell: Dictionary, feature: String) -> String:

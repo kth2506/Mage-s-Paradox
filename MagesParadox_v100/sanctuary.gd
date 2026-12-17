@@ -489,7 +489,8 @@ func pause(g):
 	var right: = Rect2(818, 183, 302, 389)
 	for r in [left, right]: g.cute_panel(r, Color("232443"), Color("535984"), 20, 1)
 	g.label_fit(Vector2(187, 224), "내 주문", 90, 20, WHITE)
-	g.text_center_fit(Vector2(367, 224), "XP %d / %d" % [g.xp, g.needed()], 143, 15, MUTED)
+	var progress: String = "XP " + g.xp_stars.progress(g)
+	g.text_center_fit(Vector2(359, 224), progress, 166, g.CombatHUD.fit_size(g, progress, 166, 15), MUTED)
 	for i in range(4):
 		var p: = Vector2(204, 270 + 63 * i)
 		if i >= g.spells.size():

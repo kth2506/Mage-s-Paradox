@@ -27,12 +27,35 @@ var sprites: Array[Texture2D] = []
 
 const PULSE_TIME: = 0.33
 var pulse_left: = 0.0
-var start_xp: = 0
+var start_xp := 0.0
 
-func collect(previous: int):
+func collect(previous: float):
 	if pulse_left > PULSE_TIME - 0.095: return
 	start_xp = previous
 	pulse_left = PULSE_TIME
+
+func amount(value: float) -> String:
+	# Never round 2.999 into 3 while the player still needs another pickup.
+	var hundredths := floori(value * 100.0 + 0.000001)
+	if hundredths == 0 and value > 0: return "<0.01"
+	return str(hundredths / 100.0).trim_suffix(".0")
+
+func progress(g) -> String:
+	var need: int = g.needed()
+	var total: float = g.xp_progress()
+	var label := "%s/%d" % [amount(minf(total, need)), need]
+	if total > need: label += " +" + amount(total - need)
+	return label
+
+func waiting(g) -> String:
+	var en: bool = g.options84.english
+	if g.state != "play": return "Next level" if en else "다음 강화"
+	if g.first_climb.holding_for_seal(g): return "After seal" if en else "봉인 후 강화"
+	if g.first_climb.holding_for_cast(g):
+		return "After cast" if en else "궁극기 후 강화"
+	var left: float = g.next_card_at - g.elapsed
+	if left > 0: return ("Level in %ds" if en else "%d초 후 강화") % ceili(left)
+	return "Level ready" if en else "레벨업 대기"
 
 func paint(img: Image, rows: Array, origin: Vector2i, colors: Dictionary, flip: = false):
 	for y in rows.size():

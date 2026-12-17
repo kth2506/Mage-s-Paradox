@@ -121,7 +121,7 @@ func forecast(g, item: Dictionary) -> String:
 		0:
 			if g.no_heal or g.hp >= g.max_hp: return "Heart berry · Shield +6" if en else "하트 열매 · 보호막 +6"
 			return ("Heart berry · HP +%s" if en else "하트 열매 · 체력 +%s") % g.combat_notes.number(minf(12, g.max_hp - g.hp))
-		1: return ("Coin pouch · +%d G" if en else "금화 주머니 · +%d G") % floori(g.gold_fraction + g.gold_reward(8))
+		1: return ("Coin pouch · +%d G" if en else "금화 주머니 · +%d G") % g.projected_gold(8)
 		2:
 			var count: = 0
 			for foe in g.enemies:

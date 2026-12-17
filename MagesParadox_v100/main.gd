@@ -659,8 +659,6 @@ func advance_story():
 		state = story_return
 
 func apply_passive_growth():
-
-	if levelup_fx <= 0: levelup_fx = LevelRise.DURATION
 	max_hp += 1.0
 	heal(1.0)
 	damage_mult += 0.002
@@ -1062,6 +1060,7 @@ func restart(start_endless: bool = false, start_at_islands: bool = false, start_
 	pop.reset()
 	hit_flash = 0.0
 	levelup_fx = 0.0
+	awakening = 0.0
 	afterimages.clear()
 	trail_clock = 0.0
 	choices.clear()
@@ -1726,8 +1725,10 @@ func _process(dt):
 	if touch.enabled and ((state != "play" and (touch.stick >= 0 or touch.finger >= 0)) or (touch.menu >= 0 and state != touch.screen)):
 		touch.reset(self)
 	anim_time += dt
+	# A slow frame loading the first upgrades must not skip the whole reveal.
+	var rise_dt := minf(dt, 0.08)
 	if levelup_fx > 0 and state in ["play", "awakening", "upgrade"]:
-		levelup_fx = maxf(0, levelup_fx - dt)
+		levelup_fx = maxf(0, levelup_fx - rise_dt)
 	fusion_reward.tick(self, minf(dt, 0.05))
 	settings_clock84 = maxf(0.0, settings_clock84 - dt)
 	if state == "play":
@@ -1761,7 +1762,7 @@ func _process(dt):
 	elif state == "clone_growth" and clone_growth.in_vault:
 		clone_growth.vault.tick(self, minf(dt, 0.05))
 	elif state == "awakening":
-		awakening -= dt
+		awakening = maxf(0, awakening - rise_dt)
 		if awakening <= 0.0: state = "upgrade"
 	elif state == "play":
 		arrival_fx = maxf(0.0, arrival_fx - dt)
@@ -2162,8 +2163,11 @@ func dispatch_input(event):
 func pal_bonus(id: int) -> float:
 	return collection.rewards.growth.bonus(self,id)
 
+func base_walk_speed(bonus_speed := 0.0) -> float:
+	return 245.0 * (speed_mult + bonus_speed) * (1.0 + pal_bonus(13) / 100.0)
+
 func walk_speed() -> float:
-	return 245.0 * speed_mult * (1.0+pal_bonus(13)/100.0) * (0.75 if status_slow > 0 else 1.0)
+	return base_walk_speed() * (0.75 if status_slow > 0 else 1.0)
 
 func move_input() -> Vector2:
 	if touch.stick >= 0: return touch.axis
@@ -2708,37 +2712,31 @@ func step(dt, combat_seconds: float = -1.0):
 	play_cast_sound()
 
 func process_level_gain(queued: bool):
-	if elapsed + 1e-06 < next_card_at: return
-	if xp >= needed():
-
-
-		if not queued and not training_complete():
-			if boss_link.opportunity(self) and (swap_path.directing or swap_path.aiming or boss_link.queued or boss_link.can_buffer(self)): return
-			if options84.skill_fx:
-				if boss_release.broken > 0 or boss_link.strike_time > 0 or pincer.finishing(): return
-				if twin.rush.flying(self, twin) and twin.age < twin.rush.TRAVEL: return
-		xp -= needed()
-		xp_stars.pulse_left = 0
-		level += 1
-		if training_complete():
-			apply_passive_growth()
-			return
+	if state != "play" or xp < needed() or elapsed + 1e-06 < next_card_at: return
+	var passive := training_complete()
+	if not queued and not passive:
+		if boss_link.opportunity(self) and (swap_path.directing or swap_path.aiming or boss_link.queued or boss_link.can_buffer(self)): return
+		if options84.skill_fx:
+			if boss_release.broken > 0 or boss_link.strike_time > 0 or pincer.finishing(): return
+			if twin.rush.flying(self, twin) and twin.age < twin.rush.TRAVEL: return
+	xp -= needed()
+	xp_stars.pulse_left = 0
+	level += 1
+	levelup_fx = LevelRise.DURATION
+	if not sfx("rise") and queued: sfx("tap")
+	if not passive:
 		slot_choices.clear()
 		make_choices()
-		if choices.is_empty():
-			apply_passive_growth()
-			return
-		level_growth()
-		if queued:
-
-			sfx("tap")
-			state = "upgrade"
-		else:
-			levelup_fx = LevelRise.DURATION
-			sfx("rise")
-			awakening = LevelRise.LIFT
-			state = "awakening"
+	if passive or choices.is_empty():
+		apply_passive_growth()
 		return
+	level_growth()
+	if queued:
+		# Keep chained picks responsive. The new level animates on the next card header.
+		state = "upgrade"
+	else:
+		awakening = LevelRise.LIFT if options84.skill_fx else 0.18
+		state = "awakening"
 
 func resolve_spell_projectile(shot: Dictionary, origin: Vector2, cells: Dictionary):
 	var end: Vector2 = shot.p
@@ -2786,16 +2784,27 @@ func take_drop(drop: Dictionary):
 		receive_xp(drop.value)
 		if drop.tier >= 2: burst(player, 36, Color("e3b7ff"))
 
+# Difficulty, run bonuses and pet bonuses are three percentage factors.
+# Keep all six decimal places and remove binary drift before taking whole units.
+func reward_total(remainder: float, earned: float) -> float:
+	return roundf((remainder + earned) * 1000000.0) / 1000000.0
+
+func xp_progress() -> float:
+	return xp + xp_fraction
+
 func receive_xp(amount: int) -> int:
-	xp_fraction += float(amount) * xp_gain_multiplier()
-	var whole: = floori(xp_fraction)
-	if whole > 0: xp_stars.collect(xp)
+	return settle_xp(amount * xp_gain_multiplier())
+
+func settle_xp(earned := 0.0) -> int:
+	if earned > 0: xp_stars.collect(xp_progress())
+	var total := reward_total(xp_fraction, earned)
+	var whole := floori(total)
 	xp += whole
-	xp_fraction -= whole
+	xp_fraction = total - whole
 	return whole
 
-func xp_gain_multiplier() -> float:
-	return run_difficulty * (1.0 + run_xp_bonus + 0.04 * rank46(4) + rate(20)) * (1.0+pal_bonus(12)/100.0)
+func xp_gain_multiplier(extra := 0.0) -> float:
+	return run_difficulty * (1.0 + run_xp_bonus + extra + 0.04 * rank46(4) + rate(20)) * (1.0+pal_bonus(12)/100.0)
 
 func xp_pickup_range() -> float:
 	return 105.0 + 10.0 * rank46(5) + pickup_bonus + pal_bonus(10)
@@ -4441,6 +4450,7 @@ func select_upgrade(i):
 	last_pick_frame = Engine.get_process_frames()
 	chain_pick = {}
 	choices.clear()
+	levelup_fx = 0.0
 	state = "play"
 	if guardian_reward_pending:
 		relics.append(c.name)
@@ -6104,6 +6114,7 @@ func draw_screen():
 		signal_mail.hud(self)
 		first_climb.draw(self)
 		seal_prompt.draw(self)
+		if levelup_fx > 0: LevelRise.banner(self)
 		if arrival_fx > 0.0:
 			draw_target.draw_rect(Rect2(0, 0, W, H), Color(Color("0a0814"), arrival_fx * 1.8))
 
@@ -6120,7 +6131,8 @@ func draw_screen():
 				centered(104, "수호자 격파 · 인장 선택", 36, Color("fae9ff"))
 				centered(150, BRANCH_GUARDIANS[stage - 1].name + "의 보상", 20, Color("83d9bc"))
 			else:
-				MoonUI.heading(self, 68 if plan >= 0 or meter >= 0 else 130, "레벨업   Lv. %d" % level, 34)
+				LevelRise.heading(self, 68 if plan >= 0 or meter >= 0 else 130)
+				CombatHUD.card_experience(self)
 				if not chain_pick.is_empty(): draw_chain_pick()
 				cute_button(UPGRADE_DETAIL, ("간단히" if upgrade_detail else "자세히") + ("" if touch.enabled else "   Tab"))
 				if plan >= 0: guidebook.banner(self, plan)
@@ -6428,10 +6440,10 @@ func spring_preview() -> String:
 	return ("HP +%s · Ward +%s · Ice 2s" if options84.english else "체력 +%s · 보호막 +%s · 빙결 2초") % [combat_notes.number(amount), combat_notes.number(shield)]
 
 func projected_xp(amount: int) -> int:
-	return floori(xp_fraction + amount * xp_gain_multiplier())
+	return floori(reward_total(xp_fraction, amount * xp_gain_multiplier()))
 
 func cache_preview() -> String:
-	var cash: = "%d G · " % floori(gold_fraction + gold_reward(12))
+	var cash: = "%d G · " % projected_gold(12)
 	match stage:
 		0: return cash + ("Shield +12" if options84.english else "보호막 +12")
 		1: return cash + "XP +%d" % projected_xp(10)
@@ -6444,7 +6456,7 @@ func cache_preview() -> String:
 func event_preview() -> String:
 	var event: = map_event()
 	var line: = "Foes %d · " % event.count if options84.english else "%d마리 · " % event.count
-	if event.has("gold"): return line + "%d G" % floori(gold_fraction + gold_reward(event.gold))
+	if event.has("gold"): return line + "%d G" % projected_gold(event.gold)
 	if event.has("xp"): return line + "XP +%d" % projected_xp(event.xp)
 	if event.has("charge"): return line + ("Burst ×2" if options84.english else "연속 방출 ×2")
 	if event.has("reroll"): return line + free_roll_label()
@@ -7249,7 +7261,7 @@ func draw_stats():
 	panel(Rect2(70, 135, 540, 450), Color("d7b675"))
 	panel(Rect2(630, 135, 580, 450), Color("bba2ed"))
 	label_at(Vector2(94, 174), "기본 능력치", 23, Color("e2e5ec"))
-	var rows = [["현재 / 최대 체력", "%.1f / %.1f" % [maxf(0, hp), max_hp]], ["공격력 배율", "%.1f%%" % (effective_damage85() * 100)], ["시전 속도 배율", "%.1f%%" % (cast_speed(haste) * 100)], ["이동 속도", "%.1f" % (245.0 * speed_mult)], ["적 이동 속도 배율", "%.1f%%" % (enemy_mult * 100)], ["체력 회복", "불가 (계약)" if no_heal else "가능"], ["방어력 / 피해 감소", "%.1f / %.1f%%" % [armor, 100.0 * armor_reduction(armor)]], ["치명타 확률 / 피해", "%.1f%% / %.0f%%" % [minf(crit_chance, 0.75) * 100.0, critical_multiplier() * 100.0]], ["경험치 획득 범위", str(roundi(xp_pickup_range()))], ["처치 / 속성 연계", "%d / %d" % [kills, reaction_count]], ["보유 골드 / 유물", "%d / %d" % [gold, relics.size()]]]
+	var rows = [["현재 / 최대 체력", "%.1f / %.1f" % [maxf(0, hp), max_hp]], ["공격력 배율", "%.1f%%" % (effective_damage85() * 100)], ["시전 속도 배율", "%.1f%%" % (cast_speed(haste) * 100)], ["이동 속도", "%.1f" % base_walk_speed()], ["적 이동 속도 배율", "%.1f%%" % (enemy_mult * 100)], ["체력 회복", "불가 (계약)" if no_heal else "가능"], ["방어력 / 피해 감소", "%.1f / %.1f%%" % [armor, 100.0 * armor_reduction(armor)]], ["치명타 확률 / 피해", "%.1f%% / %.0f%%" % [minf(crit_chance, 0.75) * 100.0, critical_multiplier() * 100.0]], ["경험치 획득 범위", str(roundi(xp_pickup_range()))], ["처치 / 속성 연계", "%d / %d" % [kills, reaction_count]], ["보유 골드 / 유물", "%d / %d" % [gold, relics.size()]]]
 	for i in range(rows.size()):
 		var y = 206 + i * 28
 		label_fit(Vector2(94, y), rows[i][0], 282, 17, Color("c6c1df"))
@@ -7562,9 +7574,7 @@ func buy_shop_item(index: int):
 		"crit": crit_chance = minf(0.75, crit_chance + value)
 		"leech": shop_leech_bonus += value
 		"xp": run_xp_bonus += value
-		"xp_now":
-			if value > 0: xp_stars.collect(xp)
-			xp += value
+		"xp_now": settle_xp(value)
 		"pickup": pickup_bonus += value
 		"gold_gain": shop_gold_bonus += value
 		"reroll": rerolls += value
@@ -7627,18 +7637,18 @@ func purchase_preview(item: Dictionary) -> String:
 		"haste", "haste_large":
 			var level_for_preview: int = spells[0].power
 			before = cast_period85(level_for_preview);after = cast_period85(level_for_preview, haste + v);unit = "초 · 슬롯 1"
-		"move": before = 245 * speed_mult * (1.0+pal_bonus(13)/100.0);after = before + 245 * v * (1.0+pal_bonus(13)/100.0);unit = "/초"
+		"move": before = base_walk_speed();after = base_walk_speed(v);unit = "/초"
 		"enemy_slow": before = 100 * enemy_mult;after = 100 * maxf(0.4, enemy_mult - v);unit = "%"
 		"crit": before = 100 * minf(0.75, crit_chance);after = 100 * minf(0.75, crit_chance + v);unit = "%"
 		"leech":
 			before = 100 * minf(PASSIVE_LEECH_CAP, rank46(13) * 0.001 + shop_leech_bonus)
 			after = minf(PASSIVE_LEECH_CAP * 100, before + v * 100);unit = "%"
-		"xp": before = xp_gain_multiplier() * 100;after = before + v * run_difficulty * (100+pal_bonus(12));unit = "%"
-		"xp_now": before = xp;after = xp + v;unit = " XP"
+		"xp": before = xp_gain_multiplier() * 100;after = xp_gain_multiplier(v) * 100;unit = "%"
+		"xp_now": before = xp_progress();after = before + v;unit = " XP"
 		"pickup": before = xp_pickup_range();after = before + v
 		"gold_gain":
-			before = 100 * run_difficulty * (1 + 0.05 * rank46(18) + shop_gold_bonus + rate(29)) * (1.0+pal_bonus(18)/100.0)
-			after = before + (100+pal_bonus(18)) * v * run_difficulty;unit = "%"
+			before = gold_reward(100)
+			after = gold_reward(100, v);unit = "%"
 		"reroll": before = rerolls;after = before + v;unit = "회"
 		"revive": before = revives;after = before + v;unit = "회"
 		_: return ""
@@ -9872,11 +9882,14 @@ func rank46(i: int) -> int:
 func perk(i: int) -> bool:
 	return i in active_perks
 
-func gold_reward(amount: int) -> float:
-	return run_difficulty * amount * (1.0 + 0.05 * rank46(18) + shop_gold_bonus + rate(29)) * (1.0+pal_bonus(18)/100.0)
+func gold_reward(amount: int, extra := 0.0) -> float:
+	return run_difficulty * amount * (1.0 + 0.05 * rank46(18) + shop_gold_bonus + extra + rate(29)) * (1.0+pal_bonus(18)/100.0)
+
+func projected_gold(amount: int) -> int:
+	return floori(reward_total(gold_fraction, gold_reward(amount)))
 
 func gain_gold(amount: int) -> int:
-	gold_fraction += gold_reward(amount)
+	gold_fraction = reward_total(gold_fraction, gold_reward(amount))
 	var whole = floori(gold_fraction)
 	gold += whole
 	total_gold += whole

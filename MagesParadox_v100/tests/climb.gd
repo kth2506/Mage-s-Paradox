@@ -2370,8 +2370,20 @@ func check_reunion(g):
 			press_key(g,KEY_SPACE)
 			g.climb_save.resume_run(g)
 			assert(v.reunion.phase==v.Reunion.TALK and v.reunion.line==1)
+			if n==240:
+				for j in 5: g._process(0.05)
+				press_key(g,KEY_ENTER)
+				assert(v.reunion.asking(g))
+				for j in 5: g._process(0.05)
+				press_key(g,KEY_2)
+				g.climb_save.resume_run(g)
+				assert(v.reunion.question==1 and v.reunion.line==3)
 			while v.reunion.phase==v.Reunion.TALK:
 				for j in 5: g._process(0.05)
+				if n==360 and v.reunion.line==v.Reunion.KNOCK:
+					press_key(g,KEY_ENTER)
+					assert(v.reunion.line==v.Reunion.KNOCK)
+					for j in 10: g._process(0.05)
 				await process_frame
 				press_key(g,KEY_ENTER)
 			assert(v.reunion.phase==v.Reunion.LEAVE and g.elapsed==elapsed)
@@ -2395,6 +2407,15 @@ func check_reunion(g):
 		press_key(g,KEY_SPACE)
 		for j in 32: g._process(0.05)
 		assert(replay.phase == replay.TALK)
+		if n==240:
+			for j in 2:
+				press_key(g,KEY_SPACE)
+				for k in 5: g._process(0.05)
+			assert(replay.asking(g))
+			replay.tap(g,Vector2.ZERO)
+			assert(replay.asking(g))
+			replay.tap(g,replay.button(0).get_center())
+			assert(replay.question==0 and replay.line==3)
 		await process_frame
 		press_key(g,KEY_ESCAPE)
 		assert(g.apprentice.replay == null and g.state == "journal" and g.meta.checkpoint == checkpoint)

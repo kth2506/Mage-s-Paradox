@@ -4,26 +4,55 @@ const Art := preload("res://thread_scene.gd")
 const Stone := preload("res://moon_stone.gd")
 const Region := preload("res://sanctuary_region.gd")
 const SKIP := Rect2(1020,38,202,52)
+const QUESTION := 2
+const KNOCK := 6
+const QUESTIONS := [
+	["그날 밤이 기억나니?", "Do you remember that night?"],
+	["왜 배를 안 탔니?", "Why did you stay behind?"]
+]
 const MEET := [
 	[0,"선생님. 손을 좀 내밀어 보세요.", "Teacher. Give me your hand."],
 	[1,"…따뜻해.", "…You’re warm."],
-	[0,"이젠 들리죠? 조개 없이도.", "Can you hear me now? Without the shell?"],
-	[1,"미안하다. 널 혼자 두고 자꾸 처음으로 돌아갔어.", "I’m sorry. I kept going back to the start and leaving you here."],
-	[0,"그럼 이번엔 여기서부터 같이 가요.", "Then let’s start from here. Together."],
-	[0,"아직 밧줄 저편에 선생님들이 기다리고 있어요.", "The others are still waiting at the far end of the rope."]
+	[0,"선생님, 저한테 뭐 물어볼 거 있죠?", "What have you been trying to ask me?"]
+]
+const ANSWERS := [
+	[
+		[0,"찻잔 깨지는 소리요. 그다음엔 제가 죽었어요.", "A teacup broke. Then I died."],
+		[1,"잔이 떨어지기 전으로 돌아가면 널 살릴 수 있을 줄 알았어.", "I thought I could save you if I went back before it fell."],
+		[0,"저는 그 소리를 매번 끝까지 들었어요.", "I heard it shatter every single time."],
+		[1,"…몇 번이나 그 소리를 듣게 한 거지, 내가.", "How many times did I put you through that?"],
+		[0,"다음에 잔이 깨지면 같이 치워요. 빗자루 어디 있는지 아시죠?", "Next time, help me sweep up. You know where the broom is?"]
+	],
+	[
+		[0,"표 뒤에 ‘먼저 가’라고 쓰셨잖아요.", "You wrote ‘Go ahead’ on the back of my ticket."],
+		[1,"그래. 널 집에 보내려고.", "I did. I wanted you home safe."],
+		[0,"근데 밧줄을 놓으니까 한 분이 손끝부터 사라졌어요.", "When I let go, one of you started fading, fingertips first."],
+		[0,"그 손으로 제 목도리를 고쳐 매 주셨는데.", "Those hands had just tucked my scarf in."],
+		[1,"…그래서 내 몫까지 네가 붙들고 있었구나.", "So you stayed and held on for both of us."]
+	]
+]
+const TOGETHER := [
+	[1,"밧줄 이쪽 끝은 내가 잡을게. 손 좀 펴 봐.", "Let me take this end. Open your hand."],
+	[0,"…손가락이 잘 안 펴져요.", "…My fingers won’t uncurl."],
+	[1,"천천히. 한 명씩 같이 끌어올리자.", "Take your time. We’ll pull them up together, one by one."]
 ]
 const HOME := [
-	[0,"마지막 배가 도착했어요. 다들 집으로 갔어요.", "The last ship came in. Everyone’s home."],
-	[1,"다들? 문 앞에 한 명 더 있는데.", "Everyone? There’s still someone at the door."],
-	[0,"…처음에 시간을 되감은 선생님이네요.", "…It’s you. The first one to turn back time."],
-	[1,"그날 이후로 한 번도 이 문을 열지 못했어.", "I haven’t been able to open this door since that night."],
-	[0,"제가 두 번 두드리면, 선생님이 한 번. 기억하죠?", "I knock twice, you knock once. Remember?"],
-	[1,"그래. 다녀왔다.", "Yes. I’m home."],
-	[0,"어서 와요, 선생님. 차가 아직 따뜻해요.", "Welcome home, Teacher. The tea’s still warm."]
+	[0,"마지막 배가 왔어요. …한 분이 아직 집에 못 가셨대요.", "The last ship is in. One of you still hasn’t made it home."],
+	[1,"저 문 앞에 서 있는 나구나. 처음 시간을 되감던 날의 나.", "That’s me at the door. The first time I turned back time."],
+	[2,"문을 열면 또 잔이 깨져. 그러면 그 애가…", "If I open it, the cup breaks again. And then…"],
+	[0,"선생님. 그 잔은 벌써 깨졌어요.", "Teacher. That cup broke a long time ago."],
+	[0,"저 혼자 다 치웠어요. 찬장 밑에 들어간 조각까지.", "I swept up all by myself. Even the bits under the cupboard."],
+	[2,"…문밖에서 네가 두드렸을 때, 한 번만 대답할걸.", "…When you knocked, I wish I’d answered. Just once."],
+	[0,"그럼 지금 해요. 제가 먼저 할게요.", "Then answer me now. I’ll go first."],
+	[2,"…다녀왔다.", "…I’m home."],
+	[0,"어서 와요. 오늘은 선생님이 차 끓일 차례예요.", "Welcome home. It’s your turn to make tea."],
+	[1,"잔은 세 개면 되겠지?", "Three cups, then?"]
 ]
+const CUP := ["..#####..","..#www#..","..#www###","..#tyw#w#","..#ttt###","...###...","#########",".#yyyyy#.","..#####.."]
 enum { OFF, APPROACH, TALK, LEAVE }
 var phase := OFF
 var line := 0
+var question := 0
 var age := 0.0
 var hero := Vector2(298,430)
 var child := Vector2(952,430)
@@ -48,7 +77,19 @@ func begin(g):
 	g.sfx("tap",0.93)
 
 func script_for(g) -> Array:
-	return HOME if homecoming(g) else MEET
+	if homecoming(g): return HOME
+	return MEET + ANSWERS[question] + TOGETHER
+
+func asking(g) -> bool:
+	return phase == TALK and not homecoming(g) and line == QUESTION
+
+func button(i: int) -> Rect2:
+	return Rect2(246+404*i,601,384,54)
+
+func choose(g,i: int):
+	if age < 0.18: return
+	question = i
+	next(g)
 
 func next(g,skip := false):
 	if g.passage.active(): return
@@ -59,6 +100,7 @@ func next(g,skip := false):
 		auto_walk = true
 		return
 	if age < 0.18: return
+	if homecoming(g) and line == KNOCK and age < 0.65: return
 	line += 1
 	age = 0
 	if line == script_for(g).size():
@@ -70,16 +112,27 @@ func next(g,skip := false):
 func input(g,event,p := Vector2.INF):
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_ESCAPE: next(g,true)
+		elif asking(g) and event.keycode in [KEY_LEFT,KEY_RIGHT]:
+			question = int(event.keycode == KEY_RIGHT)
+		elif asking(g) and event.keycode in [KEY_1,KEY_2]:
+			choose(g,int(event.keycode == KEY_2))
 		elif event.keycode in [KEY_ENTER,KEY_SPACE,KEY_E,KEY_KP_ENTER]: next(g)
-	elif event is InputEventScreenTouch and event.pressed: next(g,SKIP.has_point(p))
+	elif event is InputEventScreenTouch and event.pressed: tap(g,p)
 	elif event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
-		next(g,SKIP.has_point(g.make_input_local(event).position))
+		tap(g,g.make_input_local(event).position)
+
+func tap(g,p: Vector2):
+	if SKIP.has_point(p): next(g,true)
+	elif asking(g):
+		for i in 2:
+			if button(i).has_point(p): choose(g,i)
+	else: next(g)
 
 func tick(g,dt: float):
 	var old := age
 	age += dt
 	if phase == TALK:
-		if homecoming(g) and line==4 and old<0.42 and age>=0.42: g.sfx("tap",1.08)
+		if homecoming(g) and line==KNOCK and old<0.42 and age>=0.42: g.sfx("tap",1.08)
 		return
 	var move: Vector2 = g.move_input()
 	var previous := hero
@@ -106,7 +159,7 @@ func draw(g):
 	var en: bool = g.options84.english
 	var clock: float = g.anim_time if g.options84.skill_fx else 0
 	Region.backdrop(g,4 if home else 1,clock)
-	var opened := phase==LEAVE or (home and phase==TALK and line>=5)
+	var opened := phase==LEAVE or (home and phase==TALK and line>KNOCK)
 	var center := Vector2(640,226)
 	# The old lab door opens with the familiar two knocks and a reply.
 	if home:
@@ -118,7 +171,12 @@ func draw(g):
 			g.draw_rect(Rect2(x-w,28,2*w,200),Color("38223a"))
 			g.draw_rect(Rect2(x-w+4,32,2*w-8,190),Color("854948"))
 			g.draw_rect(Rect2(x-side*(w-8)-4,133,8,12),Art.GOLD)
-		if not opened: Art.sprite(g,Art.MAGE,center-Vector2(0,31),5)
+		if phase==TALK and line==KNOCK:
+			for i in 2:
+				if age>=i*0.42: g.MoonUI.glint(g,Vector2(614+i*52,113),10,Art.GOLD)
+		if phase==TALK and line==HOME.size()-1:
+			for i in 3:
+				if age>=i*0.16: Art.sprite(g,CUP,Vector2(588+i*52,132),4)
 	else:
 		for j in 46:
 			var u := j/45.0
@@ -131,6 +189,15 @@ func draw(g):
 			g.draw_rect(Rect2(640-w,y,2*w,21),Art.NIGHT)
 			g.draw_rect(Rect2(640-w,y,2*w,13),Color("694255"))
 			g.draw_rect(Rect2(640-w,y,2*w,3),Art.GOLD)
+	if home:
+		var past := center-Vector2(0,31)
+		if opened:
+			var u := minf(age*1.5,1) if line==KNOCK+1 else 1.0
+			past = past.lerp(Vector2(508,389),u)
+			if phase==LEAVE:
+				var climb := inverse_lerp(430,183,hero.y)
+				past = past.lerp(Vector2(640,80),minf(1,climb*1.6))
+		Art.sprite(g,Art.MAGE,past,5)
 	var stride := 0
 	if phase!=TALK and child.x<952 and (child.x>672 or child.y<430):
 		stride = roundi(absf(sin(clock*12))*5)
@@ -153,9 +220,19 @@ func draw(g):
 	var tip := "→ / ↑  ·  Tap" if en else "→ / ↑  ·  화면 누르기"
 	if phase==TALK:
 		var entry: Array = script_for(g)[line]
-		speaker = ["Apprentice","Mage"][entry[0]] if en else ["조수","마법사"][entry[0]]
+		speaker = ["Apprentice","Mage","My first self"][entry[0]] if en else ["조수","마법사","처음 시간을 되감은 나"][entry[0]]
 		words = entry[1+int(en)]
+		if asking(g):
+			g.text_center_fit(Vector2(640,538),speaker,760,20,Art.GOLD)
+			g.text_center_fit(Vector2(640,577),words,784,24,Color("fff4da"))
+			for i in 2:
+				var tint := Art.GOLD if i==question else Art.MINT
+				Stone.panel(g,button(i),Color("36263a") if i==question else Art.NIGHT,tint)
+				g.text_center_fit(button(i).get_center()+Vector2(0,7),str(i+1)+"   "+QUESTIONS[i][int(en)],356,20,tint)
+			return
 		tip = "Next · Space / Tap" if en else "다음 · Space / 화면 누르기"
+		if home and line==KNOCK:
+			tip = ("Listen…" if en else "똑, 똑…") if age<0.65 else ("Knock once · Space / Tap" if en else "한 번 두드리기 · Space / 화면 누르기")
 	elif phase==LEAVE:
 		words = "Walk on together" if en else "나란히 계단을 올라가세요"
 		tip = "↑ / W  ·  Tap" if en else "↑ / W  ·  화면 누르기"

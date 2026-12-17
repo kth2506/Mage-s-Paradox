@@ -35,8 +35,8 @@ const LETTERS := [
 	"“The first ship sailed. From the deck", "you all waved with the same hand.”"],
 	["“이젠 제가 직접 쓸 수 있어요.", "잉크 얼룩은 좀 봐주세요, 선생님.”",
 	"“I can write to you myself now.", "Please forgive the ink stains.”"],
-	["상자 속에 새 쪽지가 한 장 있다.", "“문 앞에 계신 첫 선생님도 데려가요.”",
-	"A fresh note in the chest.", "“Let’s bring the first you home, too.”"]
+	["상자 속에 새 쪽지가 한 장 있다.", "“찻잔은 세 개 꺼내 둘게요.”",
+	"A fresh note in the chest.", "“I’ll set out three cups.”"]
 ]
 const Reunion := preload("res://reunion.gd")
 const REPLAY := Rect2(674,565,336,54)

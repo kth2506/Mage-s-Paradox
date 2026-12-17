@@ -2687,7 +2687,32 @@ func check_secret_climb(g):
 	check_passage(g)
 	assert(g.state=="play" and g.tower_floor()==361)
 
+func check_tailor(g):
+	var tailor = g.skins.tailor
+	var data = g.meta.duplicate(true)
+	data.outfit = -1
+	data.apprentice_pages = 0
+	data.endless_best_floor = 30
+	for flag in tailor.FLAGS: data[flag] = false
+	assert(tailor.current(data)==0)
+	for i in 6:
+		data[tailor.FLAGS[i]] = true
+		assert(tailor.current(data)==i+1)
+		data.outfit = i
+		assert(tailor.current(data)==i)
+		data.outfit = -1
+	for flag in tailor.FLAGS: data[flag] = false
+	data.endless_best_floor = 121
+	assert(tailor.current(data)==4)
+	data.apprentice_pages = 6
+	assert(tailor.current(data)==6)
+	for i in 7:
+		for id in g.skins.PRICES.size():
+			for front in [true,false]:
+				assert(tailor.cloth(i,front,id,g.skins.COLORS[id]).get_width()==44)
+
 func check_half_reward(g):
+	check_tailor(g)
 	var shop=g.skins
 	var outfit=shop.Orbit
 	g.meta.skin=0
@@ -2711,6 +2736,16 @@ func check_half_reward(g):
 	assert(g.meta.skin==outfit.HALF and g.meta.shards==99999)
 	g.climb_save.resume_run(g)
 	assert(v.half_reward(g) and g.meta.skin==outfit.HALF)
+	var state = g.state
+	g.state = "skins"
+	press_key(g,KEY_T)
+	assert(g.meta.outfit==0 and g.meta.skin==outfit.HALF and g.meta.shards==99999)
+	g.meta.outfit = -1
+	g.load_meta()
+	assert(g.meta.outfit==0)
+	for i in 6: press_key(g,KEY_T)
+	assert(g.meta.outfit==-1 and shop.tailor.current(g.meta)==6)
+	g.state = state
 	v.pos.y=v.TOP
 	v.tick(g,0.05)
 	check_passage(g)

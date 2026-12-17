@@ -134,6 +134,7 @@ func layout(g, reset: bool):
 			if first_list_row >= 0: start.y = first_list_row
 		"skins":
 			grid(g.skins.PRICES.size(), 4, g.skins.card)
+			rows.append([g.skins.OUTFIT])
 			rows.append([g.skins.ACTION, s.BACK])
 			start = Vector2i(g.skins.selected%4,int(g.skins.selected/4))
 		"meta", "perks":

@@ -2,6 +2,8 @@ extends RefCounted
 
 const OPEN := Rect2(532, 109, 180, 46)
 const Orbit := preload("res://orbit_attire.gd")
+var tailor := preload("res://tailor.gd").new()
+const OUTFIT := Rect2(845,456,338,46)
 const ACTION := Rect2(812,603,390,60)
 const FIRST_REWARD := 4
 const PRICES := [0, 2500, 5000, 10000, -1,-1,-1,-1,-1,-1,-1,-1,-1]
@@ -35,6 +37,8 @@ func award_half(g):
 	if Orbit.HALF not in g.meta.skins: g.meta.skins.append(Orbit.HALF)
 
 func normalize(g):
+	if typeof(g.meta.outfit) not in [TYPE_INT,TYPE_FLOAT]: g.meta.outfit = -1
+	g.meta.outfit = clampi(int(g.meta.outfit),-1,6)
 	g.meta.skins = g.saved_ids(g.meta.skins, FIRST_REWARD)
 	if g.meta.ink_crowned or int(g.meta.endless_best_floor)>180 or int(g.meta.apprentice_pages)>=6: award_half(g)
 	for id in g.meta.viewed_homecomings: unlock(g,id)
@@ -54,6 +58,7 @@ func walk(g, gait, feet: Vector2, scale: float, evolved := false):
 		c.attire.behind(g, key, false, feet, scale / g.MAGE_ART_SCALE)
 		fabric = c.attire.fabric(g, key)
 	gait.draw(g, feet, scale, tint(g), gait.frame, gait.left, gait.row, fabric)
+	tailor.draw(g,feet,scale,g.meta.skin,gait)
 	charm(g, feet, scale, g.meta.skin)
 
 func charm(g, feet: Vector2, scale: float, id: int):
@@ -80,9 +85,10 @@ func card(i: int) -> Rect2:
 	if i==Orbit.HALF: return Rect2(72,520,740,64)
 	return Rect2(72+185*(i%4),105+138*int(i/4),178,131)
 
-func preview(g,feet: Vector2,scale: float,id: int):
+func preview(g,feet: Vector2,scale: float,id: int,stage := -1):
 	Orbit.draw(g,feet,scale,id)
 	g.gait.draw(g,feet,scale,TINT[id],g.gait.IDLE,false,g.gait.SIDE)
+	tailor.draw(g,feet,scale,id,null,false,0,false,stage)
 	charm(g,feet,scale,id)
 
 func equip(g):
@@ -114,6 +120,16 @@ func handle(g, event) -> bool:
 	if g.state != "skins": return false
 	if g.sanctuary.BACK.has_point(p) or (event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE) or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT):
 		g.state = "meta"
+	elif OUTFIT.has_point(p) or (event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_T):
+		var limit := tailor.unlocked(g.meta)
+		if limit==0: return true
+		var old: int = g.meta.outfit
+		var next := (tailor.current(g.meta)+1)%(limit+1)
+		g.meta.outfit = -1 if next==limit else next
+		g.save_meta()
+		failed = g.climb_save.failed
+		if failed: g.meta.outfit = old
+		else: g.sfx("tap")
 	elif ACTION.has_point(p): equip(g)
 	elif click:
 		for i in PRICES.size():
@@ -151,6 +167,13 @@ func draw(g):
 	g.text_center_fit(Vector2(1014,154),(EN if en else KO)[selected],340,26,tint_color)
 	g.draw_texture_rect(g.GLOW_ART,Rect2(846,174,336,336),false,Color(tint_color,0.38))
 	preview(g,Vector2(1014,438),0.57,selected)
+	var stage := tailor.current(g.meta)
+	var limit := tailor.unlocked(g.meta)
+	var outfit := "First cape · Clear F30" if en else "첫 케이프 · 30층 돌파"
+	if limit>0:
+		outfit = ("Auto · " if en else "자동 · ") if g.meta.outfit<0 else ("Outfit · " if en else "옷 변경 · ")
+		outfit += tailor.NAMES[stage][int(en)] + ("  ↻" if g.touch.enabled else "  [T]")
+	g.cute_button(OUTFIT,outfit,true,limit>0)
 	var source := "Shard shop" if en else "파편 상점"
 	if selected==Orbit.HALF: source = "180° · Clear F180" if en else "180° · 180층 돌파"
 	elif selected>=FIRST_REWARD: source = ("360° · Ending %02d" if en else "360° · 엔딩 %02d")%(selected-FIRST_REWARD+1)

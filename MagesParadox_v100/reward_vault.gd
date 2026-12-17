@@ -92,12 +92,21 @@ func draw_stairs(g):
 		var button := half_button()
 		var x := button.get_center().x
 		Stone.panel(g,Rect2(x-209,148,418,318),Color("15132ef5"),GOLD)
-		g.text_center_fit(Vector2(x,189),"Half Moon · Unlocked" if en else "반월의 궤도 · 해금",382,23,GOLD)
+		g.text_center_fit(Vector2(x,189),"Half Moon · Unlocked" if en else "반월 대례복 · 반월의 궤도 해금",382,23,GOLD)
 		g.skins.preview(g,Vector2(x,334),0.30,g.skins.Orbit.HALF)
 		g.text_center_fit(Vector2(x,374),"Charged swap · Origin burst at 50%" if en else "완충 교대 시 출발점에도 50% 위력으로 폭발",393,17,Color("bdeaff"))
 		var equipped: bool = g.meta.skin==g.skins.Orbit.HALF
 		var label := ("Equipped" if en else "착용 중") if equipped else ("Equip now" if en else "지금 착용")+("" if g.touch.enabled else " · E")
 		g.cute_button(button,label,true,not equipped)
+	elif not shortcut and g.exit_open and g.tower_floor() in [30,60,90,120,150]:
+		var stage := int(g.tower_floor()/30)
+		var x := half_button().get_center().x
+		Stone.panel(g,Rect2(x-209,148,418,298),Color("15132ef5"),GOLD)
+		g.text_center_fit(Vector2(x,191),("%d° · " % (stage*30))+g.skins.tailor.NAMES[stage][int(en)],380,24,GOLD)
+		g.skins.preview(g,Vector2(x,354),0.33,g.meta.skin,stage)
+		var note := "Outfit · Available in Skins" if en else "스킨 상점에서 갈아입을 수 있어요"
+		if g.skins.tailor.current(g.meta)==stage: note = "Outfit equipped" if en else "착용 중 · 스킨 상점에서 변경 가능"
+		g.text_center_fit(Vector2(x,411),note,388,18,Color("bdeaff"))
 	draw_mage(g, lerpf(0.16, 0.22, inverse_lerp(TOP, BASE, pos.y)))
 	Stone.panel(g,Rect2(360, 573, 560, 94), Color("12102bf2"), GOLD)
 	var next: int = g.tower_floor() + int(g.exit_open)

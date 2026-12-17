@@ -46,6 +46,7 @@ static func mage(g,p: Vector2,s: int,flip := false,past := false):
 	var tint: Color = Color("c7c7ff") if past else g.skins.tint(g)
 	if not past and s>=5: g.skins.Orbit.draw(g,feet,scale,g.meta.skin)
 	g.gait.draw(g,feet,scale,tint,g.gait.IDLE,flip,g.gait.SIDE)
+	if not past: g.skins.tailor.draw(g,feet,scale,g.meta.skin,null,false,0,flip)
 	if not past and s>=5: g.skins.charm(g,feet,scale,g.meta.skin)
 
 const CRYSTAL := ["....#....","...#w#...","..#wvv#..",".#wvvvp#.","#wvvvppp#",".#vvppp#.","..#vpp#..","...#p#...","....#...."]

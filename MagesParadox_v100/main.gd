@@ -1542,6 +1542,7 @@ func update_room_spawns(dt: float):
 				return
 			rooms_cleared += 1
 			endless_round += 1
+			first_climb.preview_reward(self)
 			room = LAST_ZONE83 if endless_round % 3 == 0 else (endless_round - 1) % 3
 			prepare_wave()
 			spawn_wave_batch()
@@ -2163,6 +2164,9 @@ func step(dt, combat_seconds: float = -1.0):
 				ultimate_pulse(ult_last, ult_elements, ult_damage * 0.2, false)
 				if ult_pulses == 0:
 					ultimate_finisher(ult_last, ult_damage, ultimate_radius(ult_last))
+					if first_climb.inaugural and ult_last == chest_ult and ult_last not in fused_ults and not boss_spawned:
+						if level == 2: first_climb.gather_choice(self)
+						if options84.hints: announce83("Grow your spells to awaken this ultimate" if options84.english else "주문을 키우면 이 궁극기가 깨어나요")
 	update_ultimate_echo(dt)
 	impact_pulse = maxf(0.0, impact_pulse - dt * 5.0)
 	ultimate_notice = maxf(0.0, ultimate_notice - dt)
@@ -4383,7 +4387,8 @@ func select_upgrade(i):
 		"effect", "trigger", "modifier":
 			add_trait(spell, c.kind, c.value)
 	if not guardian_reward_pending:
-		if endless_mode and replay_id < 0 and tower_floor() <= 3 and not boss_spawned and not exit_open and not training_complete():
+		var pace_cards := (tower_floor() <= 3 and not boss_spawned) or (first_climb.inaugural and tower_floor() <= 9)
+		if endless_mode and replay_id < 0 and pace_cards and not exit_open and not training_complete():
 			next_card_at = elapsed + OPENING_PICK_GAP
 		pure_surge.upgrade(self, pure, previous_mastery, spell)
 		evolution_reward.picked(self, c, card_rect(i), upgrade_level >= 0)
@@ -6591,8 +6596,14 @@ func open_magic_book():
 	guidebook.show_all = false
 	state = "grimoire"
 
+func combat_ultimate() -> int:
+	if first_climb.borrowed(self): return chest_ult
+	if ult_fx > 0 and ult_last >= 0: return ult_last
+	return ultimate_kind(spells)
+
 func press_magic():
-	if ultimate_kind(spells) < 0: open_magic_book()
+	if ult_fx > 0: return
+	if combat_ultimate() < 0: open_magic_book()
 	else: use_ultimate()
 
 func tracker_at(point: Vector2) -> bool:
@@ -6602,8 +6613,8 @@ func combat_click(point: Vector2, _shift: bool) -> bool:
 	if state != "play": return false
 	if tracker_at(point):
 		open_magic_book()
-	elif HUD_MAGIC.has_point(point) and ultimate_kind(spells) < 0:
-		open_magic_book()
+	elif HUD_MAGIC.has_point(point):
+		press_magic()
 	else: return false
 	return true
 
@@ -6879,7 +6890,7 @@ func draw_hud():
 	draw_general_slots(true)
 	var magic_label: String
 	var magic_color: Color
-	var ultimate: = ultimate_kind(spells)
+	var ultimate: = combat_ultimate()
 	if ultimate >= 0:
 		var ready: = clampf(1.0 - ult_cooldown / ultimate_cooldown_duration(ultimate), 0.0, 1.0)
 		var ultimate_tint: Color = COLORS[ULT_ELEMENTS[ultimate]]
@@ -6887,6 +6898,7 @@ func draw_hud():
 		var targets: = ultimate_targets(ultimate) if hovered or (ready >= 1 and ult_fx <= 0) else 0
 		var usable: = not room_clear and ready >= 1 and ult_fx <= 0 and (ultimate == 15 or targets > 0)
 		magic_label = ultimate_status(ultimate, targets)
+		if first_climb.borrowed(self): magic_label = "Trial ×1" if options84.english else "체험 1회"
 		magic_color = MOON_GOLD if usable else ultimate_tint.lightened(0.3) if ult_fx > 0 else HUD_WAIT
 		CombatHUD.action(self, HUD_MAGIC, usable or ult_fx > 0, magic_color, "궁극기" if touch.enabled else "SPACE", magic_label, true)
 		draw_fusion_icon(Vector2(769, 678), ultimate, 40)
@@ -9369,14 +9381,15 @@ func ultimate_cooldown_duration(u: int) -> float:
 	return ULT_CD[u] * (1.0 - 0.02 * run_upgrade_level("hourglass")) * maxf(0.35, 1.0 - 0.024 * rank46(29) - rate(28))
 
 func use_ultimate():
-	var u = ultimate_kind(spells)
+	var loan := first_climb.borrowed(self)
+	var u := combat_ultimate()
 	if u < 0 or ult_cooldown > 0.0 or ult_fx > 0 or room_clear: return
 	if u != 15 and ultimate_targets(u) == 0:
 		announce83("범위 안에 공격할 적이 없어요")
 		return
-	first_climb.done(self, "cast")
+	first_climb.done(self, "borrow" if loan else "cast")
 	ult_uses += 1
-	ult_cooldown = ultimate_cooldown_duration(u)
+	ult_cooldown = 0.0 if loan else ultimate_cooldown_duration(u)
 	altar.spend_time(self)
 	ult_last = u
 	ult_fx = ULT_DURATION

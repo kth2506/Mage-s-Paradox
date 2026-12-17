@@ -210,6 +210,7 @@ func run():
 	await check_clone_stats(g)
 	await check_goal_hud(g)
 	await check_trigger_guidance(g)
+	await check_opening_pace(g)
 	print("PASS climb")
 	quit()
 
@@ -2001,3 +2002,74 @@ func check_trigger_guidance(g):
 	assert(g.climb_save.capture(g))
 	g.climb_save.resume_run(g)
 	assert(stats.progress(g).triggers == 1 and not stats.progress(g).celebrate)
+
+func check_opening_pace(g):
+	var intro = g.first_climb
+	g.options84.tutorial = true
+	g.options84.hints = true
+	g.meta.runs = 0
+	g.meta.lessons.clear()
+	g.restart(true,false,false,false,0,17)
+	for tick in 270:
+		g._process(1.0/30)
+		if g.state == "upgrade": break
+	assert(g.state == "upgrade" and g.level == 2)
+	for id in g.ACTIVE_ULTIMATES:
+		g.meta.lessons.clear()
+		g.restart(true,false,false,false,0,id)
+		assert(intro.inaugural and not intro.borrowed(g))
+		g.endless_round = 2
+		g.state = "play"
+		g.enemies.clear()
+		assert(intro.borrowed(g) and g.combat_ultimate() == id)
+		if id != 15:
+			g.use_ultimate()
+			assert(g.ult_uses == 0 and intro.borrowed(g))
+		g.spawn_enemy(false)
+		g.enemies[0].p = g.player + Vector2.RIGHT * 48
+		g.enemies[0].hp = 5000
+		assert(intro.candidate(g) == "borrow")
+		if id == 17:
+			assert(g.combat_click(g.HUD_MAGIC.get_center(),false))
+		else: g.press_magic()
+		assert(g.ult_uses == 1 and g.ult_last == id and g.ult_fx > 0)
+		assert(not intro.borrowed(g) and g.fused_ults.is_empty() and g.tracked_recipe == id)
+		assert(intro.opening_step(g,0.01))
+		g.queue_redraw()
+		await process_frame
+		await process_frame
+		for frame in 210:
+			g._process(1.0/30)
+			if g.ult_fx <= 0: break
+		assert(g.ult_fx <= 0 and g.combat_ultimate() < 0)
+		g.use_ultimate()
+		assert(g.ult_uses == 1 and g.ult_cooldown == 0)
+	assert(g.climb_save.capture(g))
+	g.climb_save.resume_run(g)
+	assert(g.ult_uses == 1 and not intro.borrowed(g))
+	g.endless_round = 3
+	g.seal_locked = true
+	assert(intro.opening_step(g,0.03))
+	g.seal_locked = false
+	for floor_no in [3,6,9]:
+		g.endless_round = floor_no
+		g.notice_time83 = 0
+		intro.preview_reward(g)
+		assert(g.notice_time83 > 0)
+	g.state = "play"
+	g.boss_spawned = true
+	g.exit_open = false
+	g.xp = g.needed()+100
+	g.next_card_at = 0
+	g.process_level_gain(true)
+	assert(g.state == "upgrade")
+	g.select_upgrade(0)
+	assert(g.state == "play" and g.next_card_at > g.elapsed)
+	g.process_level_gain(true)
+	assert(g.state == "play")
+	g.elapsed += g.OPENING_PICK_GAP
+	g.process_level_gain(true)
+	assert(g.state == "upgrade")
+	g.restart(true,false,false,false,0,17)
+	g.endless_round = 2
+	assert(not intro.borrowed(g))

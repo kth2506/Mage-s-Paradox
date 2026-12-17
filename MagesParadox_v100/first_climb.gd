@@ -104,7 +104,33 @@ func opening(g) -> bool:
 	return eligible(g) and g.tower_floor() == 1 and g.swap_casts == 0 and not g.meta.lessons.has("swap") and not g.boss_spawned and not g.room_clear and not g.seal_locked
 
 
+func preview_reward(g):
+	if not eligible(g) or g.notice_time83 > 0: return
+	var en: bool = g.options84.english
+	match g.tower_floor():
+		3: g.announce83("Beat the guardian for an Awakening Stone" if en else "3층 수호자를 쓰러뜨리고 분신 각성석을 얻으세요")
+		6: g.announce83("Beat the guardian for a Swap Rune" if en else "6층 수호자를 쓰러뜨리고 교대 룬을 얻으세요")
+		9: g.announce83("Beat the guardian for an Evolution Stone" if en else "9층 수호자를 쓰러뜨리고 분신 진화석을 얻으세요")
+
+# A single borrowed cast on floor two. The saved use count prevents repeat casts
+# after resuming. Never add the spell to the player's fused recipes here.
+func borrowed(g) -> bool:
+	return inaugural and g.endless_mode and g.replay_id < 0 and g.tower_floor() == 2 \
+		and g.chest_ult in g.ACTIVE_ULTIMATES and g.ult_uses == 0 and g.fused_ults.is_empty() \
+		and not g.seal_locked and not g.room_clear and not g.boss_spawned
+
+func gather_choice(g):
+	var remaining: int = g.needed() - g.xp
+	for item in g.gems:
+		if remaining <= 0: break
+		if item.kind == "xp":
+			item.speed = maxf(item.speed, 100)
+			remaining -= int(item.get("value",1))
+
 func opening_step(g, dt: float) -> bool:
+	# Let the first ultimate and seal lesson play out before opening a card picker.
+	if inaugural and g.tower_floor() <= 3 and (g.ult_fx > 0 or g.seal_locked): return true
+
 
 	if g.stage != 0 and g.cues.lesson.remaining > 0 and g.cues.teaching(g): return true
 
@@ -148,6 +174,13 @@ func opening_step(g, dt: float) -> bool:
 			g.add_player_visual(point, trail_element, "impact", 76, 0.35)
 			beats += 1
 	if reveal_left > 0 or returning or finish_left > 0 or first_trail: return true
+	# A missed opening swap used to leave the first reward behind the player.
+	# Pull only enough existing XP to reach the first choice.
+	if inaugural and g.tower_floor() == 1 and g.level == 1 and g.elapsed >= FIRST_CAST_DELAY:
+		gather_choice(g)
+		if g.xp >= g.needed():
+			partner = false
+			return false
 	if not opening(g) or g.elapsed >= 6.5:
 		partner = false
 		return false
@@ -204,6 +237,8 @@ func candidate(g) -> String:
 	if returning or finish_left > 0 or first_trail: return ""
 	if partner and opening(g) and g.double_active and not g.swap_path.aiming: return "swap"
 	var seen: Dictionary = g.meta.lessons
+	if borrowed(g) and not seen.has("borrow") and (g.chest_ult == 15 or g.ultimate_targets(g.chest_ult) > 0):
+		return "borrow"
 	if not seen.has("walk") and g.tower_floor() == 1: return "walk"
 	if not seen.has("shop"):
 		var shop: int = g.services.find("Shop")
@@ -334,6 +369,7 @@ func draw(g):
 		swap_tip(g, REFLECT)
 		return
 	if prompt == "" or g.state != "play" or blocked(g): return
+	if prompt == "borrow" and g.HUD_MAGIC.has_point(g.ui_cursor.position) and not g.touch.enabled: return
 	if partner and prompt == "swap":
 		swap_tip(g, CROSS)
 		return
@@ -355,8 +391,8 @@ func draw(g):
 				words = "Drag to move · Auto attack" if en else "드래그로 이동 · 공격은 자동"
 			else:
 				words = "WASD · Move · Auto attack" if en else "WASD 이동 · 공격은 자동"
-		"summon", "swap", "cast":
-			var cast: = prompt == "cast"
+		"summon", "swap", "cast", "borrow":
+			var cast: = prompt in ["cast","borrow"]
 			var button: Vector2 = (g.touch.MAGIC if cast else g.touch.CLONE) if touch else (Vector2(801, 680) if cast else Vector2(941, 671))
 			if touch:
 				g.draw_arc(button, 54 if cast else 74, 0, TAU, 56, Color(MINT, pulse), 4)
@@ -364,7 +400,8 @@ func draw(g):
 				var slot: Rect2 = g.HUD_MAGIC if cast else g.HUD_SWAP
 				g.cute_panel(slot.grow(4), Color.TRANSPARENT, Color(MINT, pulse), 17, 3)
 			point = button - Vector2(0, 119 if touch else 99)
-			if cast: words = "Unleash ultimate" if en else "궁극기 발동"
+			if prompt == "borrow": words = "Borrow your future ult · 1 use" if en else "미래의 내 궁극기 · 1회 체험"
+			elif cast: words = "Unleash ultimate" if en else "궁극기 발동"
 			elif prompt == "swap":
 				if g.swap_path.hits > 0: words = "Swap to hit enemies" if en else "교대로 적을 관통해!"
 				else: words = "Swap places with your clone" if en else "분신과 자리 바꾸기"

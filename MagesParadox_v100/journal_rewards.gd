@@ -26,6 +26,9 @@ const GOLD: = Color("ffdf9e")
 const MINT: = Color("9ceadf")
 const FADED: = Color("c6bedf")
 const SKY: = Rect2(49, 188, 361, 251)
+const PREVIEW := Rect2(53,192,353,42)
+var previewing := false
+var preview_start := 0.0
 var growth := preload("res://pal_growth.gd").new()
 var combat := preload("res://pal_combat.gd").new()
 var pals: = preload("res://journal_pals.gd").new()
@@ -112,6 +115,7 @@ func pending(g) -> int:
 
 func open(g, book, preview: = -1):
 	garden.active = false
+	previewing = false
 	growth.failed = false
 	demo.start = -1
 	book.suggested = ""
@@ -182,18 +186,30 @@ func choose(g, id: int):
 	g.save_meta()
 	g.sfx("tap")
 
+func preview(g):
+	previewing = not previewing
+	demo.start = -1
+	preview_start = g.anim_time
+	g.sfx("tap")
+
 func handle(g, p: Vector2):
 	growth.failed=false
+	if friends and SKY.has_point(p) and demo.start<0:
+		preview(g)
+		return
 	if EQUIP.has_point(p):
 		choose(g,focus)
 		return
 	if friends and UPGRADE.has_point(p):
-		growth.buy(g,self,focus)
+		if growth.buy(g,self,focus):
+			previewing=false
+			demo.start=-1
 		return
 	for i in 3:
 		if toggle_box(i).has_point(p):
 			demo.start=-1
 			friends=i!=2
+			previewing=false
 			var start: int = [FIRST,growth.SPECIAL,0][i]
 			focus=int(g.meta.climb_pal if friends else g.meta.climb_trail)
 			if focus<start or focus>=start+10: focus=start
@@ -254,6 +270,38 @@ func progress_line(g, id: int) -> String:
 	var next: int = crown_target(id) if id >= FIRST and unlocked(g, id) else NEED[id]
 	return "%s   %d / %d" % [title, mini(progress(g, id), next), next]
 
+func preview_banner(g, id:int):
+	var en: bool = g.options84.english
+	var label := "Preview evolution" if en else "진화 미리보기"
+	if growth.evolved(g,id): label = "Preview attack" if en else "공격 미리보기"
+	if previewing: label = "Back to pet" if en else "미리보기 닫기"
+	if not g.touch.enabled: label += "   V"
+	var x := PREVIEW.get_center() if previewing else Vector2(229,415)
+	var size := Vector2(200 if en else 174,32)
+	var box := Rect2(x-size/2,size)
+	g.cute_panel(box,Color("392954") if g.button_hot(SKY) else Color("18142cf2"),GOLD if previewing else Color("9779b5"),12,1)
+	g.text_center_fit(x+Vector2(0,6),label,size.x-8,16,GOLD if previewing else g.MOON_TEXT)
+
+func preview_attack(g,id:int):
+	var kind := id-FIRST
+	var magic = combat.Magic
+	var age:float = fposmod(g.anim_time-preview_start,1.95)
+	var origin := Vector2(164,322)
+	var target := Vector2(331,321)
+	var tone:=Color(COLORS[id])
+	g.draw_texture_rect(g.SOFT81,Rect2(80,365,109,19),false,Color("151324be"))
+	pals.body(g,g,Vector2(134,330),kind,crowned(g,id),4.8,age-0.15 if g.options84.skill_fx else -1.0,1)
+	g.seal_art.tile(g,"pet_target",["...g...","..g.g..",".g.w.g.","g.wgw.g",".g.w.g.","..g.g..","...g..."],target,3.0,Color(tone,0.7))
+	if not g.options84.skill_fx:
+		magic.glyph(g,kind,Vector2(251,294),2.6)
+	elif age<0.3:
+		if g.options84.particles>0: magic.charge(g,kind,origin,age/0.3)
+	elif age<1.03:
+		magic.shot(g,kind,origin,target,(age-0.3)/0.73,true)
+	elif age<1.58:
+		magic.burst(g,kind,target,(age-1.03)/0.55,true)
+	g.text_center_fit(Vector2(230,417),"Final form · Preview" if g.options84.english else "최종 진화 모습",316,17,GOLD)
+
 func scene(g, book, id: int):
 	var center: = SKY.get_center()
 	var tone: = Color(COLORS[id])
@@ -266,6 +314,11 @@ func scene(g, book, id: int):
 	if demo.start >= 0 and id == book.CAT:
 		demo.draw(g, SKY)
 		g.cute_panel(SKY.grow(1), Color.TRANSPARENT, Color(tone, 0.72), 3, 2)
+		return
+	if id>=FIRST and previewing:
+		preview_attack(g,id)
+		preview_banner(g,id)
+		g.cute_panel(SKY.grow(1),Color.TRANSPARENT,tone,3,2)
 		return
 	var base: = Vector2(229, 399)
 	for j in 5:
@@ -281,8 +334,16 @@ func scene(g, book, id: int):
 	if id >= FIRST:
 		var age: float=g.anim_time-growth.started if growth.changed==id and g.options84.skill_fx else 10.0
 		var jump := sin(PI*clampf(age/0.8,0,1))
-		var anchor := base-Vector2(0,68+10*jump)
-		pals.body(g,g,anchor,id-FIRST,crowned(g,id),7+0.5*jump,age if age<1.2 else (g.anim_time-cheer_at if equipped(g,id) else -1.0))
+		var evolved:=growth.evolved(g,id)
+		var changing:=evolved and age<1.0
+		var anchor:=base-Vector2(0,68+5*jump)
+		var scale:=6.0 if evolved else 6.8
+		var form:=0 if changing and age<0.33 else -1
+		if changing:
+			scale *= 1.0-0.32*sin(PI*clampf(age/0.66,0,1))
+			if age>=0.33: combat.Magic.burst(g,id-FIRST,anchor,(age-0.33)/0.67,true)
+		pals.body(g,g,anchor,id-FIRST,crowned(g,id),scale+0.5*jump,age if age<1.2 else (g.anim_time-cheer_at if equipped(g,id) else -1.0),form)
+		preview_banner(g,id)
 		if jump>0 and g.options84.particles>0:
 			for i in 10:
 				var ray := Vector2.from_angle(TAU*i/10+age)
@@ -412,11 +473,11 @@ func draw_card(g, book, id: int):
 	var stroke: = GOLD if active else tone if focus == id else Color("514e78")
 	var fill: = Color("23223e").lerp(tone, 0.17 if active else 0.085 if owned else 0)
 	g.cute_panel(r, fill, stroke, 19, 3 if active else 2 if focus == id else 1)
-	var mid: = c - Vector2(0, 40 if friends else 30)
+	var mid: = c - Vector2(0, 37 if friends else 30)
 	g.draw_texture_rect(g.GLOW_ART, Rect2(mid - Vector2(52, 52), Vector2(104, 104)), false, Color(tone, 0.52 if owned else 0.24))
 	if id >= FIRST:
 		var crown: = crowned(g, id)
-		pals.body(g, g, mid, id - FIRST, crown, 3.0 if crown else 3.5, g.anim_time - cheer_at if active else -1.0)
+		pals.body(g, g, mid, id - FIRST, crown, 2.8 if crown else 3.5, g.anim_time - cheer_at if active else -1.0)
 	else:
 		book.paint_trail(g, id, mid + Vector2(-56, 14), mid + Vector2(56, -3), fposmod(g.anim_time * 0.84, 1))
 	if friends:

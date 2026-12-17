@@ -253,6 +253,7 @@ func run():
 	check_pet_traits(g)
 	check_pal_growth(g)
 	await check_pet_meeting(g)
+	await check_pet_art(g)
 	print("PASS climb")
 	quit()
 
@@ -3156,3 +3157,80 @@ func check_pet_meeting(g):
 	assert(g.meta.climb_pal==room.focus)
 	tap(g,KEY_ESCAPE)
 	assert(not room.active and r.focus==g.meta.climb_pal)
+
+func check_pet_art(g):
+	var r=g.collection.rewards
+	var fx=r.combat.Magic
+	var unique:={}
+	assert(r.pals.Grown.ART.size()==20 and fx.GLYPHS.size()==20)
+	for kind in 20:
+		var bolt: Array=fx.GLYPHS[kind]
+		assert(not unique.has(str(bolt)))
+		unique[str(bolt)]=true
+		assert(fx.path(kind,Vector2.ZERO,Vector2(184,95),0)==Vector2.ZERO)
+		assert(fx.path(kind,Vector2.ZERO,Vector2(184,95),1)==Vector2(184,95))
+		for row in bolt: assert(row.length()==bolt[0].length())
+		assert(r.pals.face(kind,0,true)!=r.pals.face(kind,0,false))
+		for evolved in [false,true]:
+			for frame in 3:
+				for beat in [false,true]:
+					var sprite: Array=r.pals.face(kind,frame,evolved,beat)
+					assert(sprite.size()>=12)
+					for row in sprite:
+						assert(row.length()==sprite[0].length())
+						for pixel in row: assert(pixel=="." or g.seal_art.PALETTE.has(pixel))
+	# Inspecting a locked or untrained form cannot grant it, equip it or spend shards.
+	g.state="title"
+	g.meta.climb_stamps={}
+	g.meta.twin_strikes=0
+	r.normalize(g)
+	g.collection.open_friends(g)
+	var balance: int=g.meta.shards
+	var id: int=g.meta.climb_pal
+	var levels: Dictionary=g.meta.pal_levels.duplicate()
+	tap(g,KEY_V)
+	assert(r.previewing)
+	for i in 20:
+		r.focus=r.FIRST+i
+		g.anim_time=r.preview_start+0.75
+		g.queue_redraw()
+		await process_frame
+		g.anim_time=r.preview_start+1.22
+		g.queue_redraw()
+		await process_frame
+	assert(g.meta.shards==balance and g.meta.climb_pal==id and g.meta.pal_levels==levels)
+	tap(g,KEY_ESCAPE)
+	assert(not r.previewing and g.state=="climb_collection")
+	click_box(g,r.SKY)
+	assert(r.previewing)
+	click_box(g,r.SKY)
+	assert(not r.previewing)
+	# Changing the drawing options never changes the upgraded hit or the third-hit counter.
+	g.restart(true)
+	g.endless_round=4
+	g.enter_endless_round()
+	g.state="play"
+	for key in g.collection.goals: g.meta.climb_stamps[key]=true
+	g.meta.climb_pal=10
+	g.meta.pal_levels["10"]=4
+	g.enemies.clear()
+	g.spawn_enemy(false)
+	var e=g.enemies[0]
+	e.p=g.player+Vector2(110,0)
+	var pet=r.combat
+	for enabled in [true,false]:
+		g.options84.skill_fx=enabled
+		e.hp=5000.0
+		pet.reset(true)
+		pet.equipped=10
+		pet.hits=2
+		pet.target=e
+		pet.land(g,0)
+		assert(pet.hits==0 and pet.spark==fx.FLARE)
+		assert(is_equal_approx(e.hp,5000.0-g.spell_damage(g.spells[0])*0.60))
+		g.queue_redraw()
+		await process_frame
+		g.seal_locked=true
+		pet.tick(g,r,0.02)
+		assert(pet.spark==0 and pet.flight==0 and pet.pulse==0)
+		g.seal_locked=false

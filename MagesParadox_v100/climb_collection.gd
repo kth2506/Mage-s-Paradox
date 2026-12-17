@@ -404,12 +404,19 @@ func handle(g, event) -> bool:
 		if rewards.garden.active:
 			rewards.garden.handle(g, self, event)
 			return true
+		if rewards.friends and event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_V:
+			rewards.preview(g)
+			return true
 		var garden_key: bool = event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_G
 		if (garden_key or (click and rewards.garden.ENTRY.has_point(p))) and rewards.can_visit(g):
 			rewards.demo.start = -1
+			rewards.previewing=false
 			rewards.garden.enter(g, rewards)
 			return true
 	if (click and BACK.has_point(p)) or (event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE):
+		if page==REWARDS_PAGE and rewards.previewing:
+			rewards.previewing=false
+			return true
 		if page == REWARDS_PAGE and rewards.demo.start >= 0:
 			rewards.demo.start = -1
 			return true
@@ -448,6 +455,7 @@ func handle(g, event) -> bool:
 					return true
 		if page == REWARDS_PAGE:
 			if rewards.TRACK.has_point(p) and rewards.has_target(g):
+				rewards.previewing=false
 				if rewards.focus == CAT: rewards.demo.toggle(g)
 				else: suggest(g)
 			else: rewards.handle(g, p)

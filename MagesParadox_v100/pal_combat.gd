@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Magic := preload("res://pal_magic.gd")
+var struck := Vector2.ZERO
 const PERIOD := 1.5
 const POWER := 0.4
 const REACH := 360.0
@@ -150,7 +152,8 @@ func land(g,kind: int):
 			DRAKE: power*=1.7
 	if not strike(g,target,power): return
 	impact = aim()
-	spark = 0.16
+	struck = impact
+	spark = Magic.FLARE if g.collection.rewards.growth.evolved(g,equipped) else 0.16
 	hits+=1
 	if hits>=TRIGGER:
 		hits=0
@@ -186,7 +189,10 @@ func draw_trait(g,r,kind: int,color: Color):
 			for i in [-1,1]:
 				var v := Vector2(18,12*i)*(0.5+t)
 				d.draw_line(at-v,at+v,tint,3)
-	g.seal_art.tile(d,"pal_token_%d"%kind,r.pals.MOTIFS[kind],at.round(),3,Color(Color.WHITE,1-t))
+	if r.growth.evolved(g,kind+r.FIRST):
+		Magic.glyph(g,kind,at-Vector2(0,15*t),2.5+sin(PI*t),1-t*t)
+	else:
+		g.seal_art.tile(d,"pal_token_%d"%kind,r.pals.MOTIFS[kind],at.round(),3,Color(Color.WHITE,1-t))
 
 func reset(new_run := false):
 	if new_run:
@@ -283,6 +289,13 @@ func draw(g,r):
 	r.pals.body(g,d,center,index,r.crowned(g,id),2,hop)
 	if not fx: return
 	r.pals.heart(g,d,center+Vector2(0,-32),r.cheer_at,2)
+	if r.growth.evolved(g,id):
+		if windup>0 and g.options84.particles>0:
+			Magic.charge(g,index,center,1-windup/WINDUP)
+		if flight>0 and not target.is_empty():
+			Magic.shot(g,index,start,aim(),1-flight/duration,hits==TRIGGER-1)
+		if spark>0: Magic.burst(g,index,struck,1-spark/Magic.FLARE,hits==0)
+		return
 	var color := Color(r.COLORS[id])
 	if flight>0 and not target.is_empty():
 		var u := 1.0-flight/duration

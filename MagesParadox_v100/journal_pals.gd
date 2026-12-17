@@ -1,36 +1,138 @@
 extends RefCounted
 
 
-const BUNNY: = [
-	"....ww...ww....",
-	"...wlw...wlw...",
-	"...wrw...wrw...",
-	"...wlwwwwwlw...",
-	"..wwwwwwwwwww..",
-	".wwwwwwwwwwwww.",
-	".wwwdwwwwwdwww.",
-	".wwwdwwwwwdwww.",
-	".wrrwwwowwwrrw.",
-	"..lwwwwwwwwwl..",
-	"...vgggagggv...",
-	"...lwwgagwwl...",
-	"...wwlwwwwwl...",
+const BUNNY := [
+	"...www.....www...",
+	"..whhw.....whhw..",
+	"..whrw.....wrhw..",
+	"..whhww...wwhhw..",
+	"..wwwwwwwwwwwww..",
+	".wwwwwwwwwwwwwww.",
+	"wwwwkkwwwwwkkwwww",
+	".wwkfkwwwwwkfkww.",
+	".wwwsdwwwwwdswww.",
+	".whhwwwkwkwwwhhw.",
+	".wwwwwwwkwwwwwww.",
+	"..lwwwwwwwwwwwl..",
+	"...lrhwwgwwhrl...",
+	"...wlwwawawwlw...",
+	"....wlwwwwwlw....",
+	"....llw...wll...."]
+const KITTEN := [
+	".v...........v.",
+	".vll.......llv.",
+	".vhlvl...lvlhv.",
+	".vhhlvvvvvlhhv.",
+	"vvlpvvlvlvvplvv",
+	"plppppmbmpppplp",
+	"pvkkkpppppkkkvp",
+	".pkfmpppppmfkp.",
+	"ppptmwwwwwmtppp",
+	"vhhplwkhkwlphhv",
+	".pvlwwwkwwwlvp.",
+	"..pvlwwwwwlvp..",
+	"...btmgtgmtb...",
+	"...vlwbwbwlv...",
 	"...ll.....ll..."]
-const KITTEN: = [
-	"..v.........v..",
-	"..lv.......vl..",
-	"..lrvvvvvvvrl..",
-	"..vppvvvvvppv..",
-	".vpppvvmvvpppv.",
-	"vppvpvmmmpvpppv",
-	"vpppppvmvpppppv",
-	"vpwwdpppppdwwpv",
-	"vpbbdppwppdbbpv",
-	"vprrplwdwlprrpv",
-	".vpplwwwwwlppv.",
-	"..vbbbtmtbbbv..",
-	"...pvlwmwlvp...",
-	"...ll.....ll..."]
+const WISP := [
+	"........g........",
+	"......gavag......",
+	"......pvvvp......",
+	".....plvvvlp.....",
+	"....pvvlplvvp....",
+	"...ggagggggagg...",
+	".ppvvvpppppvvvpp.",
+	"...bwwwwwwwwwb...",
+	".mwkkwwwwwwwkkwm.",
+	".mwkfkwwwwwkfkwm.",
+	"tmmkbtwwwwwtbkmmt",
+	".mhhwwwkwkwwwhhm.",
+	".mbmmwwwkwwwmmbm.",
+	".mbtbbmmmmmbbtbm.",
+	"....ttbbbbbtt....",
+	".......ttt......."]
+const FOX := [
+	".o.............o.",
+	".ag...........ga.",
+	".awga.......agwa.",
+	".ahwagggagggawha.",
+	"awgaagagagagaagwa",
+	"aagwwaagagaawwgaa",
+	".wgaaaaawaaaaagw.",
+	".wwakkaawaakkaww.",
+	"waakaawwwwwaakaaw",
+	".whhwwwkwkwwwhhw.",
+	"..wwwwwwkwwwwww..",
+	"....owwwwwwwo....",
+	"....otmgtgmto....",
+	"....oawwwwwao....",
+	"....oo.....oo...."]
+const PENGUIN := [
+	".......b.......",
+	".....btbtb.....",
+	"...btbtbtbtb...",
+	"..ttttttttttt..",
+	".btwwtttttwwtb.",
+	".twwwwtttwwwwt.",
+	"twwkkwwwwwkkwwt",
+	".tkfkwwwwwkfkt.",
+	".tkkwwgggwwkkt.",
+	"twhhwwagawwhhwt",
+	"tsrrrrrrrrrrrst",
+	"trrhssrrrsshrrt",
+	".btwwwwwwwwwtb.",
+	".ptwwwwwwwwwtp.",
+	"..pblwwwwwlbp..",
+	"..ogg.....ggo.."]
+const JELLY := [
+	"......ttt......",
+	"..tttmmtmmttt..",
+	"..tmmmt.tmmmt..",
+	".....ttttt.....",
+	".......t.......",
+	"....tmmmmmt....",
+	".mwwmmmmmmmwwm.",
+	"mwwmmmmmmmmmwwm",
+	"mmmmmmmmmmmmmmm",
+	"mmmkkmmmmmkkmmm",
+	"mmkmmmmmmmmmkmm",
+	".mhhmmkmkmmhhm.",
+	".mmmmmsrsmmmmm.",
+	"..tmmmmmmmmmt..",
+	"...ttttttttt..."]
+const OWL := [
+	".o.............o.",
+	".oga.........ago.",
+	".owga..aga..agwo.",
+	".agaggggaggggaga.",
+	"aggowwwogowwwogga",
+	"aowkkkwodowkkkwoa",
+	"gowkfgwoaowgfkwog",
+	"aowokowogowokowoa",
+	"aagowwogagowwogaa",
+	".oahhwwwgwwwhhao.",
+	"..ogwwwwawwwwgo..",
+	"..opplllvlllppo..",
+	"...opvwwgwwvpo...",
+	"....oogvvvgoo....",
+	"....gg.....gg...."]
+const DRAGON := [
+	"...g.........g...",
+	"..mg.........gm..",
+	"..tgg..mgm..ggt..",
+	"..tmgggggggggmt..",
+	"wttmmgmmmmmgmmttw",
+	".btmmmbmbmbmmmtb.",
+	".tmmkkmmmmmkkmmt.",
+	".bmkfkmmmmmkfkmb.",
+	"ttmbtkwwwwwktbmtt",
+	".mhhwwwkwkwwwhhm.",
+	"..twwwwwwwwwwwt..",
+	"...tmwgggggwmt...",
+	"....tmmwwwmmt....",
+	"....bmmwmwmmb....",
+	"....tgg...ggt...."]
+
 const CROWN: = [
 	"g...g...g",
 	"gg.gwg.gg",
@@ -38,108 +140,6 @@ const CROWN: = [
 	".gagwgag.",
 	".aaaaaaa."]
 
-const WISP: = [
-	".........g.......",
-	".......ggg.......",
-	"......vvpg.......",
-	".....vvvpp.......",
-	"....vvlvppp......",
-	"...ppgggggap.....",
-	".vvvpppppppppp...",
-	"...bwwwwwwb......",
-	"..bwmwwwwmwb.....",
-	"..mwddwwddwm.....",
-	"..mmddwmddmm.....",
-	".wmrrmmmmrrmmw...",
-	".bbmmmmmmmmbbb...",
-	"..tbbbbbbbbt.....",
-	"...tbttbtbt......",
-	".......t........."]
-const FOX: = [
-	".o.............o.",
-	".aao.........oaa.",
-	".awao.......oawa.",
-	".awwaaaaaaaaawwa.",
-	".aagggagaggggaaa.",
-	"..agggaaaagggaa..",
-	"..agwwaaawwwaaa..",
-	".wgaadaaaaadaagw.",
-	".wwaadaaaaadaaww.",
-	"..wrrwwddwwwrrw..",
-	"...lwwwwwwwwwl...",
-	"....oattggtto....",
-	".....awtgatwa....",
-	".....aawwwaa.....",
-	".....oawwwao.....",
-	".....oo...oo....."]
-const PENGUIN: = [
-	".......b.........",
-	"......wtbb.......",
-	".....bbbtbb......",
-	"....bttttttt.....",
-	"...bttttttttt....",
-	"..btwwttttwwtp...",
-	"..twwwwttwwwwt...",
-	"..twwddwwddwwp...",
-	"..twwddggddwwp...",
-	"..blrrwaawrrlp...",
-	"...rrrrrrrrrs....",
-	"..ttssrrrrsstt...",
-	".ttwlllllllrstt..",
-	".pbwwwwwwwwrspp..",
-	"..pwlwwwwwlggp...",
-	"...ppllllllpp....",
-	"....ggg...ggg...."]
-const JELLY: = [
-	"..........ttt....",
-	"...tt....tmmt....",
-	"...tmmt.tmt......",
-	".....ttttt.......",
-	".......tt........",
-	".....mmwmmm......",
-	"...mmwwmmmmmm....",
-	"..mmwwmmmmmmmt...",
-	"..mwmmmmmwmmmt...",
-	".mmmmddmmmddmmt..",
-	".mmmmddmmmddmmt..",
-	".mmrrmmmdmmmrrt..",
-	".mmmmmmdmdmmmmt..",
-	"..tmmmmmmmmmmt...",
-	"...tttttttttt...."]
-const OWL: = [
-	"..o...........o..",
-	"..aao.......oaa..",
-	"..aaaggaaaggaaa..",
-	"..aggagggagggga..",
-	".aagwwaaawwgggaa.",
-	".gdwwwdagdwwwdag.",
-	".dwddwwdwdwddwwd.",
-	".dwddwwdgdwddwwd.",
-	".gdwwwdgggdwwwdg.",
-	".oagggwwawggggao.",
-	"..oawwwwwwwwwao..",
-	".oavvvvlllvvvvao.",
-	".oaappplllpppaao.",
-	"..ooppglvlgppoo..",
-	"....ppplllppp....",
-	"...ggg.....ggg..."]
-const DRAGON: = [
-	"...g.........g...",
-	"...ga...g...ag...",
-	"...gag.ag...gg...",
-	"...tgggagggggt...",
-	".mttmmmbbmmmttm..",
-	".bmtbmmbmmmmtmb..",
-	"..tmmmmmmmmmmtt..",
-	".ttmddmmmmddmttt.",
-	".bmmddmmmmddmmbb.",
-	"..tvrwwwwwwrvt...",
-	"...twgwwwwgwt....",
-	"....tmwwwwwt.....",
-	"...mmmtgggtmm....",
-	"...ttwwgggwtt....",
-	"....mbwwwbbm.....",
-	"...gggttttggg...."]
 const RACCOON := [
 	"..ooo.......ooo..",
 	".owwogggggggowwo.",
@@ -334,11 +334,17 @@ func pixels(d, at: Vector2, scale: float, x: float, y: float, w: int, h: int, he
 	d.draw_rect(Rect2((at + Vector2(x, y) * scale).round(), (Vector2(w, h) * scale).round()), Color(hex))
 
 
-const EYES: = [
-	[6, 4, 10, "w"], [7, 4, 10, "p"], [9, 4, 8, "w"], [7, 5, 11, "a"],
-	[7, 5, 9, "w"], [9, 5, 10, "m"], [6, 3, 10, "w"], [7, 4, 11, "m"]]
 # Eye row, left and right positions, then the closed and happy eye pairs.
 const EXPRESSIONS := [
+	[6, 3, 11, ["wwwwww", "wwwwww", "kkkkkk"], ["wkwwkw", "kwkkwk", "wwwwww"]],
+	[6, 2, 10, ["pppppp", "kkkkkk", "pppppp"], ["pkpkkk", "kpkmfk", "pppmtp"]],
+	[8, 3, 11, ["wwwwww", "wwwwww", "kkkkkk"], ["wkwwkw", "kwkkwk", "wwwwww"]],
+	[6, 3, 11, ["aaaaaa", "kkkkkk", "aaaaaa"], ["akaaaa", "kakkka", "aaaaak"]],
+	[6, 2, 10, ["wwwwww", "kkkkkk", "wwwwww"], ["wkwwkw", "kwkkwk", "wwwwww"]],
+	[8, 2, 10, ["mmmmmm", "mmmmmm", "kkkkkk"], ["mkmmkm", "kmkkmk", "mmmmmm"]],
+	[5, 3, 11, ["wwwwww", "wwwwww", "kkkkkk"], ["wkwwkw", "kwkkwk", "wwwwww"]],
+	[6, 3, 11, ["mmmmmm", "kkkkkk", "mmmmmm"], ["mkmkkm", "kmkkfk", "mmmktb"]],
+
 	[5,3,11, ["oooooo", "kkkkkk", "oooooo"], ["okokfk", "kokkkk", "ooooko"]],
 	[6,3,11, ["mmmmmm", "dddddd", "mmmmmm"], ["mwmmwm", "wmwwmw", "mwmmwm"]],
 	[6,4,10, ["gggggg", "gggggg", "kkkkkk"], ["gkggkg", "kgkkgk", "gggggg"]],
@@ -364,34 +370,63 @@ const MOTIFS: = [MOON, HEART, STAR, LEAF, ICE, BLOOM, NOTE, COMET,
 const DURATION: = 1.12
 var faces: = {}
 
-func face(id: int, frame: int) -> Array:
-	if frame == 0: return ART[id]
-	var key: = id * 3 + frame
-	if faces.has(key): return faces[key]
-	var rows: Array = ART[id].duplicate()
-	if id >= EYES.size():
-		var expr: Array = EXPRESSIONS[id-EYES.size()]
-		var pair: Array = expr[2+frame]
-		for j in pair.size():
-			var n: int = expr[0]+j
-			var line: String = rows[n]
-			for side in 2:
-				var x: int = expr[1+side]
-				line = line.left(x)+pair[j].substr(3*side,3)+line.substr(x+3)
-			rows[n]=line
-		faces[key]=rows
-		return rows
-	var eyes: Array = EYES[id]
-	var y: int = eyes[0]
-	for i in [1, 2]:
-		var x: int = eyes[i]
+const Grown := preload("res://pal_forms.gd")
 
-		for j in 2:
-			var line: String = rows[y + j]
-			var patch: String = [".d.", "d.d"][j] if frame == 2 else ["...", "ddd"][j]
-			patch = patch.replace(".", eyes[3])
-			rows[y + j] = line.left(x - 1) + patch + line.substr(x + 2)
-	faces[key] = rows
+# Shift only the outer tips on the second beat. Keep eyes, feet and the
+# central body fixed, and cache both poses with the expression textures.
+func flutter(rows: Array, id: int, evolved: bool) -> Array:
+	var width: int = rows[0].length()
+	var half := width/2
+	var start := 8
+	var reach := rows.size()
+	var drop := 2
+	if not evolved:
+		match id:
+			0,1,3,6,7:
+				start=3
+				reach=4
+				drop=1
+			2,4,5:
+				start=1
+				reach=4
+				drop=1
+			_: return rows
+	else:
+		match id:
+			0,14,17: reach=6
+			4,5,9,11,13,19: start=7
+			6,7,10,15,18: drop=3
+	var result := rows.duplicate()
+	for x in width:
+		var dist:=absi(x-half)
+		if dist<start: continue
+		var shift:=1+int((drop-1)*float(dist-start)/maxi(1,half-start))
+		for y in reach:
+			var row: String=result[y]
+			var pixel: String=rows[y-shift][x] if y>=shift else "."
+			result[y]=row.left(x)+pixel+row.substr(x+1)
+	return result
+
+func face(id: int, frame: int, evolved := false, beat := false) -> Array:
+	var original: Array = Grown.ART[id] if evolved else ART[id]
+	if frame == 0 and not beat: return original
+	var key := ((id*2+int(evolved))*3+frame)*2+int(beat)
+	if faces.has(key): return faces[key]
+	if beat:
+		faces[key]=flutter(face(id,frame,evolved),id,evolved)
+		return faces[key]
+	var rows := original.duplicate()
+	var expr: Array = EXPRESSIONS[id]
+	var pos: Array = Grown.EYES[id] if evolved else expr
+	var pair: Array = expr[2+frame]
+	for j in pair.size():
+		var n: int = pos[0]+j
+		var line: String = rows[n]
+		for side in 2:
+			var x: int = pos[1+side]
+			line = line.left(x)+pair[j].substr(3*side,3)+line.substr(x+3)
+		rows[n]=line
+	faces[key]=rows
 	return rows
 
 func offset(id: int, u: float) -> Vector2:
@@ -411,30 +446,6 @@ func offset(id: int, u: float) -> Vector2:
 		_: return Vector2(-1.5 * lift, -3.3 * lift)
 
 
-# One half of each evolved silhouette. Placed behind the original animated face.
-const FORMS := [
-	["....ww","...wlw","..wlrw","..wlww",".wwww.","wlww..","ww...."],
-	["......",".....m","....mb","...mbv","..mbvp",".mbvp.","mbvp..","bvp..."],
-	[".....b","..b.bm",".bm.bw","bmwbwm","mwwmmt","bmmtt.","btt..."],
-	["...a.w","..awww",".awwwg","awwgga","agaaao","aaooo.","oo...."],
-	["....b.","..b.bw","..w.wb",".bwbbb","bwbtt.","bbtt..","tt...."],
-	["..rr..",".rwwrr",".rwgwr","..rwr.","t..rtm","mttmt.","tmmt.."],
-	[".....o","....oa","..oawg","owawga","wagago","agogo.","goo..."],
-	[".....p","....pv","..ppvb",".pvbmb","pvbmmt","pvpbt.","pp.p.."],
-	["....oo","...oao","..oago",".ogwga","oaggga","ooaaa.","ooo..."],
-	["....m.","...mwm","..mwbm",".mwbtt","mwbtp.","mttp..","tp...."],
-	[".....r","...r.a","..raag",".raggg","ragwwg","aagga.","ara..."],
-	["....b.","...bwb","..bwbb",".bwbbt","bwbbt.","bbtt..","bt...."],
-	["...ggg","..gwwg","..gga.","...gg.",".ggg..","gwg...","gg...."],
-	["...tt.","..ttmt",".ttmmt","tmmt..",".t.rrr","..rwwr","..rsrr"],
-	["..g.g.","g.g.g.","ggggg.","..ag.g",".agggg","ggg...","ga...."],
-	[".....p","...ppv",".ppvvv","pvvsps","pssp.p","sp.p..","p....."],
-	[".....a","...awa","..awwg",".awrlw","awrlwa","arla.a","a....a"],
-	["..a.ga",".agaag",".aggga","gggggo","aagao.","aooo..","o....."],
-	[".....m","....mw","..bmwb","bmwwbv","bwbvv.","bvvp..","vp...."],
-	["..ggg.",".gwwag","gwagwg","gag.ag","gwwwwg",".gaag.","..gg.."]
-]
-const LIFT := [-6,-1,0,1,1,-2,1,-1,1,-2,0,0,1,-2,-5,-1,2,0,0,0]
 const FORMS_BASE := {
 	8:[".ooaa","aawwa","aaoo.","ooaa.","aa..."],
 	12:[".aggga","agwwgg","agagga",".aaga.","aaao.."],
@@ -444,19 +455,17 @@ const FORMS_BASE := {
 	19:[".ggga","gwawg","gagwg","gggga","aaaa."]
 }
 
-func silhouette(g,d,at: Vector2,id: int,scale: float,evolved: bool,t: float):
-	if not evolved and not FORMS_BASE.has(id): return
-	var rows: Array=FORMS[id] if evolved else FORMS_BASE[id]
-	var spread := 8.0 if evolved else 7.0
-	var flap := roundf(sin(t*6)) if id in [6,7,10,15,18] else 0.0
+func silhouette(g,d,at: Vector2,id: int,scale: float,t: float):
+	if not FORMS_BASE.has(id): return
+	var rows: Array=FORMS_BASE[id]
+	var flap := roundf(sin(t*6)) if id in [15,18] else 0.0
 	for side in [-1,1]:
-		if not evolved and id in [8,12,19] and side<0: continue
+		if id in [8,12,19] and side<0: continue
 		var wings: Array=rows
 		if side<0: wings=rows.map(func(line): return line.reverse())
-		var lift: float=LIFT[id] if evolved else 0.0
-		g.seal_art.tile(d,"pet_form_%d_%d_%d"%[id,int(evolved),side],wings,at+Vector2(side*spread,lift+flap)*scale,scale)
+		g.seal_art.tile(d,"pet_fin_%d_%d"%[id,side],wings,at+Vector2(side*7,flap)*scale,scale)
 
-func body(g, d, p: Vector2, id: int, crowned: bool, scale: float, elapsed: = -1.0):
+func body(g, d, p: Vector2, id: int, crowned: bool, scale: float, elapsed: = -1.0, form := -1):
 	var t: float = g.anim_time + id * 0.77
 	var u: = clampf(elapsed / DURATION, 0, 1)
 	var joy: = sin(u * PI) if u > 0 and u < 1 else 0.0
@@ -464,10 +473,12 @@ func body(g, d, p: Vector2, id: int, crowned: bool, scale: float, elapsed: = -1.
 	var hop: = maxf(0.0, sin(t * 2.3))
 	var drift: = Vector2(0, -2.6 * hop if id in [0, 5] else bob)
 	if joy > 0: drift = drift * (1 - joy) + offset(id, u)
+	if scale>5 and crowned: drift.y=maxf(-3.0,drift.y)
+	if scale<=3 and crowned: drift.y=maxf(-1.6,drift.y)
 	var at: Vector2 = (p + drift * scale).round()
-	var evolved: bool = g.collection.rewards.growth.evolved(g,id+g.collection.rewards.FIRST)
-	silhouette(g,d,at,id,scale,evolved,t)
-	match id:
+	var evolved: bool = g.collection.rewards.growth.evolved(g,id+g.collection.rewards.FIRST) if form<0 else form==1
+	if not evolved: silhouette(g,d,at,id,scale,t)
+	match id if not evolved else -1:
 		1, 3:
 			for i in range(7):
 				var y: = 4 - i + roundf(1.5 * cos(t * 3 + i * 0.46 + u * TAU * 2))
@@ -499,12 +510,12 @@ func body(g, d, p: Vector2, id: int, crowned: bool, scale: float, elapsed: = -1.
 					pixels(d, at, scale, x, 3 - rise, 2, 5 - j / 2, "ab92df")
 					pixels(d, at, scale, x, 2 - rise, 2, 1, "92e8ff")
 	var frame: = 2 if joy > 0.32 else int(fposmod(t, 3.25 + id * 0.17) < 0.11)
-	g.seal_art.tile(d, "journal_friend_%d_%d" % [id, frame], face(id, frame), at, scale)
-	if evolved:
-		var sigil := ["..g..",".gwg.","gawag",".gag."]
-		g.seal_art.tile(d,"pet_brooch",sigil,at+Vector2(0,5 if id>=8 else 4)*scale,scale)
+	var beat := (evolved or id<8) and sin(t*(6 if id in [6,7,10,15,18] else 3)+u*TAU)>0.38
+	var rows := face(id,frame,evolved,beat)
+	g.seal_art.tile(d,"journal_friend_%d_%d_%d_%d"%[id,frame,int(evolved),int(beat)],rows,at,scale)
 	if crowned:
-		g.seal_art.tile(d, "pal_crown", CROWN, at - Vector2(0, 10) * scale, scale)
+		var rise := maxf(9.5,rows.size()*0.5+1.5)
+		g.seal_art.tile(d,"pal_crown",CROWN,at-Vector2(0,rise)*scale,scale)
 	if joy > 0 and scale >= 3 and g.options84.particles > 0:
 		var side: = 1 if id % 2 == 0 else -1
 		var path: = Vector2(side * (9 + 3 * u), -5 - 7 * u)

@@ -1,0 +1,177 @@
+extends RefCounted
+
+const Page := preload("res://vault_ui.gd")
+const OPEN := Rect2(466,630,348,50)
+const REGIONS := [
+	["달빛 군도", "Moonlit Isles", "85eaff"],
+	["천문 시계탑", "Astral Clocktower", "ffcf84"],
+	["꿈왕의 영역", "Dream Realm", "dfacff"],
+	["구름 항구", "Cloud Harbor", "99ffdf"],
+	["먹빛 서고", "Ink Library", "aebeff"],
+	["탑의 순환", "Tower Loop", "ffe39b"]
+]
+# Each pair is legible from the first frame, even if the player holds Up.
+const LETTERS := [
+	["조개껍데기 안에서 똑, 똑.", "실험실 문을 두드리던 그 애의 버릇이다.",
+	"Two knocks inside a shell.", "Just like my apprentice at the lab door."],
+	["“선생님, 시계가 거꾸로 돌아도", "제가 죽던 그 순간은 잊히지 않아요.”",
+	"“Even when the clock runs backwards,", "I remember the moment I died.”"],
+	["“꿈속에 선생님이 몇 명이나 계세요.", "다들 저를 찾다가 길을 잃었대요.”",
+	"“There are so many of you in my dream.", "They all got lost looking for me.”"],
+	["“밧줄을 놓으면 다들 사라져요.", "그래서 전 배에 타지 않았어요.”",
+	"“They fade when I let go of the rope.", "So I stayed on the pier.”"],
+	["“내일의 선생님께 편지를 부탁했어요.", "첫 상자에 넣으면 꼭 읽으실 테니까.”",
+	"“I asked tomorrow’s you to write.", "I knew you’d check the first chest.”"],
+	["“제가 이쪽 끝을 잡고 있을게요.", "선생님, 들리면 한 번만 두드려 줘요.”",
+	"“I’ll hold this end of the rope.", "Knock once if you can hear me.”"],
+	["“들렸어요! 조개를 귀에 대니까", "선생님 심장 뛰는 소리까지 들려요.”",
+	"“I heard you! Through the shell", "I can even hear your heartbeat.”"],
+	["“시곗바늘에 밧줄을 묶었어요.", "이제 두 손으로 한 분씩 끌어올려요.”",
+	"“I tied the rope to the clock hand.", "Now I can pull them up one by one.”"],
+	["“어젯밤엔 한 분이 실험실 꿈을 꿨어요.", "문을 열자 제 의자가 그대로 있었어요.”",
+	"“One of you dreamed of our lab.", "My chair was still by the door.”"],
+	["“첫 배가 떠났어요. 갑판에서 다들", "똑같은 손으로 인사를 하시더라고요.”",
+	"“The first ship sailed. From the deck", "you all waved with the same hand.”"],
+	["“이젠 제가 직접 쓸 수 있어요.", "잉크 얼룩은 좀 봐주세요, 선생님.”",
+	"“I can write to you myself now.", "Please forgive the ink stains.”"],
+	["상자 속에 새 쪽지가 한 장 있다.", "“이번엔 제가 선생님을 찾으러 갈게요.”",
+	"A fresh note in the chest.", "“This time I’m coming to find you.”"]
+]
+var visible := false
+var index := 0
+
+func chapter(g) -> int:
+	var n: int = g.tower_floor()
+	if not g.exit_open or g.clone_growth.pending > 0 or n <= 0 or n % g.TOWER_SPAN != 0: return -1
+	var i := int(n / g.TOWER_SPAN) - 1
+	return i if i < LETTERS.size() else REGIONS.size() + i % REGIONS.size()
+
+func remember(g):
+	var i := chapter(g)
+	if i >= 0: g.meta.apprentice_pages = maxi(count_pages(g), i + 1)
+
+func count_pages(g) -> int:
+	return clampi(int(g.meta.apprentice_pages), 0, LETTERS.size())
+
+func tint(i: int) -> Color:
+	return Color(REGIONS[i % 6][2])
+
+func title(i: int, en: bool) -> String:
+	return (("F%d" if en else "%d층") % ((i + 1) * 30)) + "  ·  " + REGIONS[i % 6][int(en)]
+
+func emblem(g, p: Vector2, i: int, t: float):
+	var c := tint(i)
+	var gold := Page.GOLD
+	if not g.options84.skill_fx: t = 0
+	for radius in [50, 56]:
+		g.draw_circle(p, radius, Color(c, 0.32), false, 1.5, true)
+	for j in 8:
+		Page.glint(g, p + Vector2.RIGHT.rotated(j * PI / 4 + t * 0.22) * 53, 3 if j % 2 else 5, gold)
+	p.y += sin(t * 2) * 3
+	match i % 6:
+		0:
+			for j in range(-4,5):
+				var foot := p + Vector2(0,22)
+				var tip := foot + Vector2.UP.rotated(j * 0.22) * 47
+				g.draw_line(foot, tip, c.lerp(gold, absf(j) / 5), 6, true)
+				g.draw_circle(tip, 5, c)
+			g.draw_circle(p + Vector2(0,13), 8, gold)
+		1:
+			for j in 12:
+				var hand := Vector2.UP.rotated(j * PI / 6)
+				g.draw_line(p + hand * 30, p + hand * 36, c, 3)
+			for speed in [0.2, 1.8]:
+				g.draw_line(p, p + Vector2.UP.rotated(speed * (1 - t)) * (20 + speed * 5), gold, 4, true)
+			g.draw_circle(p, 5, Color.WHITE)
+		2:
+			g.draw_circle(p, 30, c)
+			g.draw_circle(p + Vector2(11,-8), 27, Page.INK)
+			for j in 3: Page.glint(g, p + Vector2(5 + j * 11, sin(t+j*3) * 12), 6, gold)
+		3:
+			g.draw_line(p + Vector2(0,-32), p + Vector2(0,15), gold, 3)
+			for side in [-1,1]:
+				g.draw_colored_polygon(PackedVector2Array([p + Vector2(side*4,-28), p + Vector2(side*4,9), p + Vector2(side*27,9)]), c)
+			g.draw_colored_polygon(PackedVector2Array([p + Vector2(-35,14), p + Vector2(35,14), p + Vector2(19,26), p + Vector2(-19,26)]), gold)
+		4:
+			g.draw_rect(Rect2(p - Vector2(32,21), Vector2(64,42)), c)
+			for side in [-1,1]: g.draw_line(p + Vector2(32*side,-21),p + Vector2(0,5),Page.INK,3)
+			g.draw_circle(p + Vector2(0,5),8,Color("b24765"))
+			Page.glint(g,p + Vector2(0,5),6,gold)
+		5:
+			for side in [-1,1]:
+				var q := p + Vector2(side * (15 + sin(t*2)*4),0)
+				g.draw_circle(q,22, gold if side == 1 else Color("85eaff"),false,3,true)
+			Page.glint(g,p,10,gold)
+
+func draw_letter(g, p: Vector2, i: int, t: float, wide: bool):
+	var en: bool = g.options84.english
+	var w := 680 if wide else 438
+	g.cute_panel(Rect2(p - Vector2(w/2,157), Vector2(w,314)), Page.INK, tint(i), 20, 2)
+	emblem(g,p + Vector2(0,-78),i,t)
+	var heading := title(i,en)
+	if not wide and g.tower_floor() > LETTERS.size() * g.TOWER_SPAN:
+		heading = ("Echo · " if en else "메아리 · ") + REGIONS[i % 6][int(en)]
+	g.text_center_fit(p + Vector2(0,17),heading,w-30,23,tint(i))
+	for j in 2:
+		g.text_center_fit(p + Vector2(0,59+j*34), LETTERS[i][j+2*int(en)], w-30, 25 if wide else 21, Page.CREAM)
+	var tip := "Journal · Apprentice" if en else "등반 일지 · 조수의 흔적"
+	if wide: tip = "Select a page" if en else "기록을 선택하세요"
+	elif not g.touch.enabled: tip += "   N"
+	g.text_center_fit(p + Vector2(0,134),tip,w-30,16,Page.LILAC)
+
+func stairs(g,v):
+	var i := chapter(g)
+	if i < 0: return
+	var p := Vector2(266 if v.selected != 0 else 1014, 306)
+	draw_letter(g,p,i,v.time,false)
+	if not g.options84.skill_fx: return
+	var origin := p + Vector2(0,-78)
+	var progress := inverse_lerp(v.BASE,v.TOP,v.pos.y)
+	for j in 3:
+		var u := clampf(progress * 2 - [0.0,0.36,1.0][j],0,1)
+		if u <= 0 or u >= 1: continue
+		if j == 2: u = 1-u
+		for k in 9:
+			var a := clampf(u + (1 if j == 2 else -1) * k * 0.012,0,1)
+			var point := origin.lerp(v.pos - Vector2(0,44),a) + Vector2.UP * sin(a*PI)*94
+			Page.glint(g,point,10-k,Page.GOLD if j == 2 else tint(i))
+
+func row(i: int) -> Rect2:
+	return Rect2(74,100+i*47,360,43)
+
+func handle(g,event) -> bool:
+	var key := KEY_NONE
+	var p := Vector2(-1,-1)
+	if event is InputEventKey and event.pressed and not event.echo: key = event.keycode
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		p = g.make_input_local(event).position
+	var last := count_pages(g)-1
+	if not visible:
+		if key != KEY_N and not OPEN.has_point(p): return false
+		visible = true
+		index = maxi(0,last)
+		return true
+	if key in [KEY_N,KEY_ESCAPE] or g.JOURNAL_BACK.has_point(p): visible = false
+	elif key in [KEY_UP,KEY_LEFT]: index = maxi(0,index-1)
+	elif key in [KEY_DOWN,KEY_RIGHT]: index = maxi(0,mini(last,index+1))
+	for i in count_pages(g):
+		if row(i).has_point(p): index = i
+	return true
+
+func draw(g):
+	var en: bool = g.options84.english
+	var heading := ("Apprentice" if en else "조수의 흔적") + "   %d / %d" % [count_pages(g), LETTERS.size()]
+	if not visible:
+		g.cute_button(OPEN, heading + ("" if g.touch.enabled else "   N"))
+		return
+	g.MoonUI.heading(g,66,heading)
+	g.cute_button(g.JOURNAL_BACK,"Back · ESC" if en else "돌아가기 · ESC")
+	for i in LETTERS.size():
+		var found := i < count_pages(g)
+		var label := title(i,en) if found else ("F%d   ·   ?" if en else "%d층   ·   ?") % ((i+1)*30)
+		g.cute_panel(row(i),Page.INK,tint(i) if found and index == i else Color("504368"),10,1)
+		g.text_center_fit(row(i).get_center()+Vector2(0,7),label,330,19,tint(i) if found else Color("a295af"))
+	if count_pages(g) > 0:
+		draw_letter(g,Vector2(842,365),index,g.anim_time,true)
+	else:
+		g.text_center_fit(Vector2(842,365),"Clear floor 30 and take the sanctuary stairs." if en else "30층 돌파 후 성소의 계단에서 첫 단서를 찾으세요.",690,24,Page.CREAM)

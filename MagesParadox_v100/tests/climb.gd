@@ -137,6 +137,7 @@ func run():
 	foe.hp = 0
 	g.tick_contact(1)
 	assert(g.hp == hp - 12)
+	g.meta.apprentice_pages = 0
 	for n in [3, 30, 60, 90, 120, 150, 180, 210]:
 		g.endless_round = n
 		g.enter_endless_round()
@@ -174,6 +175,7 @@ func run():
 		g.interact83()
 		await check_sanctuary(g, 1)
 		assert(g.tower_floor() == n + 1)
+		assert(g.meta.apprentice_pages == int(n/30))
 	# A saved staircase from before the altar-first update has no choice yet.
 	g.restart(true)
 	g.endless_round = 30
@@ -212,6 +214,7 @@ func run():
 	await check_trigger_guidance(g)
 	await check_opening_pace(g)
 	await check_opening_story(g)
+	await check_letters(g)
 	print("PASS climb")
 	quit()
 
@@ -734,6 +737,7 @@ func check_sanctuary(g, index: int):
 	var v = c.vault
 	var floor_no: int = g.tower_floor()
 	var next: int = floor_no + int(g.exit_open)
+	var pages: int = g.meta.apprentice_pages
 	var offers: Array = c.offers.duplicate()
 	assert(c.in_vault and c.pending == 1 and not v.climbing and offers.size() == 3)
 	g.climb_save.resume_run(g)
@@ -755,6 +759,11 @@ func check_sanctuary(g, index: int):
 	g.climb_save.capture(g)
 	g.climb_save.resume_run(g)
 	assert(v.climbing and v.pos == at and v.selected == index)
+	if next == floor_no:
+		assert(g.apprentice.chapter(g) == -1 and g.meta.apprentice_pages == pages)
+	else:
+		assert(g.apprentice.chapter(g) == int(floor_no/30)-1)
+		assert(g.read_meta_snapshot(g.META_SAVE).apprentice_pages == maxi(pages,int(floor_no/30)))
 	g.queue_redraw()
 	await process_frame
 	await process_frame
@@ -2144,3 +2153,36 @@ func check_opening_story(g):
 		await process_frame
 		g.meta.lessons.clear()
 		g.meta.endless_journal.clear()
+
+func check_letters(g):
+	var book = g.apprentice
+	g.restart(true)
+	g.meta.apprentice_pages = 0
+	g.open_journal("title")
+	press_key(g, KEY_N)
+	assert(book.visible and book.count_pages(g) == 0)
+	g.queue_redraw()
+	await process_frame
+	await process_frame
+	press_key(g, KEY_ESCAPE)
+	assert(g.state == "journal" and not book.visible)
+	g.exit_open = true
+	for n in [30, 180, 210, 240, 270, 300, 330, 360, 390, 540]:
+		g.endless_round = n
+		book.remember(g)
+		assert(book.count_pages(g) == mini(12,int(n/30)))
+		assert(book.chapter(g) % 6 == (int(n/30)-1) % 6)
+		press_key(g, KEY_N)
+		press_key(g, KEY_DOWN)
+		assert(book.index == book.count_pages(g)-1)
+		g.options84.english = n >= 210
+		g.queue_redraw()
+		await process_frame
+		await process_frame
+		press_key(g, KEY_LEFT)
+		assert(book.index == maxi(0,book.count_pages(g)-2))
+		press_key(g, KEY_ESCAPE)
+	g.options84.english = false
+	press_key(g, KEY_B)
+	press_key(g, KEY_N)
+	assert(g.clone_stats.visible and not book.visible)

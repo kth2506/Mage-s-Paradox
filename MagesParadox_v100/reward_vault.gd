@@ -65,6 +65,10 @@ func climb(g, dt: float):
 		pos.y = clampf(pos.y + move.y * 240 * dt, TOP, BASE)
 	pos.x = lerpf(640, altar(selected).x, inverse_lerp(TOP, BASE, pos.y))
 	gait.advance(pos - old)
+	if pos.y < old.y and g.apprentice.chapter(g) >= 0:
+		for beat in [0.10, 0.28, 0.86]:
+			var step_y := lerpf(BASE, TOP, beat)
+			if old.y > step_y and pos.y <= step_y: g.sfx("tap")
 	if pos.y <= TOP: g.clone_growth.finish_stairs(g)
 
 func draw_stairs(g):
@@ -87,6 +91,7 @@ func draw_stairs(g):
 				g.title_menu.first_spell.lamp(g, Vector2(x + side * half, y))
 		if reveal > 0.8 and i % 3 == 1: Page.glint(g, Vector2(x, y + 7), 5 + sin(time * 5 + i), GOLD)
 	g.draw_texture_rect(g.GLOW_ART, Rect2(490, 85, 300, 190), false, Color("ffde9f"))
+	g.apprentice.stairs(g,self)
 	draw_mage(g, lerpf(0.16, 0.22, inverse_lerp(TOP, BASE, pos.y)))
 	g.cute_panel(Rect2(360, 573, 560, 94), Color("12102bf2"), GOLD, 18, 2)
 	var next: int = g.tower_floor() + int(g.exit_open)

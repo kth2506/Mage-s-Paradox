@@ -474,6 +474,7 @@ func claim(g, index: int):
 	offers.clear()
 	if in_vault:
 		vault.open_stairs(id)
+		g.apprentice.remember(g)
 	else:
 		g.state = "play"
 	if linked:
@@ -487,6 +488,7 @@ func claim(g, index: int):
 	g.climb_save.capture(g)
 
 func finish_stairs(g):
+	g.apprentice.remember(g) # Also covers stairs saved before the letters existed.
 	var reward: int = vault.reward
 	vault.reset()
 	if pending > 0:

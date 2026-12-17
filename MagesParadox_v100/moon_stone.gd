@@ -5,9 +5,7 @@ const Stars := preload("res://vault_ui.gd")
 const INK := Color("161333")
 const GOLD := Color("ffda8a")
 const BRONZE := Color("a46752")
-const PEARL := Color("fff7cc")
-const IRIS := Color("554982")
-const EDGE := Color("b7b2fc")
+const BASES := preload("res://art/reboot100/sanctuary-bases.png")
 
 static func diamond(d, p: Vector2, w: float, h: float, c: Color):
 	d.draw_colored_polygon(PackedVector2Array([p-Vector2(0,h),p+Vector2(w,0),p+Vector2(0,h),p-Vector2(w,0)]),c)
@@ -15,61 +13,36 @@ static func diamond(d, p: Vector2, w: float, h: float, c: Color):
 static func lantern(g, p: Vector2, tint: Color, small: bool, power: float, zone: int):
 	var d = g.draw_target
 	var s := 1 if small else 2
-	var clock: float = g.anim_time if g.options84.skill_fx else 0.0
-	var light := tint.lerp(PEARL,power*0.58)
 	var q := p.round() - Vector2(0,13*s)
 	d.draw_rect(Rect2(q+Vector2(-4,2)*s,Vector2(8,13)*s),INK)
 	d.draw_rect(Rect2(q+Vector2(-2,4)*s,Vector2(4,9)*s),BRONZE)
 	d.draw_rect(Rect2(q+Vector2(-1,4)*s,Vector2(1,8)*s),GOLD)
 	for y in [3,10]:
 		d.draw_rect(Rect2(q+Vector2(-6,y)*s,Vector2(12,2)*s),GOLD)
-	Region.crest(d,zone,q,s,clock,light)
+	# Reuse the right finial from the altar for each matching stair post.
+	var unit := 2 if small else 3
+	d.draw_texture_rect_region(BASES,Rect2(q-Vector2(7,8)*unit,Vector2(15,14)*unit),Rect2(zone*144+96,0,45,42))
 	if g.options84.glow:
 		var span := Vector2.ONE * s * (44+power*33)
 		d.draw_texture_rect(g.GLOW_ART,Rect2(q-span/2,span),false,Color(tint,0.34+power*0.32))
 
-static func altar(g,p: Vector2,tint: Color,hot: bool,time: float):
+static func altar(g,p: Vector2,hot: bool):
 	var zone := Region.hall(g)
-	var gem := p-Vector2(0,61)
-	var clock := time if g.options84.skill_fx else 0.0
-	var metal: Color = GOLD if hot else Region.LIGHT[zone]
-	g.draw_texture_rect(g.SOFT81,Rect2(p+Vector2(-94,5),Vector2(188,42)),false,Color("0a092be0"))
-	# The crest and frame follow the hall, while the gem keeps its skill color.
-	for side in [-1,1]:
-		if zone in [Region.LIBRARY,Region.PORT]:
-			g.draw_line(gem+Vector2(39*side,40),gem+Vector2(53*side,-32),INK,9)
-			g.draw_line(gem+Vector2(39*side,40),gem+Vector2(53*side,-32),metal,3)
-			Region.crest(g,zone,gem+Vector2(53*side,-21),1.55,clock,metal)
-		elif zone in [Region.CLOCK,Region.ECLIPSE]:
-			Region.crest(g,zone,gem+Vector2(48*side,0),2.2,clock,metal)
-		for j in (2 if zone in [Region.SEA,Region.DREAM] else 0):
-			var center := gem+Vector2(side*(9+j*5),0)
-			var start := -0.72 if side == 1 else PI-1.78
-			g.draw_arc(center,42+j*6,start,start+2.5,26,INK,6)
-			g.draw_arc(center,42+j*6,start,start+2.5,26,metal,2)
-			var tip := center+Vector2(side*0.75,-0.66)*(42+j*6)
-			diamond(g,tip,4,7,tint)
-		if hot:
-			var star := gem+Vector2(side*10,0)+Vector2(side*cos(clock*2),sin(clock*2))*43
-			Stars.glint(g,star,6,PEARL)
-	for i in 4:
-		var w: int = [61,51,36,48][i]
-		var q := p+Vector2(0,16-i*11)
-		g.draw_rect(Rect2(q-Vector2(w,0),Vector2(w*2,13)),INK)
-		g.draw_rect(Rect2(q+Vector2(3-w,1),Vector2(w*2-6,9)),Region.STONE[zone])
-		g.draw_rect(Rect2(q+Vector2(5-w,3),Vector2(w*2-10,3)),Color("342957"))
-		g.draw_rect(Rect2(q-Vector2(w,0),Vector2(w*2,2)),metal if i%2 else EDGE)
+	g.draw_rect(Rect2(p+Vector2(-69,18),Vector2(138,15)),Color("0e0c25aa"))
+	g.draw_texture_rect_region(BASES,Rect2(p-Vector2(72,78),Vector2(144,108)),Rect2(zone*144,0,144,108))
+	if hot:
 		for side in [-1,1]:
-			g.draw_rect(Rect2(q+Vector2(side*(w-8)-3,1),Vector2(6,9)),BRONZE)
-			g.draw_rect(Rect2(q+Vector2(side*(w-8)-1,1),Vector2(2,8)),GOLD)
-			diamond(g,q+Vector2(side*(w-15),5),3,4,tint)
-	diamond(g,p,17,20,INK)
-	diamond(g,p,14,17,metal)
-	diamond(g,p,11,14,IRIS)
-	diamond(g,p,7,11,tint)
-	Stars.glint(g,p,6,PEARL)
-	for side in [-1,1]:
-		lantern(g,p+Vector2(side*56,16),Region.LIGHT[zone],true,1 if hot else 0,zone)
+			var point := p+Vector2(side*71,0)
+			for j in 3:
+				g.draw_rect(Rect2(point+Vector2(j*side*4,-j*4),Vector2(4,4+j*8)),GOLD)
+
+static func panel(g,r: Rect2,fill: Color,edge: Color):
+	for shade in [INK,edge,fill]:
+		g.draw_rect(Rect2(r.position+Vector2(6,0),r.size-Vector2(12,0)),shade)
+		g.draw_rect(Rect2(r.position+Vector2(0,6),Vector2(6,r.size.y-12)),shade)
+		g.draw_rect(Rect2(r.position+Vector2(r.size.x-6,6),Vector2(6,r.size.y-12)),shade)
+		r = r.grow(-3)
+	g.draw_rect(Rect2(r.position+Vector2(3,0),Vector2(r.size.x-6,3)),Color(edge,0.2))
 
 # A tread follows the selected altar's vanishing line, including its carpet.
 static func band(d,p: Vector2,dx: float,half: float,h: float,c: Color):
@@ -102,10 +75,8 @@ static func bridge(g,v):
 		band(g,p,dx,runner,19,Color(carpet,reveal))
 		band(g,p,dx,runner-9,19,Color(carpet.darkened(0.36),reveal))
 		for side in [-1,1]:
-			for edge in [runner-5,w-8]:
-				band(g,p+Vector2(side*edge,0),dx,1.5,19,Color(GOLD,reveal))
+			band(g,p+Vector2(side*(runner-5),0),dx,2,19,Color(GOLD,reveal))
 			band(g,p+Vector2(side*(runner+12),0),dx,1,12,Color(INK,reveal*0.6))
-			diamond(g,p+Vector2(dx*0.5+side*(runner-14),9),3,4,Color(GOLD,reveal))
 		# Vertical risers give the diagonal flights a visible lip and shadow.
 		var lip := p+Vector2(dx,12)
 		g.draw_rect(Rect2(lip-Vector2(w,0),Vector2(w*2,7)),Color(INK,reveal))
@@ -114,8 +85,9 @@ static func bridge(g,v):
 		for side in [-1,1]:
 			g.draw_rect(Rect2(lip+Vector2(side*(runner-5)-1,0),Vector2(3,6)),Color(BRONZE,reveal))
 		var center := p+Vector2(dx*0.5,8)
-		diamond(g,center,9,6,Color(GOLD,reveal))
-		diamond(g,center,6,4,Color(INK,reveal))
+		if i%3 == 0:
+			g.draw_rect(Rect2(center-Vector2(9,2),Vector2(18,4)),Color(GOLD,reveal))
+			g.draw_rect(Rect2(center-Vector2(3,6),Vector2(6,12)),Color(GOLD,reveal))
 		if lit > 0.0: Stars.glint(g,center,3+lit*6,Color(tint,reveal))
 		if i%3 == 0 and reveal > 0.55:
 			for side in [-1,1]:

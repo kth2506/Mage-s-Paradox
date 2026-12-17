@@ -77,7 +77,7 @@ func draw_stairs(g):
 	if g.options84.glow: g.draw_texture_rect(g.GLOW_ART, Rect2(490, 85, 300, 190), false, Color(Region.LIGHT[Region.hall(g)],0.5))
 	g.apprentice.stairs(g,self)
 	draw_mage(g, lerpf(0.16, 0.22, inverse_lerp(TOP, BASE, pos.y)))
-	g.cute_panel(Rect2(360, 573, 560, 94), Color("12102bf2"), GOLD, 18, 2)
+	Stone.panel(g,Rect2(360, 573, 560, 94), Color("12102bf2"), GOLD)
 	var next: int = g.tower_floor() + int(g.exit_open)
 	var label := ("To floor %d" if en else "%d층으로") % next
 	if g.clone_growth.pending > 0:
@@ -104,10 +104,10 @@ func draw_mage(g, scale: float):
 	g.skins.walk(g, gait, feet, scale, true)
 
 func draw_altar(g, p: Vector2, tint: Color, id: int):
-	Stone.altar(g,p,tint,p == altar(selected),time)
+	Stone.altar(g,p,p == altar(selected))
 	if lift > 0: return
-	var gem := p - Vector2(0, 61 + sin(time * 3 + id) * 4)
-	g.MoonUI.medallion(g, gem, 32, tint, true)
+	var gem := p - Vector2(0, 72 + snappedf(sin(time * 3 + id) * 4, 3))
+	Stone.panel(g,Rect2(gem-Vector2(30,30),Vector2(60,60)),Color("17132f"),tint)
 	g.draw_texture_rect_region(g.UPGRADE_PIXEL_ICONS, Rect2(gem - Vector2.ONE * 25, Vector2.ONE * 50), g.icon_cell(g.clone_growth.icon(g, id)))
 
 func reset():
@@ -273,7 +273,7 @@ func draw(g):
 		return
 	var c = g.clone_growth
 	var en: bool = g.options84.english
-	g.cute_panel(Rect2(85, 54, 363, 100), Color("14112dee"), Color("ae8e72"), 18, 2)
+	Stone.panel(g,Rect2(85, 54, 363, 100), Color("14112dee"), Color("ae8e72"))
 	var place: String = g.apprentice.REGIONS[zone][int(en)]
 	var caption := (("F%d · " if en else "%d층 · ") % g.tower_floor()) + place
 	if shortcut:
@@ -285,13 +285,13 @@ func draw(g):
 	if g.touch.enabled: tip = "Tap twice to learn" if en else "제단을 두 번 눌러 강화"
 	g.text_center_fit(Vector2(267, 132), tip, 332, 17, Color("e1dafa"))
 	if shortcut:
-		g.cute_panel(MAGIC, Color("14112dee"), Color("ae8e72"), 18, 2)
+		Stone.panel(g,MAGIC, Color("14112dee"), Color("ae8e72"))
 		for side in [-1, 1]: g.button_arrow(Vector2(1011 + 152 * side, 98), GOLD, side < 0)
 		g.text_center_fit(Vector2(1011, 83), "Ultimate · Tab" if en else "궁극기 변경 · Tab", 232, 16, GOLD)
 		var name: String = g.ULT_NAMES[g.chest_ult] if g.chest_ult >= 0 else ("My build" if en else "내 편성")
 		g.text_center_fit(Vector2(1011, 119), name, 241, 22, Color.WHITE)
 		if g.chest_ult >= 0:
-			g.cute_panel(STYLE, Color("14112dee"), Color("8367a8"), 13, 1)
+			Stone.panel(g,STYLE, Color("14112dee"), Color("8367a8"))
 			for j in g.spells.size(): g.draw_skill_icon(Vector2(860 + j * 41, 167), g.spells[j].element, g.spells[j].shape, 30)
 			g.text_center_fit(Vector2(1095, 173), "Q · Change form" if en else "Q · 주문 형태 변경", 180, 16, GOLD)
 	if lift == 0:
@@ -303,11 +303,11 @@ func draw(g):
 			if c.evolution(choice).is_empty(): caption_link += "  3/4"
 			else: caption_link += "  4/4"
 			var center_x := 640 if shortcut else 1011
-			g.cute_panel(Rect2(center_x - 179, 54, 358, 100), Color("14112dee"), GOLD, 18, 2)
+			Stone.panel(g,Rect2(center_x - 179, 54, 358, 100), Color("14112dee"), GOLD)
 			g.text_center_fit(Vector2(center_x, 96), caption_link, 336, 22, GOLD)
 			g.text_center_fit(Vector2(center_x, 130), link[5 if en else 4], 336, 16, Color.WHITE)
 		var tint: Color = c.Preview.palette(c, choice)
-		g.cute_panel(Rect2(256, 562, 768, 151), Color("17132ff2"), tint, 20, 2)
+		Stone.panel(g,Rect2(256, 562, 768, 151), Color("17132ff2"), tint)
 		c.Preview.draw(g, Vector2(430, 637), choice, true)
 		var lines: Array = c.lines(g, choice, en)
 		var pair: Array = c.recipe(choice)
@@ -330,23 +330,17 @@ func draw(g):
 		if committed and not hot and lift > 0: continue
 		var title: String = c.name_for(g, id)
 		if not c.ranks.has(id) and not c.evolution(id).is_empty(): title = ("Evolve · " if en else "진화 · ") + title
-		g.cute_panel(Rect2(p.x - 141, 225, 282, 40), Color("191633"), GOLD if hot else color, 14, 2)
+		Stone.panel(g,Rect2(p.x - 141, 225, 282, 40), Color("191633"), GOLD if hot else color)
 		if c.advances_link(id): title = ("Link · " if en else "연계 · ") + c.name_for(g, id)
 		var goal_item: bool = g.clone_stats.needed(g,id)
 		if goal_item: title = ("Goal · " if en else "목표 · ") + title
 		g.text_center_fit(Vector2(p.x + 10, 252), title, 222, 18 if goal_item else 20, GOLD if hot or goal_item else color)
 		if not g.touch.enabled: Page.key(g, Vector2(p.x - 117, 245), str(i + 1), hot)
-		g.draw_texture_rect(g.GLOW_ART, Rect2(p - Vector2(112, 125), Vector2(224, 211)), false, Color(color, 0.74 if hot else 0.26))
-		if hot:
-			g.draw_set_transform(p + Vector2(0, 21), 0, Vector2(1, 0.29))
-			for radius in [63, 71]: g.draw_arc(Vector2.ZERO, radius, 0, TAU, 44, GOLD, 2.5, true)
-			g.draw_set_transform(Vector2.ZERO)
-			for side in [-1, 1]:
-				Page.glint(g, p + Vector2(side * 55, -4 + sin(time * 4) * 6), 6, GOLD)
-				Page.glint(g, p + Vector2(side * 65, 13), 3, color)
+		if hot and g.options84.glow:
+			g.draw_texture_rect(g.GLOW_ART, Rect2(p - Vector2(100,155),Vector2(200,180)),false,Color(color,0.33))
 		draw_altar(g, p, color, id)
 		if amount > 0:
-			var icon: = p - Vector2(0, 61 + 24 * amount)
+			var icon: = p - Vector2(0, 72 + 13 * amount)
 			icon = icon.lerp(pos - Vector2(0, 49), smoothstep(0.2, 0.56, lift))
 			g.draw_circle(icon, 26, Color("201929"))
 			g.draw_arc(icon, 26, 0, TAU, 36, color, 2, true)

@@ -780,6 +780,15 @@ func _ready():
 		voice.stream = twin.sound(cue == "twin", cue == "star_lane") if cue in ["primed", "twin", "star_lane"] else pop.sound(cue)
 		add_child(voice)
 		audio_tracks[cue] = voice
+	for row in clone_growth.EVOLUTIONS + clone_growth.LINKS:
+		var name_key: String = row[3]
+		var sample = load("res://audio/evolution/%s.wav" % name_key.to_snake_case())
+		var prefixes := ["ascend_"] if row in clone_growth.LINKS else ["echo_", "learn_"]
+		for prefix in prefixes:
+			var player_audio := AudioStreamPlayer.new()
+			player_audio.stream = sample
+			add_child(player_audio)
+			audio_tracks[prefix + name_key] = player_audio
 	for cue in ["evolve", "coronation", "fusion"]:
 		var music_box: = AudioStreamPlayer.new()
 		music_box.stream = evolution_reward.melody(cue == "coronation", cue == "fusion")
@@ -7223,6 +7232,9 @@ func play_cast_sound():
 			break
 
 func cue_gain(key: String) -> float:
+	if key.begins_with("echo_"): return -17.0
+	if key.begins_with("learn_"): return -11.0
+	if key.begins_with("ascend_"): return -10.0
 	if key in MOB_SOUNDS: return -20.0 if key == "mob_slam" else -21.0
 	if key == "swap_ready": return -21.0
 	if key == "graze": return -18.0
@@ -7237,7 +7249,7 @@ func cue_gain(key: String) -> float:
 	return -8.0
 
 func repeating_cue(key: String) -> bool:
-	return key in SPELL_SOUNDS or key in MOB_SOUNDS or key in ["strike", "critical", "coin", "sweep"]
+	return key.begins_with("echo_") or key in SPELL_SOUNDS or key in MOB_SOUNDS or key in ["strike", "critical", "coin", "sweep"]
 
 func cue_muted(key: String) -> bool:
 	return options84.sfx == 0 or (repeating_cue(key) and options84.repeat_sfx == 0)
@@ -7274,7 +7286,11 @@ func sfx(key: String, pitch: float = 1.0) -> bool:
 	if now < int(audio_next.get(key, 0)): return false
 	if repeating_cue(key) and now < int(audio_next.get("quiet_until", 0)): return false
 	var gap: = 130 if key == "tap" else 220
-	if key in MOB_SOUNDS:
+	if key.begins_with("echo_"):
+		if now < int(audio_next.get("echo_group", 0)): return false
+		audio_next.echo_group = now + 480
+		gap = 930
+	elif key in MOB_SOUNDS:
 		if now < int(audio_next.get("mob_group", 0)): return false
 		audio_next.mob_group = now + 335
 		gap = 440
@@ -10307,7 +10323,7 @@ func setting_rows84() -> Array:
 	match settings_tab84:
 		0: return [["mode", "화면 모드", "창모드 / 독점 전체화면 / 테두리 없는 전체화면"], ["resolution", "창모드 해상도", "화면 크기에 맞게 자동 축소될 수 있습니다"], ["english", "언어 / Language", "한국어 · English"]]
 		1: return [["particles", "전투 입자 수", "명중 및 궁극기 입자 밀도"], ["fog", "환경 안개", "던전 내부의 부드러운 안개"], ["glow", "추가 발광 / 섬광", "명중 화면 섬광과 상호작용 오브젝트 발광"], ["spell_opacity", "내 스킬 이펙트", "0%면 내 주문과 궁극기가 숨겨져요. 적 공격은 그대로 보여요."]]
-		2: return [["master", "전체 볼륨", "전체 사운드 크기"], ["music", "배경음악", "던전 배경음악"], ["sfx", "효과음", "모든 효과음"], ["repeat_sfx", "반복 효과음", "일반 공격 · 명중 · 동전"]]
+		2: return [["master", "전체 볼륨", "전체 사운드 크기"], ["music", "배경음악", "던전 배경음악"], ["sfx", "효과음", "모든 효과음"], ["repeat_sfx", "반복 효과음", "일반 공격 · 명중 · 동전 · 분신 진화 발동"]]
 		_: return [["numbers", "피해 숫자 표시", "전투 중 피해 및 획득 숫자"], ["hitstop", "히트스톱", "교대 적중과 궁극기 등의 순간 감속"], ["hints", "전투 단서", "전투 중 조작과 위험 표시"], ["tutorial", "첫 등반 안내", "3·6·9층 봉인을 풀 때까지 분신 사용법 안내"], ["shake", "화면 흔들림", "교대 적중과 궁극기 등의 화면 흔들림"]]
 
 func setting_value84(key84: String) -> String:

@@ -22,6 +22,8 @@ var explosions: = []
 var ripples: = []
 var ranks: = {}
 var activations := {}
+var pending_sound := ""
+var sound_left := 0.0
 var cues := {}
 var offers: = []
 var spent: = false
@@ -61,6 +63,8 @@ func reset():
 
 func clear_room():
 	styles.clear()
+	twin_announced = false
+	pending_sound = ""
 	rune.flash = 0
 	cues.clear()
 	stone = Vector2.INF
@@ -212,10 +216,14 @@ func signal_evolution(g, id: int, point: Vector2, suffix := ""):
 	var pair := recipe(id)
 	var key: int = pair[0]
 	activations[key] = activations.get(key, 0) + 1
-	if not g.options84.skill_fx: return
 	if key == TRAIL:
 		if twin_announced: return
 		twin_announced = true
+	# Swap sounds briefly reserve the mix. Give later activations in a combo priority.
+	if not g.seal_locked and not g.cue_muted("echo_" + pair[3]):
+		pending_sound = "echo_" + pair[3]
+		sound_left = 0.34
+	if not g.options84.skill_fx: return
 	if cues.has(key):
 		cues[key].hits += 1
 		return
@@ -279,7 +287,6 @@ func signal_link(g, owner: int, point: Vector2):
 	activations[key] = activations.get(key, 0) + 1
 	if not g.options84.skill_fx: return
 	cues[key] = {"point": point, "age": 0.0, "hits": 1, "suffix": "", "link": link}
-	g.sfx("fusion")
 
 func deal(g):
 	offers.clear()
@@ -435,22 +442,31 @@ func handle(g, event):
 func claim(g, index: int):
 	if index < 0 or index >= offers.size() or vault.climbing: return
 	var id: int = offers[index]
+	var learned := not rune.choosing and not ranks.has(id) and not evolution(id).is_empty()
+	var linked := learned and advances_link(id)
+	var before := attire.current(self) if linked else ""
 	if rune.choosing:
 		rune.equip(id)
 		g.announce83(("Equipped · " if g.options84.english else "교대 룬 장착 · ") + rune.NAMES[id][int(g.options84.english)])
 	else:
 		acquire(g, id)
-		if not in_vault and active(id):
+		if not in_vault and learned:
 			var pair := recipe(id)
 			g.announce83(("Evolved · " if g.options84.english else "진화 완료 · ") + pair[3 if g.options84.english else 2])
-			g.sfx("evolve")
 	pending -= 1
 	offers.clear()
 	if in_vault:
 		vault.open_stairs(id)
 	else:
 		g.state = "play"
-	g.sfx("rise")
+	if linked:
+		var link := link_for(id)
+		g.sfx("ascend_" + link[3])
+		if in_vault and g.options84.skill_fx: vault.ceremony.begin(link, before)
+	elif learned:
+		g.sfx("learn_" + recipe(id)[3])
+	else:
+		g.sfx("rise")
 	g.climb_save.capture(g)
 
 func finish_stairs(g):
@@ -562,6 +578,10 @@ func draw_gift(g):
 	d.draw_texture_rect_region(g.UPGRADE_PIXEL_ICONS, Rect2(p - Vector2.ONE * 19, Vector2.ONE * 38), g.icon_cell(icon(g, gift)), Color(Color.WHITE, fade))
 
 func tick(g, dt: float):
+	if not pending_sound.is_empty():
+		sound_left -= dt
+		if sound_left <= 0 or g.seal_locked or g.cue_muted(pending_sound) or g.sfx(pending_sound):
+			pending_sound = ""
 	styles.tick(g, dt)
 	rune.flash = maxf(0, rune.flash - dt)
 	if not cues.is_empty():

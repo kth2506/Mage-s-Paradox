@@ -194,6 +194,7 @@ func run():
 	await check_evolution_links(g)
 	check_evolution_attire(g)
 	check_evolution_fx(g)
+	await check_link_ceremony(g)
 	await check_runes(g)
 	await check_sequences(g)
 	await check_summits(g)
@@ -1703,4 +1704,79 @@ func check_evolution_fx(g):
 	fx.begin_pass(g)
 	assert(fx.form.is_empty())
 	g.options84 = options
+	g.restart(true)
+
+func check_link_ceremony(g):
+	var c = g.clone_growth
+	var v = c.vault
+	var options: Dictionary = g.options84.duplicate()
+	g.restart(true)
+	g.state = "play"
+	g.options84.skill_fx = false
+	g.options84.sfx = 100
+	g.options84.repeat_sfx = 100
+	var sounds := []
+	for pair in c.EVOLUTIONS:
+		var key: String = "echo_" + pair[3]
+		var sample = g.audio_tracks[key].stream
+		assert(sample is AudioStreamWAV and sample.get_length() > 0.75)
+		assert(not sounds.has(sample) and g.audio_tracks["learn_" + pair[3]].stream == sample)
+		sounds.append(sample)
+		g.audio_next.clear()
+		c.signal_evolution(g, pair[0], g.player)
+		assert(c.pending_sound == key)
+		g.audio_next.quiet_until = Time.get_ticks_msec() + 500
+		c.tick(g, 0.02)
+		assert(not g.audio_next.has(key))
+		g.audio_next.erase("quiet_until")
+		c.tick(g, 0.02)
+		assert(g.audio_next.has(key) and c.pending_sound.is_empty())
+		assert(not g.sfx(key))
+		g.audio_tracks[key].stop()
+	g.options84.repeat_sfx = 0
+	assert(g.cue_muted("echo_Backdraft") and not g.cue_muted("learn_Backdraft"))
+	g.options84.skill_fx = true
+	for i in 5:
+		g.restart(true)
+		g.endless_round = 60
+		g.enter_endless_round()
+		var row: Array = c.LINKS[i%4]
+		var key: String = "ascend_" + row[3]
+		if i == 4: g.options84.skill_fx = false
+		c.acquire(g, row[0])
+		c.acquire(g, c.recipe(row[0])[1])
+		c.acquire(g, row[1])
+		c.milestone(g,60)
+		v.pos = v.altar(0) + Vector2(0,92)
+		g.audio_next.clear()
+		press_key(g, KEY_1)
+		for step in 15: v.tick(g,0.05)
+		assert(v.climbing and c.active(row[1]) and g.audio_next.has(key))
+		assert(g.audio_tracks[key].stream.get_length() >= v.ceremony.LENGTH)
+		if i == 4:
+			assert(not v.ceremony.active())
+			break
+		assert(v.ceremony.active() and v.ceremony.link == row)
+		assert(v.ceremony.before == c.recipe(row[0])[3])
+		for step in 19: v.tick(g,0.05)
+		g.queue_redraw()
+		await process_frame
+		await process_frame
+		match i:
+			0: tap(g, KEY_SPACE)
+			1: click_box(g, Rect2(0,0,1280,720))
+			2:
+				var touch := InputEventScreenTouch.new()
+				touch.pressed = true
+				v.touch(g,touch,Vector2(640,420))
+			3:
+				for step in 28: v.tick(g,0.05)
+		assert(not v.ceremony.active() and v.climbing and c.pending == 0)
+		g.climb_save.resume_run(g)
+		assert(not v.ceremony.active() and v.climbing and c.active(row[1]))
+		g.audio_tracks[key].stop()
+	g.options84.sfx = 0
+	assert(g.cue_muted("ascend_Rift Reflux"))
+	g.options84 = options
+	g.audio_next.clear()
 	g.restart(true)

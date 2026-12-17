@@ -26,6 +26,7 @@ const STYLE := Rect2(827, 145, 368, 44)
 var climbing := false
 var shortcut := false
 var reward := -1
+var ceremony := preload("res://link_ceremony.gd").new()
 
 func open_stairs(id: int):
 	climbing = true
@@ -123,6 +124,7 @@ func draw_altar(g, p: Vector2, tint: Color, id: int):
 	g.draw_texture_rect_region(g.UPGRADE_PIXEL_ICONS, Rect2(gem - Vector2.ONE * 25, Vector2.ONE * 50), g.icon_cell(g.clone_growth.icon(g, id)))
 
 func reset():
+	ceremony.clear()
 	shortcut = false
 	reward = -1
 	climbing = false
@@ -151,6 +153,9 @@ func walk_to(i: int):
 	target = altar(i) + Vector2(0, 94)
 
 func touch(g, event, p: Vector2):
+	if ceremony.active():
+		if event is InputEventScreenTouch and event.pressed: skip_ceremony(g)
+		return
 	if committed: return
 	if event is InputEventScreenTouch and event.pressed:
 		if finger >= 0: return
@@ -183,7 +188,18 @@ func touch(g, event, p: Vector2):
 				return
 		target = p.clamp(Vector2(151, 423), Vector2(1129, 561))
 
+func skip_ceremony(g):
+	g.audio_tracks["ascend_" + ceremony.link[3]].stop()
+	ceremony.clear()
+	time = 0
+
 func handle(g, event):
+	if ceremony.active():
+		if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_SPACE, KEY_ENTER]:
+			skip_ceremony(g)
+		elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			skip_ceremony(g)
+		return
 	if shortcut and not climbing and not committed:
 		if event is InputEventKey and event.pressed and not event.echo:
 			if event.keycode == KEY_TAB:
@@ -221,6 +237,11 @@ func handle(g, event):
 func tick(g, dt: float):
 	escort.tick(pos.x, 640, dt)
 	time += dt
+	if ceremony.active():
+		if time >= ceremony.LENGTH or not g.options84.skill_fx:
+			ceremony.clear()
+			time = 0
+		return
 	if climbing:
 		climb(g, dt)
 		return
@@ -260,6 +281,9 @@ func draw(g):
 	for i in 26:
 		var t := fposmod(time * 0.19 + i * 0.37, 1.0)
 		Page.glint(g, Vector2(120 + posmod(i * 213, 1040), 520 - t * 310), 2 + sin(t * PI) * 2, Color(GOLD, sin(t * PI)))
+	if ceremony.active():
+		ceremony.draw(g, time)
+		return
 	if climbing:
 		draw_stairs(g)
 		return

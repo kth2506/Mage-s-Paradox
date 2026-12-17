@@ -75,7 +75,17 @@ func run():
 			for i in route: press_key(g, KEY_TAB)
 			press_key(g, KEY_Q)
 			assert(g.chest_focus >= 0)
-			await check_sanctuary(g, 0)
+			if route == 5:
+				var old_save: Dictionary = g.climb_save.unpack(g)
+				old_save.clone_growth.cleared_floor = 149
+				old_save.clone_growth.pending = 1
+				g.meta.checkpoint = Marshalls.raw_to_base64(var_to_bytes(old_save))
+				g.climb_save.resume_run(g)
+			for pick in route:
+				assert(g.clone_growth.pending == route - pick)
+				await check_sanctuary(g, 0)
+				assert(g.clone_growth.ranks.size() == pick + 1)
+				assert(g.meta.shards == price)
 		assert(g.chest_ult == g.ACTIVE_ULTIMATES[route])
 		assert(g.tower_floor() == maxi(1, route * 30))
 		assert(g.difficulty_round() > previous)
@@ -93,14 +103,22 @@ func run():
 			g.update_room_spawns(0.03)
 			assert(g.tower_floor() == route * 30 and g.boss_spawned and g.enemies.back().boss)
 			assert(scout.title == g.crown.title() and scout.art != null)
-		if route == 2:
+		if route == 1:
+			g.climb_save.capture(g)
+			var old_boss: Dictionary = g.climb_save.unpack(g)
+			old_boss.clone_growth.cleared_floor = 29
+			g.meta.checkpoint = Marshalls.raw_to_base64(var_to_bytes(old_boss))
+			g.climb_save.resume_run(g)
+			assert(not g.portal_guide.vault(g) and g.clone_growth.pending == 0)
+			g.state = "play"
+		if route in [1,2,5]:
 			g.enemies.clear()
 			g.boss_spawned = false
 			g.open_exit(g.player)
-			g.player = g.exit_position
-			g.enter_exit()
-			await check_sanctuary(g, 2)
-			assert(g.tower_floor() == 61 and g.clone_growth.ranks.size() == 2)
+			assert(not g.portal_guide.vault(g))
+			await walk_stairs(g)
+			assert(g.tower_floor() == route * 30 + 1 and g.clone_growth.ranks.size() == route)
+			assert(g.meta.apprentice_pages >= route)
 		assert(g.meta.shards == price)
 		g.state = "dead"
 		g.retry_result()
@@ -112,6 +130,7 @@ func run():
 			assert(g.tower_floor() == route * 30 and g.meta.shards == 0)
 		assert(first.route == route)
 		if route > 0:
+			assert(g.clone_growth.pending == route)
 			assert(g.state == "clone_growth" and g.chest_ult == g.ACTIVE_ULTIMATES[route])
 		else: assert(g.state == "play" and g.chest_ult == g.ACTIVE_ULTIMATES[0])
 	await check_entry_cost(g)
@@ -159,8 +178,12 @@ func run():
 			assert(c.offers == [c.TRAIL, c.COLLAPSE, c.FREEZE])
 			press_key(g, KEY_2)
 			assert(g.state == "play" and c.ranks.has(c.COLLAPSE) and not c.stone.is_finite())
-			g.player = g.exit_position
+			g.player = g.exit_position + Vector2.DOWN * 48
 			g.interact83()
+			assert(g.tower_floor() == 3 and g.portal_guide.walking)
+			for i in 25:
+				g.step(0.02)
+				if g.tower_floor() != 3: break
 			assert(g.state == "play" and g.tower_floor() == 4 and c.pending == 0)
 			g.restart(true)
 			g.endless_round = 3
@@ -170,9 +193,8 @@ func run():
 			g.interact83()
 			assert(g.state == "play" and g.tower_floor() == 4 and c.ranks.is_empty() and not c.stone.is_finite())
 			continue
-		g.exit_position = g.player
-		g.exit_open = true
-		g.interact83()
+		g.open_exit(g.player)
+		await walk_stairs(g)
 		await check_sanctuary(g, 1)
 		assert(g.tower_floor() == n + 1)
 		assert(g.meta.apprentice_pages == int(n/30))
@@ -732,6 +754,21 @@ func check_lessons(g):
 		g.save_meta()
 		g.load_meta()
 
+func walk_stairs(g):
+	var floor_no: int = g.tower_floor()
+	g.player = g.exit_position + Vector2.DOWN * 42
+	g.queue_redraw()
+	await process_frame
+	await process_frame
+	g.step(0.02)
+	assert(g.state == "play" and g.tower_floor() == floor_no)
+	Input.action_press("ui_up")
+	for i in 25:
+		g.step(0.02)
+		if g.state != "play" or g.tower_floor() != floor_no: break
+	Input.action_release("ui_up")
+	assert(g.state == "clone_growth" or g.tower_floor() == floor_no + 1)
+
 func check_sanctuary(g, index: int):
 	var c = g.clone_growth
 	var v = c.vault
@@ -739,7 +776,8 @@ func check_sanctuary(g, index: int):
 	var next: int = floor_no + int(g.exit_open)
 	var pages: int = g.meta.apprentice_pages
 	var offers: Array = c.offers.duplicate()
-	assert(c.in_vault and c.pending == 1 and not v.climbing and offers.size() == 3)
+	var remaining: int = c.pending - 1
+	assert(c.in_vault and remaining >= 0 and not v.climbing and offers.size() == 3)
 	g.climb_save.resume_run(g)
 	assert(g.state == "clone_growth" and offers == c.offers)
 	g.queue_redraw()
@@ -747,7 +785,8 @@ func check_sanctuary(g, index: int):
 	await process_frame
 	press_key(g, [KEY_1, KEY_2, KEY_3][index])
 	for i in 42: v.tick(g, 0.05)
-	assert(v.climbing and g.state == "clone_growth" and c.pending == 0)
+	if v.ceremony.active(): press_key(g, KEY_SPACE)
+	assert(v.climbing and g.state == "clone_growth" and c.pending == remaining)
 	var rank: int = c.ranks[offers[index]]
 	press_key(g, KEY_3)
 	assert(g.tower_floor() == floor_no and v.pos.y == v.BASE)
@@ -778,7 +817,11 @@ func check_sanctuary(g, index: int):
 		v.tick(g, 0.05)
 		if not v.climbing: break
 	Input.action_release("ui_up")
-	assert(g.tower_floor() == next and g.state == "play" and not c.in_vault and not v.climbing)
+	assert(g.tower_floor() == next and not v.climbing and c.pending == remaining)
+	if remaining:
+		assert(g.state == "clone_growth" and c.in_vault and v.shortcut and c.offers.size() == 3)
+	else:
+		assert(g.state == "play" and not c.in_vault)
 	assert(c.ranks[offers[index]] == rank)
 
 func check_entry_cost(g):

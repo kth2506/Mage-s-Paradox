@@ -96,7 +96,9 @@ func draw_stairs(g):
 	g.cute_panel(Rect2(360, 573, 560, 94), Color("12102bf2"), GOLD, 18, 2)
 	var next: int = g.tower_floor() + int(g.exit_open)
 	var label := ("To floor %d" if en else "%d층으로") % next
-	if g.clone_growth.pending > 0: label = "Next altar" if en else "다음 제단으로"
+	if g.clone_growth.pending > 0:
+		var next_reward: int = next - (g.clone_growth.pending - 1) * g.TOWER_SPAN
+		label = ("F%d sanctuary" if en else "%d층 성소로") % next_reward
 	var growth = g.clone_growth
 	var result: String = growth.name_for(g, reward)
 	var pair: Array = growth.evolution(reward)
@@ -296,6 +298,10 @@ func draw(g):
 	var en: bool = g.options84.english
 	g.cute_panel(Rect2(85, 54, 363, 100), Color("14112dee"), Color("ae8e72"), 18, 2)
 	var caption := ("F%d · Sanctuary" if en else "%d층 · 분신 성소") % g.tower_floor()
+	if shortcut:
+		var total: int = g.start_region()
+		var number: int = total - c.pending + 1
+		caption = ("F%d · %d/%d → F%d" if en else "%d층 보상 · %d/%d → %d층") % [number * g.TOWER_SPAN, number, total, g.tower_floor()]
 	g.text_center_fit(Vector2(267, 96), caption, 332, 26, GOLD)
 	var tip := "Move · Space to learn" if en else "이동 후 Space 또는 제단 클릭"
 	if g.touch.enabled: tip = "Tap twice to learn" if en else "제단을 두 번 눌러 강화"

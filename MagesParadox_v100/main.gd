@@ -1181,6 +1181,7 @@ func enter_room(continue_from_player: bool = false):
 	shield_hp = 4.0 * rank46(16) + bonus(19)
 	room_clear = false
 	exit_open = false
+	portal_guide.walking = false
 	room_spawns = 0
 	boss_spawned = false
 	spawn_clock = 0.0
@@ -1247,6 +1248,9 @@ func portal_floor(origin: Vector2) -> Vector2:
 		for i in (1 if radius == 0 else 16):
 			var point: Vector2 = base + Vector2.from_angle(TAU * i / 16) * radius
 			if not on_floor(point, 13): continue
+			if portal_guide.stairs(self):
+				if not on_floor(point + Vector2.DOWN * 25, 13) or not on_floor(point + Vector2.DOWN * 52, 13): continue
+				if point.distance_to(player) < 105: continue
 			var free: = true
 			for place in places:
 				if point.distance_squared_to(place[0]) < 132 * 132:
@@ -1294,7 +1298,7 @@ func open_exit(position: Vector2):
 	else:
 		if endless_mode and replay_id < 0 and (cleared in [3, 9] or cleared % TOWER_SPAN == 15) and clone_growth.cleared_floor < cleared:
 			clone_growth.drop_stone(self, position)
-		else: announce83("포탈 개방")
+		else: announce83(("Stairs open" if options84.english else "계단 개방") if portal_guide.stairs(self) else "포탈 개방")
 
 func enter_exit(climbed := false):
 	if not exit_open or player.distance_to(exit_position) > EXIT_REACH: return
@@ -1302,6 +1306,8 @@ func enter_exit(climbed := false):
 		clone_growth.milestone(self, tower_floor())
 		climb_save.capture(self)
 		return
+	if not climbed and portal_guide.stairs(self): apprentice.remember(self)
+	portal_guide.walking = false
 	exit_open = false
 	room_clear = true
 	gems.clear()
@@ -2213,7 +2219,7 @@ func step(dt, combat_seconds: float = -1.0):
 	status_slow = maxf(0.0, status_slow - dt)
 	status_burn = maxf(0.0, status_burn - dt)
 	status_poison = maxf(0.0, status_poison - dt)
-	var dir: = swap_path.movement(self, move_input(), dt)
+	var dir: = portal_guide.direction(self, swap_path.movement(self, move_input(), dt))
 	moving = dir.length_squared() > 0.0
 	first_climb.tick(self, dt)
 	if dir.x != 0.0: facing_left = dir.x < 0.0
@@ -2230,6 +2236,9 @@ func step(dt, combat_seconds: float = -1.0):
 	player = move_actor(player, dir * walk_speed() * dt, 13.0)
 	if swap_path.directing: swap_path.follow_movement(player - before_step)
 	gait.advance(player - before_step)
+	if portal_guide.arrived(self, before_step):
+		enter_exit()
+		return
 	if gait.frame != MageStride.IDLE and trail_clock <= 0.0:
 		afterimages.append({"p": player, "life": 0.32, "frame": gait.frame, "row": gait.row, "flip": gait.flipped()})
 		if afterimages.size() > 8: afterimages.pop_front()
@@ -5745,7 +5754,7 @@ func draw_dungeon_world():
 	if past_mage.remaining > 0:
 		layers.append({"y": past_mage.point.y, "kind": "past_mage"})
 	if exit_open:
-		layers.append({"y": exit_position.y, "kind": "exit"})
+		layers.append({"y": -INF if portal_guide.stairs(self) else exit_position.y, "kind": "exit"})
 	layers.append({"y": mage_draw_order(player, boss_body, front_player), "kind": "player"})
 
 	var lesson: bool = cues.teaching(self)
@@ -5787,9 +5796,12 @@ func draw_dungeon_world():
 			if not raise_mages: draw_player_body()
 		elif item.kind == "exit":
 			upright98(exit_position, 0, boss_release.portal_scale(self))
-			feedback.portal(self)
-			props.prop(self, "Portal", exit_position, at_portal())
-			portal_guide.arch(self)
+			if portal_guide.stairs(self):
+				portal_guide.draw_steps(self)
+			else:
+				feedback.portal(self)
+				props.prop(self, "Portal", exit_position, at_portal())
+				portal_guide.arch(self)
 			transform83(Vector2.ZERO)
 		elif item.kind == "past_mage":
 			past_mage.draw(self)
@@ -6321,7 +6333,7 @@ func field_places() -> Array:
 		places.append([SERVICE_POINTS[i], title, kind])
 	if replay_id < 0: places.append([ULT_SHRINE_POSITION, "합성 제단", "Shrine"])
 	if has_region_device() and not gimmick_used83: places.append([gimmick_position83(), device_name(), "Device"])
-	if exit_open: places.append([exit_position, "분신 성소" if portal_guide.vault(self) else "다음 층 포탈", "Portal"])
+	if exit_open: places.append([exit_position, "분신 성소" if portal_guide.vault(self) else ("계단" if portal_guide.stairs(self) else "다음 층 포탈"), "Portal"])
 	return places
 
 func field_row(i: int) -> Rect2:
@@ -10158,6 +10170,9 @@ func use_spring(index: int):
 
 func interact83():
 	if at_portal():
+		if portal_guide.stairs(self) and player.distance_to(exit_position) > 10:
+			portal_guide.walking = true
+			return
 		enter_exit()
 		return
 	for index in range(services.size()):

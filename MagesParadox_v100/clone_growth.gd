@@ -155,11 +155,14 @@ func draw_stone(g):
 func milestone(g, cleared: int, start := false):
 	if cleared <= cleared_floor or g.replay_id >= 0 or not g.endless_mode: return
 	if cleared % g.TOWER_SPAN != 0: return
-	cleared_floor = cleared - 1 if start else cleared
+	cleared_floor = cleared
 	in_vault = true
 	vault.reset()
 	vault.shortcut = start
-	pending = 1
+	pending = int(cleared / g.TOWER_SPAN) if start else 1
+	# A prior version may already have started the shortcut boss with one reward.
+	if not start and g.start_region() > 0 and g.endless_round == 0:
+		pending = maxi(1, g.start_region() - ranks.size())
 	spent = false
 	deal(g)
 
@@ -492,8 +495,7 @@ func finish_stairs(g):
 	var reward: int = vault.reward
 	vault.reset()
 	if pending > 0:
-		# Older shortcut saves can still contain additional picks.
-		vault.shortcut = true
+		vault.shortcut = not g.exit_open
 		deal(g)
 	else:
 		in_vault = false

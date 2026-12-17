@@ -84,6 +84,11 @@ func hud(g):
 	var near: bool = g.at_portal()
 	if not near and g.pincer.finishing() and g.options84.skill_fx and not anchored(g): return
 	var feet: Vector2 = g.cues.screen(g, g.exit_position)
+	if stairs(g) and not vault(g) and g.player.distance_to(g.exit_position) < 200:
+		var chapter: int = g.apprentice.chapter(g)
+		if chapter >= 0:
+			var side := 266 if feet.x > 640 else 1014
+			g.apprentice.draw_letter(g,Vector2(side,326),chapter,g.anim_time,false)
 	if not near and g.compass.Kind.PORTAL in g.compass.pin_roles: return
 	var hint: bool = g.options84.hints and not g.swap_path.aiming
 	var move: bool = hint and offer(g)
@@ -93,6 +98,7 @@ func hud(g):
 	var stone: bool = g.clone_growth.stone.is_finite()
 	var warn: bool = near and (stone or not g.gems.is_empty())
 	var title: = destination(g)
+	if near and stairs(g): title = ("Walk up · " if g.options84.english else "↑ 올라가기 · ") + title
 	var size: = 20 if g.touch.enabled else 17
 	var width: float = g.font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	var key_w: = 33 if not key.is_empty() else 0
@@ -174,13 +180,63 @@ const CROWN: = [
 	".gggwwwggg.",
 	".aaaaaaaaa."]
 
+func stairs(g) -> bool:
+	return g.endless_mode and g.replay_id < 0
+
 func vault(g) -> bool:
-	return g.endless_mode and g.replay_id < 0 and g.tower_floor() % g.TOWER_SPAN == 0
+	return stairs(g) and g.tower_floor() % g.TOWER_SPAN == 0 and g.clone_growth.cleared_floor < g.tower_floor()
+
+# Accessibility shortcut follows the same stairs and stops on manual input.
+var walking := false
+
+func direction(g, input: Vector2) -> Vector2:
+	if not walking: return input
+	if not g.at_portal() or input != Vector2.ZERO or not stairs(g):
+		walking = false
+		return input
+	return g.player.direction_to(g.exit_position)
+
+func arrived(g, before: Vector2) -> bool:
+	if not g.exit_open or not stairs(g): return false
+	var offset: Vector2 = g.player - g.exit_position
+	if walking:
+		if g.player == before: walking = false
+		elif offset.length() <= 10:
+			walking = false
+			return true
+	if before.y > g.exit_position.y and offset.y <= 0 and absf(offset.x) <= 34 and g.at_portal():
+		walking = false
+		return true
+	return false
+
+func draw_steps(g):
+	var d = g.draw_target
+	var tint := GOLD if vault(g) else MINT
+	var t: float = g.anim_time if g.options84.skill_fx else 0.0
+	if g.options84.glow:
+		d.draw_texture_rect(g.GLOW_ART,Rect2(-92,-80,184,166),false,Color(tint,0.55))
+	for i in 7:
+		var w := 36 + i * 3
+		var y := i * 8 - 5
+		var stone := Color("958bd2").lerp(Color("403560"),i/6.0)
+		d.draw_rect(Rect2(-w,y,w*2,10),INK)
+		d.draw_rect(Rect2(-w,y,w*2,6),stone)
+		d.draw_rect(Rect2(-w,y,w*2,2),Color(tint,0.65))
+		d.draw_rect(Rect2(-19,y,38,6),Color("843758"))
+		for side in [-1,1]:
+			d.draw_rect(Rect2(side*18-1,y,2,7),GOLD)
+			if i % 3 == 0:
+				d.draw_rect(Rect2(side*w-4,y-12,8,19),INK)
+				d.draw_rect(Rect2(side*w-3,y-11,6,5),tint)
+				g.MoonUI.glint(g,Vector2(side*w,y-13),5+sin(t*3+i),tint)
+	for j in 2:
+		var peak := Vector2(0,-24-j*11+sin(t*3)*3)
+		d.draw_polyline(PackedVector2Array([peak+Vector2(-10,7),peak,peak+Vector2(10,7)]),tint,3)
 
 
 func placement(g) -> String:
 	if vault(g): return "To sanctuary" if g.options84.english else "성소 입구 배치"
-	return "To portal" if g.options84.english else "포탈 배치"
+	return "To stairs" if g.options84.english else "계단 배치"
 
 func arch(g):
 	var d = g.draw_target

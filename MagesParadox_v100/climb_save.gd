@@ -284,6 +284,11 @@ func resume_run(g):
 			g.rng.state = data.rng
 			c.milestone(g, g.tower_floor())
 			data.rng = g.rng.state
+	# Old paid starts marked the floor before the boss and granted one pick.
+	if g.start_region() > 0 and g.endless_round == 0 and c.cleared_floor == g.tower_floor() - 1:
+		if c.in_vault or c.ranks.size() >= g.start_region():
+			c.cleared_floor = g.tower_floor()
+			c.pending = maxi(0, g.start_region() - c.ranks.size())
 	if c.pending > 0 and c.cleared_floor >= g.TOWER_SPAN and not c.rune.choosing: c.in_vault = true
 	g.rng.state = data.rng
 	g.floor_intro = 0

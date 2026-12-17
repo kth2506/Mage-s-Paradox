@@ -202,7 +202,7 @@ func draw_fee(g):
 	g.draw_texture_rect(boss.art, Rect2(353, 265, 88, 88), false)
 	g.text_center_fit(Vector2(686, 299), ("First boss  ·  " if en else "첫 보스  ·  ") + g.ui_text(boss.title), 470, 23, tint)
 	g.text_center_fit(Vector2(686, 334), SEAL_TIPS[pending_route - 1][int(en)], 470, 17, CREAM)
-	g.centered(408, ("Each new start costs %d shards" if en else "새 출발과 재도전마다 파편 %d개를 사용해요") % fee, 20, CREAM)
+	g.centered(408, ("%d sanctuary picks · %d shards per start" if en else "성소 강화 %d회 · 출발과 재도전마다 파편 %d개") % [pending_route, fee], 20, CREAM)
 	g.draw_currency_value(Rect2(493, 420, 294, 48), g.Currency.SHARD, ("%d  →  %d" % [g.meta.shards, balance]) if balance >= 0 else str(g.meta.shards), 26, g.MOON_GOLD)
 	var note := "Resuming a saved run is free" if en else "저장한 등반은 무료로 이어갈 수 있어요"
 	if g.climb_save.floor_no > 0: note = ("Replaces your F%d save" if en else "기존 %d층 이어하기 기록을 덮어써요") % g.climb_save.floor_no

@@ -11,6 +11,7 @@ const VIOLET := Color("ca99ff")
 const FLAME := Color("ff986b")
 const JADE := Color("6afcd9")
 var frost_ready := false
+var boss_shatter := false
 var line_left := 0.0
 var pulse := 0.0
 var line_a := Vector2.ZERO
@@ -24,6 +25,7 @@ var guard_clock := 0.0
 var guard_pos := Vector2.ZERO
 
 func clear():
+	boss_shatter = false
 	frost_ready = false
 	line_left = 0
 	return_left = 0
@@ -35,16 +37,18 @@ func allowed(g) -> bool:
 	return g.double_active and not g.room_clear and not g.exit_open and not g.seal_locked and g.phase_guard <= 0
 
 func drain(g, enemy: Dictionary):
-	if drain_cd > 0 or not allowed(g) or g.no_heal or g.hp <= 0 or g.hp >= g.max_hp: return
+	if drain_cd > 0 or not allowed(g) or g.no_heal or g.hp <= 0: return
 	if enemy.hp <= 0 or g.player.distance_to(enemy.p) > DRAIN_RANGE: return
-	var before: float = g.hp
-	g.heal(4.0 * g.sustain_factor())
-	drain_cd = 2.0
 	var c = g.clone_growth
-	if g.hp > before and c.active(c.FEED) and c.stored < c.BANK_CAP:
+	var bank: bool = c.active(c.FEED) and c.stored < c.BANK_CAP
+	if g.hp >= g.max_hp and not bank: return
+	var before: float = g.hp
+	if g.hp < g.max_hp: g.heal(6.0 * g.sustain_factor())
+	drain_cd = 2.0
+	if bank:
 		c.stored += 1
 		c.signal_link(g, c.FEED, g.double_position)
-	g.clone_growth.signal_evolution(g, g.clone_growth.SAVE, g.player, " +%s" % snappedf(g.hp-before, 0.1))
+	c.signal_evolution(g, c.SAVE, g.player, " +%s" % snappedf(g.hp-before, 0.1) if g.hp > before else "")
 	g.add_player_visual(g.player, 3, "impact", 55, 0.3)
 
 func swap(g, a: Vector2, b: Vector2):
@@ -89,6 +93,7 @@ func swap(g, a: Vector2, b: Vector2):
 func tick(g, dt: float):
 	drain_cd = maxf(0, drain_cd-dt)
 	if not allowed(g):
+		boss_shatter = false
 		frost_ready = false
 		line_left = 0
 		return_left = 0
@@ -140,7 +145,7 @@ func draw(g):
 		for j in 8:
 			var v := Vector2.from_angle(j*TAU/8)
 			d.draw_line(anchor+v*BLAST, anchor+v*(BLAST-10), FLAME, 3)
-	if c.active(c.SAVE) and g.hp < g.max_hp and not g.no_heal:
+	if c.active(c.SAVE) and not g.no_heal and (g.hp < g.max_hp or (c.active(c.FEED) and c.stored < c.BANK_CAP)):
 		for j in 6:
 			var a := j*TAU/6
 			d.draw_arc(g.player, DRAIN_RANGE, a, a+0.32, 8, Color("ff8298", 0.72 if drain_cd <= 0 else 0.25), 2)

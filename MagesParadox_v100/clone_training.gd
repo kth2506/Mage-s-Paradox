@@ -1,5 +1,6 @@
 extends RefCounted
 
+const STEP_REDUCTION := 0.09
 const KEYS: = ["link", "power", "speed", "step", "width", "burst", "copy", "wake", "share", "spawn"]
 const NAMES: = ["영혼 연결", "분신 마력", "신속한 분신", "공간 도약", "차원 절단", "마력 폭주", "주문 복제", "잔상 폭발", "마력 공유", "분신 증식"]
 const EN: = ["Soul Thread", "Clone Power", "Quick Cast", "Blink", "Rift Slash", "Twin Nova", "Spell Copy", "Aftershock", "Mana Share", "Little Echo"]
@@ -37,7 +38,7 @@ func desc(key: String, n: int, en: bool) -> String:
 		"link": return ("Thread hits every 0.4s\n%d%% spell damage" if en else "연결선에 닿은 적에게\n0.4초마다 주문 피해 %d%%") % (20 + 10 * n)
 		"power": return ("Clone damage +%d%%" if en else "분신 주문 피해 +%d%%") % (10 * n)
 		"speed": return ("Clone cast speed +%d%%" if en else "분신 시전 속도 +%d%%") % (10 * n)
-		"step": return ("Swap cooldown −%.2fs" if en else "교대 대기 시간 −%.2f초") % (0.12 * n)
+		"step": return ("Swap cooldown −%.2fs" if en else "교대 대기 시간 −%.2f초") % (STEP_REDUCTION * n)
 		"width": return ("Swap path width +%d" if en else "교대 공격 폭 +%d") % (12 * n)
 		"burst": return ("Twin burst radius +%d%%" if en else "쌍성 폭발 반경 +%d%%") % (10 * n)
 		"copy": return ("Main clone repeats a spell\n%d%% chance" if en else "분신이 %d%% 확률로\n주문을 한 번 더 시전") % (8 * n)

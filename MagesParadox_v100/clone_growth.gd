@@ -28,6 +28,10 @@ var cues := {}
 var offers: = []
 var spent: = false
 const BANK_CAP: = 3
+const GLASS_BASE := 4.0
+const STAR_SHIELD := 4.0
+const FULL_BANK_BONUS := 8.0
+const MIRROR_POWER := 0.25
 var stored: = 0
 var shards: = []
 const FREEZE_TIME: = 1.6
@@ -160,10 +164,10 @@ func milestone(g, cleared: int, start := false):
 # Each ability belongs to at most one evolution. The first ID owns the activation count.
 const EVOLUTIONS := [
 	[TRAIL, TWIN, "쌍둥이 잔상", "Twin Shades", "두 번째 분신도 잔상과 함께 0.5초마다 사격", "The twin also fires every 0.5s with the shade"],
-	[COLLAPSE, FREEZE, "빙하 균열", "Glacial Rift", "연쇄 폭발이 얼어붙은 적을 깨뜨려 추가 피해", "Rift blasts shatter frozen enemies for extra damage"],
-	[FEED, SHIELD, "별의 갑옷", "Star Armor", "연결선이 적탄 저장 · 별 발사당 보호막 +4", "Thread banks shots · +4 shield per star fired"],
+	[COLLAPSE, FREEZE, "빙하 균열", "Glacial Rift", "빙결 파쇄 · 보스는 교대당 첫 폭발 적중 시 +120%", "Shatter ice · first boss blast +120% per swap"],
+	[FEED, SHIELD, "별의 갑옷", "Star Armor", "연결선 적탄 저장 · 별당 방패 +4, 3발이면 추가 +8", "Bank shots · +4 shield/star, +8 extra for three"],
 	[MIRROR, COPY, "거울 합창", "Mirror Choir", "궁극기 시전 중 교대하면 네 주문을 동시에 복제", "Swap during an ultimate to echo your entire loadout"],
-	[SAVE, RESONANCE, "핏빛 공명", "Blood Pact", "140 안에서 합동 적중 시 체력 +4 · 2초마다", "Combo within 140 to heal 4 HP every 2s"],
+	[SAVE, RESONANCE, "핏빛 공명", "Blood Pact", "140 안에서 합동 적중 시 체력 +6 · 2초마다", "Combo within 140 to heal 6 HP every 2s"],
 	[LINK, LINK + 4, "공간 봉쇄", "Lockdown", "교대 경로에 2초간 감속과 피해를 주는 벽", "Swap leaves a slowing damage wall for 2s"],
 	[BLINK, LINK + 7, "귀환 폭발", "Backdraft", "2.6초 안에 출발점으로 다시 교대하면 폭발", "Swap back within 2.6s to detonate your mark"],
 	[SPAWN, LINK + 2, "분신 군단", "Echo Legion", "교대 3회마다 착지점에 7초간 추가 사수 소환", "Every third swap posts a gunner for 7s"]
@@ -171,8 +175,8 @@ const EVOLUTIONS := [
 # Each row joins two evolution owners. No separate unlock is stored.
 const LINKS := [
 	[LINK, BLINK, "균열 역류", "Rift Reflux", "벽이 사라지기 전에 귀환하면 벽 전체가 폭발", "Return before the wall fades to detonate its length"],
-	[TRAIL, COLLAPSE, "서리 추격", "Frost Pursuit", "교대 후 첫 빙하 균열에 잔상과 쌍둥이가 추가 사격", "First shatter per swap fires a bonus twin volley"],
-	[FEED, SAVE, "생명의 별", "Vital Star", "핏빛 공명으로 회복할 때 반격용 별 1개 충전", "Blood Pact healing stores one counter star"],
+	[TRAIL, COLLAPSE, "서리 추격", "Frost Pursuit", "교대 후 첫 파쇄에 잔상과 쌍둥이가 추가 사격", "First shatter per swap fires a bonus twin volley"],
+	[FEED, SAVE, "생명의 별", "Vital Star", "핏빛 공명 시 별 +1 · 체력이 가득 차도 충전", "Blood Pact banks a star even at full HP"],
 	[MIRROR, SPAWN, "군단 합창", "Legion Choir", "궁극기 중 교대하면 고정 사수도 모든 주문 복제", "Swap during an ultimate to echo all spells from the gunner"]
 ]
 const PAIRS: = [
@@ -365,15 +369,18 @@ func cross_frozen(g, e: Dictionary) -> bool:
 	return true
 
 func on_swap(g, a: Vector2, b: Vector2):
-	styles.frost_ready = styles.allowed(g) and active(TRAIL) and active(COLLAPSE)
+	styles.boss_shatter = styles.allowed(g) and active(COLLAPSE)
+	styles.frost_ready = styles.boss_shatter and active(TRAIL)
 	styles.swap(g, a, b)
-	if ranks.has(SHIELD): g.shield_hp = maxf(g.shield_hp, 12)
+	if ranks.has(SHIELD) and styles.allowed(g): g.shield_hp = maxf(g.shield_hp, GLASS_BASE)
 	if ranks.has(FEED):
 		var bank := stored
 		release_stars(g, b)
 		if ranks.has(SHIELD) and stored < bank:
 			var before: float = g.shield_hp
-			g.shield_hp = maxf(before, minf(24, before + 4 * (bank - stored)))
+			var released := bank - stored
+			var bonus := FULL_BANK_BONUS if released == BANK_CAP else 0.0
+			g.shield_hp = maxf(before, minf(24, before + STAR_SHIELD * released + bonus))
 			if g.shield_hp > before: signal_evolution(g, FEED, b, " +%s" % snappedf(g.shield_hp - before, 0.1))
 	if ranks.has(MIRROR) and ranks.has(COPY) and g.ult_fx > 0 and not g.seal_locked:
 		var casts := 0
@@ -394,9 +401,12 @@ func on_swap(g, a: Vector2, b: Vector2):
 		frost_time = 0.42
 		frost_center = b
 	if ranks.has(COLLAPSE):
-		for edge in g.training.paths(g):
+		var paths: Array = g.training.paths(g)
+		for index in paths.size():
+			var edge: Array = paths[index]
+			var power := 0.6 if index == 0 else 0.32
 			for i in 4:
-				explosions.append([edge[1].lerp(edge[0], (i + 0.5) / 4.0), 0.09 * i])
+				explosions.append([edge[1].lerp(edge[0], (i + 0.5) / 4.0), 0.09 * i, power])
 
 func resonate(g, e: Dictionary, spell: Dictionary) -> float:
 	if spell.get("past", false) or spell.get("inherited", false): return 1.0
@@ -500,12 +510,20 @@ func twin_pos(g) -> Vector2:
 	var normal: Vector2 = g.player.direction_to(g.double_position).orthogonal()
 	if normal.is_zero_approx(): normal = Vector2.UP
 	if normal.y > 0: normal = - normal
-	return g.swap_path.walk_back(g, mid - g.player + normal * 145)
+	# With only orbit spells the old fixed offset put even a centered target out of reach.
+	var reach := 145.0
+	for spell in g.spells:
+		if spell.shape != "Orbit":
+			reach = 145.0
+			break
+		reach = minf(reach, g.spell_radius(spell)*0.85)
+	return g.swap_path.walk_back(g, mid - g.player + normal * reach)
 
 func fire(g, p: Vector2, factor: float, source: Dictionary = {}) -> bool:
 	var spell: Dictionary = (g.echo_spell() if source.is_empty() else source).duplicate()
 	var target: Dictionary = g.traits.target(g, p, spell, g.DOUBLE_REACH)
 	if target.is_empty() or p.distance_to(target.p) > g.DOUBLE_REACH: return false
+	if spell.shape == "Orbit" and p.distance_to(target.p) > g.spell_radius(spell): return false
 	spell["double"] = true
 	g.cast_companion(p, target, spell, factor)
 	return true
@@ -607,24 +625,32 @@ func tick(g, dt: float):
 		if blast[1] > 0: continue
 		explosions.remove_at(i)
 		var point: Vector2 = blast[0]
+		var power: float = blast[2] if blast.size() > 2 else 0.6 # In-flight blasts from older saves.
 		if g.options84.skill_fx and - blast[1] < RIPPLE_LIFE: ripples.append([point, - blast[1]])
 		for e in g.enemies:
 			if e.hp > 0 and not (e.boss and g.seal_locked) and point.distance_squared_to(e.p) <= 72 * 72:
-				if cross_frozen(g, e):
+				# Only the first overlapping blast may break boss armor. Never freeze a boss.
+				var shatter := cross_frozen(g, e)
+				if e.boss and styles.boss_shatter and styles.allowed(g):
+					styles.boss_shatter = false
+					g.training.strike(g, e, g.spell_damage(g.echo_spell()) * 1.2)
+					if g.options84.skill_fx and shards.size() < 12: shards.append([e.p, 0.0])
+					shatter = true
+				if shatter:
 					signal_evolution(g, COLLAPSE, e.p)
-					e.freeze = 0.0
+					if not e.boss: e.freeze = 0.0
 					if styles.frost_ready and trail_left > 0 and styles.allowed(g):
 						styles.frost_ready = false
 						var fired := fire(g, trail_pos, 0.65)
 						if fire(g, twin_pos(g), 0.65) or fired: signal_link(g, TRAIL, point)
-				if e.hp > 0: g.training.strike(g, e, g.spell_damage(g.echo_spell()) * 0.6)
+				if e.hp > 0: g.training.strike(g, e, g.spell_damage(g.echo_spell()) * power)
 	if trail_left > 0:
 		trail_delay -= dt
 		if trail_delay <= 0:
-			fire(g, trail_pos, 0.32)
+			fire(g, trail_pos, 0.4 if ranks.has(TWIN) else 0.32)
 			if ranks.has(TWIN):
 				var origin := twin_pos(g)
-				if fire(g, origin, 0.32): signal_evolution(g, TRAIL, origin)
+				if fire(g, origin, 0.4): signal_evolution(g, TRAIL, origin)
 				twin_delay = 1.4 / (1.0 + 0.1 * g.training.rank("speed"))
 			trail_left -= 1
 			trail_delay = 0.5
@@ -688,7 +714,7 @@ func lines(g, id: int, en: bool) -> Array:
 		if id == FEED: return ["Devour rate +20% of base"] if en else ["탄환을 삼키는 속도 +20%"]
 		return ["Clone spell and ultimate", "base damage +10%"] if en else ["분신의 주문과 궁극기", "기본 피해 +10%"]
 	if id == COLLAPSE and ranks.has(TWIN):
-		return ["Swap for 12 blasts", "4 per side of the triangle"] if en else ["교대하면 삼각형을 따라", "4번씩 총 12번 폭발해요"]
+		return ["Swap for 12 blasts", "Main 60% · twin sides 32%"] if en else ["교대하면 삼각형을 따라", "각 4회 폭발 · 주 60%, 보조 32%"]
 	if id >= LINK: return Array(g.training.desc(g.training.KEYS[id - LINK], g.training.ranks.get(g.training.KEYS[id - LINK], 5), en).split("""
 """))
 	var ko: = [
@@ -697,22 +723,22 @@ func lines(g, id: int, en: bool) -> Array:
 		["지역마다 한 번 대신 쓰러져", "체력을 15% 회복해요"],
 		["분신이 삼킨 탄을 모아", "교대할 때 최대 3발을 되쏴요"],
 		["두 번째 분신이 나타나", "함께 주문을 쏴요"],
-		["내가 주문을 쓸 때마다", "분신도 45% 위력으로 따라 해요"],
+		["내가 주문을 쓸 때마다", "분신도 25% 위력으로 따라 해요"],
 		["교대하면 분신과 나 사이에", "폭발이 4번 이어져요"],
 		["분신과 같은 적을 0.6초 안에", "함께 맞히면 두 번째 피해 2배"],
 		["교대하면 잡몹이 1.6초간 얼어요", "눈꽃을 가로질러 추가 피해"],
-		["교대할 때마다 보호막을", "12까지 채워요"]]
+		["교대할 때마다 보호막을", "4까지 채워요"]]
 	var english: = [
 		["Leave a shade on swap", "It fires for 5 seconds"],
 		["Clone echoes your ultimate", "50% pulse damage"],
 		["Survive once per region", "Restore 15% HP"],
 		["Store up to 3 enemy shots", "Swap to fire them back"],
 		["A second clone joins you", "and casts alongside you"],
-		["Clone echoes each spell", "45% damage"],
+		["Clone echoes each spell", "25% damage"],
 		["On swap, four blasts", "along each clone path"],
 		["Hit together within 0.6s", "Second hit deals double"],
 		["Swap to freeze mobs for 1.6s", "Cross snowflakes for bonus hits"],
-		["On swap, refill shield", "Up to 12 HP"]]
+		["On swap, refill shield", "Up to 4 HP"]]
 	return (english if en else ko)[id]
 
 func summary(g) -> String:

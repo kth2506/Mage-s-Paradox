@@ -417,13 +417,20 @@ func check_evolutions(g):
 	c.reset()
 	c.acquire(g, c.FEED)
 	c.acquire(g, c.SHIELD)
+	g.shield_hp = 0
+	c.on_swap(g, g.double_position, g.player)
+	assert(g.shield_hp == 4)
+	c.stored = 1
+	c.on_swap(g, g.double_position, g.player)
+	assert(g.shield_hp == 8)
+	g.shield_hp = 0
 	c.stored = 3
 	c.on_swap(g, g.double_position, g.player)
 	assert(c.stored == 0 and g.shield_hp == 24)
-	assert(c.activations[c.FEED] == 1)
+	assert(c.activations[c.FEED] == 2)
 	c.stored = 1
 	c.on_swap(g, g.double_position, g.player)
-	assert(c.activations[c.FEED] == 1)
+	assert(c.activations[c.FEED] == 2)
 	c.reset()
 	c.acquire(g, c.FREEZE)
 	c.acquire(g, c.COLLAPSE)
@@ -433,8 +440,31 @@ func check_evolutions(g):
 	assert(foe.freeze == 0 and foe.hp < 10000)
 	assert(c.activations[c.COLLAPSE] == 1)
 	c.reset()
+	for id in [c.FREEZE, c.COLLAPSE, c.TRAIL, c.TWIN]: c.acquire(g,id)
+	foe.boss = true
+	foe.max = foe.hp
+	c.swapped(g.double_position)
+	c.on_swap(g,g.double_position,g.player)
+	assert(foe.freeze == 0 and c.styles.boss_shatter)
+	assert(c.explosions.size() == 12 and is_equal_approx(c.explosions[0][2], 0.60) and is_equal_approx(c.explosions[4][2], 0.32))
+	for i in 12: c.tick(g,0.03)
+	assert(not c.styles.boss_shatter and foe.freeze == 0)
+	assert(c.activations[c.COLLAPSE] == 1 and c.activations["Frost Pursuit"] == 1)
+	g.seal_locked = true
+	c.swapped(g.double_position)
+	c.on_swap(g,g.double_position,g.player)
+	for i in 12: c.tick(g,0.03)
+	assert(c.activations[c.COLLAPSE] == 1 and c.activations["Frost Pursuit"] == 1)
+	g.seal_locked = false
+	foe.boss = false
+	c.reset()
 	c.acquire(g, c.TRAIL)
 	c.acquire(g, c.TWIN)
+	for spell in g.spells: spell.shape = "Orbit"
+	foe.p = g.player.lerp(g.double_position, 0.5)
+	assert(c.fire(g, c.twin_pos(g), 0.4))
+	assert(not c.fire(g, foe.p + Vector2.RIGHT * 350, 0.4))
+	foe.p = g.player + Vector2.RIGHT * 30
 	g.spells[0].shape = "Bolt"
 	g.shots.clear()
 	c.swapped(g.double_position)
@@ -1541,7 +1571,7 @@ func check_clone_styles(g):
 	for i in 2:
 		c.resonate(g, foe, {})
 		c.resonate(g, foe, {"double": true})
-	assert(g.hp == hp + 4)
+	assert(g.hp == hp + 6)
 	g.seal_locked = true
 	s.tick(g, 0.1)
 	assert(s.guard_left == 0 and s.line_left == 0)
@@ -1613,6 +1643,16 @@ func check_evolution_links(g):
 	g.seal_locked = true
 	c.on_swap(g, a, b)
 	for link in c.LINKS: assert(c.activations[link[3]] == 1)
+	g.seal_locked = false
+	g.hp = g.max_hp
+	c.stored = 0
+	s.drain_cd = 0
+	s.drain(g,g.enemies[0])
+	assert(c.stored == 1 and g.hp == g.max_hp and s.drain_cd == 2)
+	s.drain_cd = 0
+	c.stored = c.BANK_CAP
+	s.drain(g,g.enemies[0])
+	assert(c.stored == c.BANK_CAP and s.drain_cd == 0)
 	g.restart(true)
 
 func check_evolution_attire(g):

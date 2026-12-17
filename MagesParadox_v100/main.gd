@@ -3125,7 +3125,7 @@ func begin_time_double(landing: Vector2 = Vector2.INF):
 		training.swapped(self, origin)
 		clone_growth.on_swap(self, origin, end)
 	if training.rank("step") > 0 and double_recharge > 0:
-		double_recharge = minf(double_recharge, SWAP_COOLDOWN - 0.12 * training.rank("step"))
+		double_recharge = minf(double_recharge, SWAP_COOLDOWN - training.STEP_REDUCTION * training.rank("step"))
 		tower_echo.cooldown_factor = double_recharge / SWAP_COOLDOWN
 	if rune_swap: rune.trigger(self, origin, end, hits)
 	twin.tallying = false
@@ -3246,7 +3246,7 @@ func cast(spell: Dictionary):
 	var debut: = evolution_reward.consume_cast(self, spell)
 	var showcase: bool = debut and first_climb.showcase_left > 0 and is_same(spell, spells[first_climb.showcase_slot])
 	bloom.on_cast(self, spell, target, damage)
-	if double_active and clone_growth.ranks.has(clone_growth.MIRROR): clone_growth.fire(self, double_position, 0.45, spell)
+	if double_active and clone_growth.ranks.has(clone_growth.MIRROR): clone_growth.fire(self, double_position, clone_growth.MIRROR_POWER, spell)
 	pending_cast_sounds |= 1 << int(spell.element)
 	var pose_duration: = CAST_POSE_DURATION
 	cast_fx.append({"p": player, "life": pose_duration, "duration": pose_duration, "element": int(spell.element), "shape": shape, "target": target.get("p", player)})

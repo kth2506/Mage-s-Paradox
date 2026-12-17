@@ -91,7 +91,7 @@ const LIVE: = {
 	choices held_choice chain_pick awakening facing_left""",
 	"altar": "crossed time_left",
 	"clone_growth": "explosions shards stone stone_age activations",
-	"clone_growth.styles": "frost_ready line_left pulse line_a line_b anchor return_left drain_cd swaps guard_left guard_clock guard_pos",
+	"clone_growth.styles": "frost_ready boss_shatter line_left pulse line_a line_b anchor return_left drain_cd swaps guard_left guard_clock guard_pos",
 	"clone_growth.rune": "active choosing uses",
 	"clone_growth.vault": "climbing shortcut pos selected reward",
 	"rhythm": "pierced",

@@ -78,7 +78,7 @@ const FIELDS: = {
 
 
 const LIVE: = {
-	"collection.rewards.combat": "equipped feet last_player cooldown windup start flight duration",
+	"collection.rewards.combat": "equipped hits feet last_player cooldown windup start flight duration",
 	"game": """contact_cooldown exit_open exit_position portal_batches journey_boss_reinforce
 	boss_spawned boss_phase boss_clock boss_start_time boss_start_damage boss_hit_grace
 	boss_health_trail phase_guard boss_pending boss_counter_regions boss_pattern_hit

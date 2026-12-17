@@ -16,8 +16,122 @@ var duration := 0.0
 var impact := Vector2.ZERO
 var spark := 0.0
 
-func reset():
-	equipped = -1
+# Indexed in the same order as the journal's eight companions.
+enum {BUNNY, KITTEN, WISP, FOX, PENGUIN, JELLY, OWL, DRAKE}
+const TRAITS := [
+	["달빛 회복","Moon Balm","체력 2 회복","Restore 2 HP"],
+	["거울 도약","Mirror Step","분신 교대 대기 시간 0.6초 단축","Reduce swap cooldown by 0.6s"],
+	["별빛 전이","Star Chain","주변의 다른 적 2명에게 펫 공격력의 80%씩 피해","Hit up to 2 other nearby enemies for 80% pet damage each"],
+	["단풍 사냥","Maple Hunt","추가 피해 50% · 적 체력이 40% 이하면 200% (펫 공격력 기준)","Deal 50% extra pet damage, or 200% if the target has 40% HP or less"],
+	["얼음 발자국","Ice Tracks","일반·정예 0.8초 빙결 · 보스에게는 펫 공격력의 100% 추가 피해","Freeze non-bosses for 0.8s or deal 100% extra pet damage to bosses"],
+	["새싹 방패","Leaf Guard","보호막 3 획득 · 이 효과로 최대 12까지 충전","Gain 3 shield, up to 12 from this effect"],
+	["빠른 독서","Speed Read","궁극기 대기 시간 1초 단축","Reduce ultimate cooldown by 1s"],
+	["별불 폭발","Starfire","대상과 반경 105 안의 적에게 펫 공격력의 70% 추가 피해","Deal 70% extra pet damage to the target and foes within 105"]
+]
+const TRIGGER := 3
+const BLAST_RADIUS := 105.0
+var hits := 0
+var pulse := 0.0
+var links: Array[Vector2] = []
+
+func strike(g,foe: Dictionary,power: float) -> bool:
+	var hp: float = foe.hp
+	g.damage_with_leech(foe,power,0.0)
+	var dealt := hp-maxf(0,foe.hp)
+	if dealt<=0: return false
+	if not foe.boss: foe.flash = 0.10
+	g.feedback.number(g,foe,dealt,false)
+	return true
+
+func trigger(g,kind: int,damage: float):
+	pulse = 0.36
+	links.clear()
+	match kind:
+		BUNNY:
+			if g.no_heal or g.hp>=g.max_hp: pulse=0
+			else: g.heal(2)
+		KITTEN:
+			if g.double_recharge<=0: pulse=0
+			g.double_recharge=maxf(0,g.double_recharge-0.6)
+		WISP:
+			var from: Vector2 = target.p
+			var previous := target
+			for jump in 2:
+				var next: Dictionary = {}
+				var best := 220.0*220.0
+				for foe in g.enemies:
+					if foe.hp<=0 or is_same(foe,target) or is_same(foe,previous): continue
+					var dist := from.distance_squared_to(foe.p)
+					if dist<best:
+						best=dist
+						next=foe
+				if next.is_empty(): break
+				strike(g,next,damage*0.8)
+				links.append(next.p-Vector2(0,clampf(next.r,12,38)))
+				previous=next
+				from=next.p
+		PENGUIN:
+			if not target.boss and target.hp>0:
+				target.freeze=maxf(target.get("freeze",0),0.8)
+		JELLY:
+			if g.shield_hp>=12: pulse=0
+			g.shield_hp+=clampf(12-g.shield_hp,0,3)
+		OWL:
+			if g.ult_cooldown<=0: pulse=0
+			g.ult_cooldown=maxf(0,g.ult_cooldown-1)
+		DRAKE:
+			for foe in g.enemies:
+				if foe.hp>0 and not is_same(foe,target) and target.p.distance_squared_to(foe.p)<=BLAST_RADIUS*BLAST_RADIUS:
+					strike(g,foe,damage*0.7)
+
+func land(g,kind: int):
+	var damage: float = g.spell_damage(g.spells[0])*POWER
+	var power := damage
+	if hits==TRIGGER-1:
+		match kind:
+			FOX: power*=3.0 if target.hp<=target.max*0.4 else 1.5
+			PENGUIN:
+				if target.boss: power*=2
+			DRAKE: power*=1.7
+	if not strike(g,target,power): return
+	impact = aim()
+	spark = 0.16
+	hits+=1
+	if hits>=TRIGGER:
+		hits=0
+		trigger(g,kind,damage)
+
+func draw_trait(g,r,kind: int,color: Color):
+	var d=g.draw_target
+	var t := 1.0-pulse/0.36
+	var at := impact
+	if kind in [BUNNY,KITTEN,JELLY,OWL]: at=g.player+Vector2(30,-52-20*t)
+	var tint := Color(color,1-t)
+	match kind:
+		WISP:
+			var prev:=impact
+			for p in links:
+				d.draw_line(prev,p,tint,2)
+				g.MoonUI.glint(g,p,7,tint)
+				prev=p
+		DRAKE:
+			var radius := BLAST_RADIUS*sqrt(t)
+			for i in 24:
+				var ray := Vector2.from_angle(TAU*i/24)
+				var tip := (impact+ray*radius).round()
+				var base := (tip-ray*(1-t)*15).round()
+				d.draw_line(base,tip,Color("ef603b",1-t),5)
+				d.draw_rect(Rect2(tip-Vector2(2,2),Vector2(4,4)),Color("ffe398",1-t*t))
+		FOX:
+			for i in [-1,1]:
+				var v := Vector2(18,12*i)*(0.5+t)
+				d.draw_line(at-v,at+v,tint,3)
+	g.seal_art.tile(d,"pal_token_%d"%kind,r.pals.MOTIFS[kind],at.round(),3,Color(Color.WHITE,1-t))
+
+func reset(new_run := false):
+	if new_run:
+		equipped = -1
+		hits = 0
 	feet = Vector2.INF
 	last_player = Vector2.INF
 	cooldown = 0.45
@@ -28,6 +142,8 @@ func cancel():
 	flight = 0
 	windup = 0
 	spark = 0
+	pulse = 0
+	links.clear()
 
 func destination(g) -> Vector2:
 	var side := 1 if g.facing_left else -1
@@ -44,10 +160,10 @@ func active(g,r) -> bool:
 
 func tick(g,r,dt: float):
 	if not active(g,r):
-		if equipped>=0: reset()
+		if equipped>=0: reset(true)
 		return
 	if equipped!=int(g.meta.climb_pal):
-		reset()
+		reset(true)
 		equipped = int(g.meta.climb_pal)
 	var goal := destination(g)
 	if not last_player.is_finite() or last_player.distance_squared_to(g.player)>48*48:
@@ -59,6 +175,7 @@ func tick(g,r,dt: float):
 	if g.seal_locked or g.room_clear or g.exit_open or g.spells.is_empty() or g.first_climb.holding_first_cast(g):
 		cancel()
 		return
+	pulse = maxf(0,pulse-dt)
 	spark = maxf(0,spark-dt)
 	if target.is_empty():
 		if cooldown>0: return
@@ -80,15 +197,7 @@ func tick(g,r,dt: float):
 		return
 	flight = maxf(0,flight-dt)
 	if flight>0: return
-	var damage: float = g.spell_damage(g.spells[0])*POWER
-	var hp: float = target.hp
-	g.damage_with_leech(target,damage,0.0)
-	var dealt := hp-maxf(0,target.hp)
-	if dealt>0:
-		impact = aim()
-		spark = 0.16
-		if not target.boss: target.flash = 0.10
-		g.feedback.number(g,target,dealt,false)
+	land(g,equipped-r.FIRST)
 	target = {}
 
 func aim() -> Vector2:
@@ -118,7 +227,7 @@ func draw(g,r):
 			var t := maxf(0,u-i*0.045)
 			var p := start.lerp(aim(),t)-Vector2(0,28*sin(PI*t))
 			if i==0:
-				g.seal_art.tile(d,"pal_token_%d"%index,r.pals.MOTIFS[index],p.round(),2)
+				g.seal_art.tile(d,"pal_token_%d"%index,r.pals.MOTIFS[index],p.round(),3 if hits==TRIGGER-1 else 2)
 			elif g.options84.particles>0:
 				d.draw_rect(Rect2(p.round(),Vector2.ONE*(5-i)),Color(color,1-i*0.21))
 	if spark>0 and g.options84.particles>0:

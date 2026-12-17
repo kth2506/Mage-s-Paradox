@@ -149,6 +149,7 @@ func field_header(g):
 		g.label_fit(Vector2(x + 292, 244), role, 284, 15, Color("ddd3eb"))
 
 func reset_run():
+	rewards.combat.reset(true)
 	counts.clear()
 	fx_clock = -10.0
 

@@ -322,8 +322,15 @@ func draw(g, book):
 		g.text_center_fit(face.get_center() + Vector2(0, 7), action, 285, 19, g.MOON_TEXT)
 	var hint: = "Equip a friend and a trail together." if en else "친구 한 마리와 교대 흔적 하나를 함께 쓸 수 있어요."
 	if friends:
-		hint = "Follows you · 40% of first spell every 1.5s · Pauses during seals" if en else "나를 따라다니며 1.5초마다 첫 주문 위력의 40%로 공격해요. 봉인 중엔 쉬어요."
-	g.text_center_fit(Vector2(842, 644), hint, 775, 18, FADED)
+		var preview := focus
+		if not g.keyboard.active:
+			for id in range(FIRST,NAMES.size()):
+				if g.button_hot(card(id)): preview=id
+		var trait_data: Array = combat.TRAITS[preview-FIRST]
+		var summary := ("Every 3 hits · " if en else "3회 명중마다 · ")+str(trait_data[2+int(en)])
+		g.text_center_fit(Vector2(842,628),summary,790,19,Color(COLORS[preview]))
+		hint = "Every 1.5s · 40% of first spell · Pauses during seals" if en else "기본 공격 1.5초마다 첫 주문 위력의 40% · 봉인 중에는 공격 중지"
+	g.text_center_fit(Vector2(842, 658 if friends else 644), hint, 775, 18, FADED)
 
 func draw_card(g, book, id: int):
 	var r: = card(id)
@@ -335,14 +342,16 @@ func draw_card(g, book, id: int):
 	var stroke: = GOLD if active else tone if focus == id else Color("514e78")
 	var fill: = Color("23223e").lerp(tone, 0.17 if active else 0.085 if owned else 0)
 	g.cute_panel(r, fill, stroke, 19, 3 if active else 2 if focus == id else 1)
-	var mid: = c - Vector2(0, 30)
+	var mid: = c - Vector2(0, 40 if friends else 30)
 	g.draw_texture_rect(g.GLOW_ART, Rect2(mid - Vector2(52, 52), Vector2(104, 104)), false, Color(tone, 0.52 if owned else 0.24))
 	if id >= FIRST:
 		var crown: = crowned(g, id)
-		pals.body(g, g, mid, id - FIRST, crown, 3.5 if crown else 4.0, g.anim_time - cheer_at if active else -1.0)
+		pals.body(g, g, mid, id - FIRST, crown, 3.0 if crown else 3.5, g.anim_time - cheer_at if active else -1.0)
 	else:
 		book.paint_trail(g, id, mid + Vector2(-56, 14), mid + Vector2(56, -3), fposmod(g.anim_time * 0.84, 1))
-	g.text_center_fit(c + Vector2(0, 27), name_for(g, id), r.size.x - 14, 20, g.MOON_TEXT if owned else FADED)
+	if friends:
+		g.text_center_fit(c+Vector2(0,34),combat.TRAITS[id-FIRST][int(g.options84.english)],r.size.x-12,16,tone)
+	g.text_center_fit(c + Vector2(0, 12 if friends else 27), name_for(g, id), r.size.x - 14, 20, g.MOON_TEXT if owned else FADED)
 	if owned:
 		var action: = ("Equipped" if active else "Equip") if g.options84.english else ("장착 중" if active else "장착")
 		g.cute_panel(Rect2(c + Vector2(-53, 40), Vector2(106, 32)), GOLD if active else Color("383858"), Color.TRANSPARENT, 14, 0)

@@ -5933,6 +5933,9 @@ func draw_dungeon_world():
 			draw_time_double(crowded)
 		if crowded: draw_target.draw_texture_rect(SOFT81, Rect2(player - Vector2(64, 88), Vector2(128, 115)), false, Color("100d26", 0.84))
 		draw_player_body(crowded)
+	var pet = collection.rewards.combat
+	if options84.skill_fx and pet.pulse>0 and not seal_locked and pet.equipped==meta.climb_pal and pet.active(self,collection.rewards):
+		pet.draw_trait(self,collection.rewards,pet.equipped-collection.rewards.FIRST,Color(collection.rewards.COLORS[pet.equipped]))
 	if boss_release.broken > 0 and not seal_locked:
 		var exposed: = mirror.boss(self)
 		if not exposed.is_empty(): boss_release.emblem(self, exposed.p)

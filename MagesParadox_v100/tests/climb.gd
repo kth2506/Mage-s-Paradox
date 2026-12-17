@@ -250,6 +250,7 @@ func run():
 	await check_secret_climb(g)
 	await check_half_reward(g)
 	check_pet(g)
+	check_pet_traits(g)
 	print("PASS climb")
 	quit()
 
@@ -2837,8 +2838,10 @@ func check_pet(g):
 	assert(pet.feet.distance_to(g.player)<80)
 	for i in 12: pet.tick(g,r,1.0/60)
 	assert(pet.flight>0)
+	pet.hits=2
 	assert(g.climb_save.capture(g))
 	g.climb_save.resume_run(g)
+	assert(pet.hits==2)
 	assert(pet.flight>0 and is_same(pet.target,g.enemies.back()))
 	g.meta.climb_pal=-1
 	for i in 90: pet.tick(g,r,1.0/60)
@@ -2854,3 +2857,72 @@ func check_pet(g):
 	g.exit_open=true
 	for i in 120: pet.tick(g,r,1.0/60)
 	assert(pet.target.is_empty() and replacement.hp==before)
+
+func check_pet_traits(g):
+	var r=g.collection.rewards
+	var pet=r.combat
+	g.exit_open=false
+	g.seal_locked=false
+	g.boss_exposure=0
+	g.no_heal=false
+	g.hp=g.max_hp*0.6
+	var foe=g.enemies.front()
+	var near=foe.duplicate(true)
+	var far=foe.duplicate(true)
+	var spare=foe.duplicate(true)
+	near.p=foe.p+Vector2(70,0)
+	far.p=foe.p+Vector2(240,0)
+	spare.p=foe.p+Vector2(310,0)
+	g.enemies.append_array([near,far,spare])
+	var power: float=g.spell_damage(g.spells[0])*pet.POWER
+	for kind in 8:
+		g.meta.climb_pal=r.FIRST+kind
+		pet.reset(true)
+		pet.equipped=g.meta.climb_pal
+		g.ult_cooldown=3.0
+		g.double_recharge=1.0
+		g.shield_hp=10.0
+		for e in g.enemies:
+			e.hp=10000.0
+			e.max=10000.0
+			e.freeze=0.0
+		var hp: float=g.hp
+		for i in 2:
+			pet.target=foe
+			pet.land(g,kind)
+		assert(pet.hits==2 and g.hp==hp and is_equal_approx(foe.hp,10000-power*2))
+		pet.reset()
+		assert(pet.hits==2)
+		pet.target=foe
+		if kind==pet.FOX: foe.hp=4000.0
+		pet.land(g,kind)
+		assert(pet.hits==0)
+		match kind:
+			pet.BUNNY:
+				assert(g.hp==hp+2)
+				g.no_heal=true
+				pet.trigger(g,kind,power)
+				assert(g.hp==hp+2)
+				g.no_heal=false
+			pet.KITTEN: assert(is_equal_approx(g.double_recharge,0.4))
+			pet.WISP:
+				assert(pet.links.size()==2 and is_equal_approx(near.hp,10000-power*0.8))
+				assert(is_equal_approx(far.hp,near.hp) and spare.hp==10000)
+			pet.FOX: assert(is_equal_approx(foe.hp,4000-power*3))
+			pet.PENGUIN:
+				assert(is_equal_approx(foe.freeze,0.8))
+				foe.boss=true
+				foe.freeze=0
+				pet.hits=2
+				pet.land(g,kind)
+				assert(foe.freeze==0 and is_equal_approx(foe.hp,10000-power*5))
+				foe.boss=false
+			pet.JELLY:
+				assert(g.shield_hp==12)
+				g.shield_hp=20
+				pet.trigger(g,kind,power)
+				assert(g.shield_hp==20)
+			pet.OWL: assert(g.ult_cooldown==2)
+			pet.DRAKE:
+				assert(is_equal_approx(foe.hp,10000-power*3.7))
+				assert(is_equal_approx(near.hp,10000-power*0.7) and far.hp==10000)

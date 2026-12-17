@@ -354,6 +354,7 @@ const WARDEN_SLAM_RADIUS: = 108.0
 const BIOME_HINTS = ["잎새쥐와 민들레 토끼", "날개 마법서와 부엉이 서기", "등불 박쥐와 불꼬리 여우", "새싹 골렘과 꿀벌", "연꽃 유령과 달팽이"]
 var floor_intro = 0.0
 var awakening = 0.0
+var passage := preload("res://moon_passage.gd").new()
 var arrival_fx = 0.0
 var afterimages: Array = []
 var trail_clock = 0.0
@@ -883,6 +884,7 @@ func restart(start_endless: bool = false, start_at_islands: bool = false, start_
 			if state != "shortcut_fee" or route != title_menu.pending_route or not title_menu.enabled(self, route): return
 			fee = title_menu.ENTRY_COSTS[route]
 			if meta.shards < fee: return
+	passage.elapsed = -1.0
 	pending_cast_sounds = 0
 	next_cast_sound = 0
 	audio_next.clear()
@@ -1735,7 +1737,9 @@ func _process(dt):
 	if state == "memory_lord" and memory_lord.active() and not memory_lord.paused: target_mix = 1.0
 	update_audio_focus(Time.get_ticks_msec())
 	region_music.update(dt, target_mix)
-	if state == "memory_lord":
+	if passage.active():
+		passage.tick(self,dt)
+	elif state == "memory_lord":
 		memory_lord.tick(self, minf(dt, 0.05))
 	elif state == "memory_room":
 		past_mage.room.tick(self, minf(dt, 0.05))
@@ -1755,6 +1759,9 @@ func _process(dt):
 	queue_redraw()
 
 func _input(event):
+	if passage.active() and (event is InputEventScreenDrag or event.is_pressed()):
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventScreenTouch or event is InputEventScreenDrag:
 		keyboard.pointer(self)
 		if not touch.enabled:
@@ -1795,6 +1802,7 @@ func _unhandled_input(event):
 		dispatch_input(event)
 
 func dispatch_input(event):
+	if passage.active() and event.is_pressed(): return
 	if state == "memory_lord":
 		memory_lord.handle(self, event)
 		return
@@ -2237,7 +2245,7 @@ func step(dt, combat_seconds: float = -1.0):
 	if swap_path.directing: swap_path.follow_movement(player - before_step)
 	gait.advance(player - before_step)
 	if portal_guide.arrived(self, before_step):
-		enter_exit()
+		passage.begin(self,false)
 		return
 	if gait.frame != MageStride.IDLE and trail_clock <= 0.0:
 		afterimages.append({"p": player, "life": 0.32, "frame": gait.frame, "row": gait.row, "flip": gait.flipped()})
@@ -5940,6 +5948,7 @@ func _draw():
 	keyboard.sync(self)
 	draw_screen()
 	keyboard.draw(self)
+	passage.draw(self)
 
 func draw_screen():
 	draw_target = self
@@ -6064,8 +6073,7 @@ func draw_screen():
 		first_climb.draw(self)
 		seal_prompt.draw(self)
 		if arrival_fx > 0.0:
-			var light: = clone_growth.vault.arrival and tower_floor() == clone_growth.cleared_floor + 1
-			draw_target.draw_rect(Rect2(0, 0, W, H), Color(Color("fff5da") if light else Color("0a0814"), arrival_fx * 1.8))
+			draw_target.draw_rect(Rect2(0, 0, W, H), Color(Color("0a0814"), arrival_fx * 1.8))
 
 		return
 	draw_target.draw_rect(Rect2(0, 0, W, H), Color(0.025, 0.019, 0.04, 0.73))
@@ -10173,7 +10181,8 @@ func interact83():
 		if portal_guide.stairs(self) and player.distance_to(exit_position) > 10:
 			portal_guide.walking = true
 			return
-		enter_exit()
+		if portal_guide.stairs(self): passage.begin(self,false)
+		else: enter_exit()
 		return
 	for index in range(services.size()):
 		if not services[index].is_empty() and player.distance_to(SERVICE_POINTS[index]) <= SERVICE_REACH:

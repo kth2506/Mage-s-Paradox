@@ -501,8 +501,7 @@ func finish_stairs(g):
 		in_vault = false
 		g.state = "play"
 		if g.exit_open: g.enter_exit(true)
-		vault.arrival = true
-		g.arrival_fx = 0.46
+		g.arrival_fx = 0.0
 		if not g.double_active:
 			g.inheritance.joining = true
 			gift = reward

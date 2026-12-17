@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Stone := preload("res://moon_stone.gd")
 const MINT: = Color("8fffdc")
 const GOLD: = Color("ffdc92")
 const INK: = Color("151a34")
@@ -225,10 +226,12 @@ func draw_steps(g):
 		d.draw_rect(Rect2(-19,y,38,6),Color("843758"))
 		for side in [-1,1]:
 			d.draw_rect(Rect2(side*18-1,y,2,7),GOLD)
+			d.draw_rect(Rect2(side*13-1,y,2,6),Color("c48173"))
+			d.draw_rect(Rect2(side*(w-9),y,2,6),Color("615888"))
 			if i % 3 == 0:
-				d.draw_rect(Rect2(side*w-4,y-12,8,19),INK)
-				d.draw_rect(Rect2(side*w-3,y-11,6,5),tint)
-				g.MoonUI.glint(g,Vector2(side*w,y-13),5+sin(t*3+i),tint)
+				Stone.lantern(g,Vector2(side*w,y+3),tint,true,1 if g.at_portal() else 0.35)
+		Stone.diamond(d,Vector2(0,y+3),5,3,GOLD)
+		Stone.diamond(d,Vector2(0,y+3),3,2,INK)
 	for j in 2:
 		var peak := Vector2(0,-24-j*11+sin(t*3)*3)
 		d.draw_polyline(PackedVector2Array([peak+Vector2(-10,7),peak,peak+Vector2(10,7)]),tint,3)

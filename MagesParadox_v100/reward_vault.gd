@@ -11,7 +11,7 @@ var selected: = 1
 var committed: = false
 var time: = 0.0
 var lift: = 0.0
-var arrival: = false
+const Stone := preload("res://moon_stone.gd")
 var target: = Vector2.INF
 var finger: = -1
 var anchor: = Vector2.ZERO
@@ -69,28 +69,12 @@ func climb(g, dt: float):
 		for beat in [0.10, 0.28, 0.86]:
 			var step_y := lerpf(BASE, TOP, beat)
 			if old.y > step_y and pos.y <= step_y: g.sfx("tap")
-	if pos.y <= TOP: g.clone_growth.finish_stairs(g)
+	if pos.y <= TOP: g.passage.begin(g,true)
 
 func draw_stairs(g):
 	var en: bool = g.options84.english
-	for i in 16:
-		var t := i / 15.0
-		var x := lerpf(640, altar(selected).x, t)
-		var y := lerpf(TOP, BASE, t)
-		var half := 78 + 54 * t
-		var stone := Color("494178").lerp(Color("afa3e4"), 1.0 - t)
-		var reveal := smoothstep(t * -0.44 + 0.44, t * -0.44 + 0.64, time)
-		y += 20 * (1 - reveal)
-		g.draw_rect(Rect2(x - half, y, half * 2, 23), Color(Color("271e4c"), reveal))
-		g.draw_rect(Rect2(x - half, y, half * 2, 12), Color(stone, reveal))
-		g.draw_rect(Rect2(x - half, y + 11, half * 2, 2), Color(Color("ded1ff"), reveal))
-		g.draw_rect(Rect2(x - 48, y, 96, 19), Color(Color("723454"), reveal))
-		for side in [-1, 1]:
-			g.draw_rect(Rect2(x + side * 42, y, 2, 19), Color(GOLD, reveal))
-			if i % 3 == 0 and reveal > 0.6:
-				g.title_menu.first_spell.lamp(g, Vector2(x + side * half, y))
-		if reveal > 0.8 and i % 3 == 1: Page.glint(g, Vector2(x, y + 7), 5 + sin(time * 5 + i), GOLD)
-	g.draw_texture_rect(g.GLOW_ART, Rect2(490, 85, 300, 190), false, Color("ffde9f"))
+	Stone.bridge(g,self)
+	if g.options84.glow: g.draw_texture_rect(g.GLOW_ART, Rect2(490, 85, 300, 190), false, Color("ffde9f"))
 	g.apprentice.stairs(g,self)
 	draw_mage(g, lerpf(0.16, 0.22, inverse_lerp(TOP, BASE, pos.y)))
 	g.cute_panel(Rect2(360, 573, 560, 94), Color("12102bf2"), GOLD, 18, 2)
@@ -112,19 +96,15 @@ func draw_stairs(g):
 func draw_mage(g, scale: float):
 	g.draw_texture_rect(g.SOFT81, Rect2(pos - Vector2(38, 12), Vector2(76, 24)), false, Color("130d28de"))
 	g.collection.rewards.companion(g, escort.position(pos), 2.25, lift if lift > 0 else -1.0)
-	g.skins.walk(g, gait, pos, scale, true)
+	var feet := pos
+	if climbing and g.options84.skill_fx:
+		feet.y -= absf(sin(inverse_lerp(BASE,TOP,pos.y)*15*PI))*2.5
+	if climbing and g.options84.glow:
+		g.draw_texture_rect(g.GLOW_ART,Rect2(feet-Vector2(64,95),Vector2(128,128)),false,Color("ffe1af88"))
+	g.skins.walk(g, gait, feet, scale, true)
 
 func draw_altar(g, p: Vector2, tint: Color, id: int):
-	for i in 4:
-		var half: int = [62, 52, 37, 47][i]
-		var y := p.y + 16 - i * 11
-		g.draw_rect(Rect2(p.x - half, y, half * 2, 13), Color("221934"))
-		g.draw_rect(Rect2(p.x - half + 3, y + 2, half * 2 - 6, 8), Color("635689"))
-		g.draw_rect(Rect2(p.x - half, y, half * 2, 3), GOLD if i == 3 else Color("b19bdb"))
-	for side in [-1, 1]:
-		g.draw_rect(Rect2(p.x + side * 29 - 3, p.y - 14, 6, 28), GOLD)
-		Page.glint(g, p + Vector2(40 * side, -22), 6, tint)
-	Page.glint(g, p + Vector2(0, 3), 9, tint)
+	Stone.altar(g,p,tint,p == altar(selected),time)
 	if lift > 0: return
 	var gem := p - Vector2(0, 61 + sin(time * 3 + id) * 4)
 	g.MoonUI.medallion(g, gem, 32, tint, true)
@@ -143,7 +123,6 @@ func reset():
 	committed = false
 	time = 0
 	lift = 0
-	arrival = false
 	target = Vector2.INF
 	finger = -1
 	axis = Vector2.ZERO
@@ -375,7 +354,7 @@ func draw(g):
 			g.draw_texture_rect_region(g.UPGRADE_PIXEL_ICONS, Rect2(icon - Vector2.ONE * 21, Vector2.ONE * 42), g.icon_cell(c.icon(g, id)))
 	draw_mage(g, 0.205)
 	var beam: = maxf(1.0 - smoothstep(0, 0.52, time), smoothstep(0.14, 0.62, lift))
-	if beam > 0:
+	if beam > 0 and g.options84.skill_fx:
 		for i in 4:
 			var width: = 18.0 + beam * (28 + 24 * i)
 			g.draw_colored_polygon(PackedVector2Array([pos + Vector2( - width, 5), pos + Vector2(width, 5), Vector2(pos.x + width * 0.65, 0), Vector2(pos.x - width * 0.65, 0)]), Color(GOLD, beam * 0.16))

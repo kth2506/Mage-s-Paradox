@@ -183,14 +183,19 @@ func run():
 			assert(g.tower_floor() == 3 and g.portal_guide.walking)
 			for i in 25:
 				g.step(0.02)
-				if g.tower_floor() != 3: break
+				if g.passage.active(): break
+			check_passage(g)
 			assert(g.state == "play" and g.tower_floor() == 4 and c.pending == 0)
 			g.restart(true)
 			g.endless_round = 3
 			g.enter_endless_round()
 			g.open_exit(g.player)
 			g.player = g.exit_position
+			g.options84.skill_fx = false
 			g.interact83()
+			assert(g.passage.reduced)
+			check_passage(g)
+			g.options84.skill_fx = true
 			assert(g.state == "play" and g.tower_floor() == 4 and c.ranks.is_empty() and not c.stone.is_finite())
 			continue
 		g.open_exit(g.player)
@@ -754,6 +759,18 @@ func check_lessons(g):
 		g.save_meta()
 		g.load_meta()
 
+func check_passage(g):
+	var floor_no: int = g.tower_floor()
+	var old_state: String = g.state
+	assert(g.passage.active())
+	g._process(0.05)
+	assert(g.state == old_state and g.tower_floor() == floor_no)
+	for i in 14:
+		g._process(0.05)
+		if g.passage.elapsed >= g.passage.CLOSE: press_key(g, KEY_1)
+		if not g.passage.active(): break
+	assert(not g.passage.active() and not g.clone_growth.vault.committed)
+
 func walk_stairs(g):
 	var floor_no: int = g.tower_floor()
 	g.player = g.exit_position + Vector2.DOWN * 42
@@ -765,8 +782,9 @@ func walk_stairs(g):
 	Input.action_press("ui_up")
 	for i in 25:
 		g.step(0.02)
-		if g.state != "play" or g.tower_floor() != floor_no: break
+		if g.passage.active(): break
 	Input.action_release("ui_up")
+	check_passage(g)
 	assert(g.state == "clone_growth" or g.tower_floor() == floor_no + 1)
 
 func check_sanctuary(g, index: int):
@@ -815,8 +833,9 @@ func check_sanctuary(g, index: int):
 	else: Input.action_press("ui_up")
 	for i in 40:
 		v.tick(g, 0.05)
-		if not v.climbing: break
+		if g.passage.active(): break
 	Input.action_release("ui_up")
+	check_passage(g)
 	assert(g.tower_floor() == next and not v.climbing and c.pending == remaining)
 	if remaining:
 		assert(g.state == "clone_growth" and c.in_vault and v.shortcut and c.offers.size() == 3)

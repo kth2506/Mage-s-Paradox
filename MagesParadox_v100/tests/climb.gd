@@ -2687,6 +2687,39 @@ func check_secret_climb(g):
 	check_passage(g)
 	assert(g.state=="play" and g.tower_floor()==361)
 
+func check_staff(g):
+	var staff = g.skins.staff
+	var data: Dictionary = g.meta.duplicate(true)
+	for flag in staff.FLAGS: data[flag]=false
+	data.erase("staff_rank")
+	data.viewed_homecomings=[]
+	data.apprentice_pages=0
+	data.endless_best_floor=30
+	staff.restore(data)
+	assert(data.staff_rank==0)
+	data.endless_best_floor=151
+	staff.restore(data)
+	assert(data.staff_rank==5)
+	data.viewed_homecomings=[0]
+	staff.restore(data)
+	assert(data.staff_rank==12)
+	var old = g.meta.staff_rank
+	g.meta.staff_rank=0
+	var spell={"power":1,"element":0}
+	var base: float = g.spell_damage(spell)
+	assert(not staff.award(g,29))
+	g.replay_id=0
+	assert(not staff.award(g,30))
+	g.replay_id=-1
+	for rank in range(1,13):
+		assert(staff.award(g,rank*30))
+		assert(not staff.award(g,rank*30))
+		assert(is_equal_approx(g.spell_damage(spell),base*(1.0+rank*0.01)))
+		for angle in [0,43]:
+			assert(staff.head(rank,0,g.skins.COLORS[0],angle).get_width()==21)
+	assert(not staff.award(g,390))
+	g.meta.staff_rank=old
+
 func check_half_reward(g):
 	var shop=g.skins
 	var outfit=shop.Orbit
@@ -2698,9 +2731,13 @@ func check_half_reward(g):
 	shop.equip(g)
 	assert(g.meta.skin==0 and g.meta.shards==99999)
 	g.restart(true)
+	check_staff(g)
+	g.meta.staff_rank=0
 	g.endless_round=180
 	g.enter_endless_round()
+	assert(g.meta.staff_rank==0)
 	g.open_exit(g.player)
+	assert(g.meta.staff_rank==6)
 	assert(outfit.HALF in g.meta.skins and g.meta.skin==0)
 	g.player=g.exit_position
 	g.enter_exit()

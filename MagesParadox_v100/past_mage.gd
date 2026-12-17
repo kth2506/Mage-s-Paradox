@@ -644,8 +644,9 @@ func draw(game):
 		canvas.draw_arc(Vector2.ZERO, 30, 0, TAU, 32, ROSE, 3)
 	else:
 		tint = tint.lerp(Color(1.75, 1.35, 0.68), 0.36)
-	game.draw_moon_mage(2 if pose > 0.17 else (3 if pose > 0.04 else 0), bob - 4, Color(tint, fade))
-	game.skins.charm(game, Vector2.ZERO, 0.18, skin)
+	var frame := 2 if pose > 0.17 else (3 if pose > 0.04 else 0)
+	game.draw_moon_mage(frame,bob-4,Color(tint,fade))
+	game.skins.staff.draw(game,Vector2(0,bob-4),game.MAGE_ART_SCALE,skin,frame,false,null,fade)
 	for i in range(5):
 		var angle: float = game.anim_time * 2.5 + i * TAU / 5
 		var mote: = Vector2(cos(angle) * 27, sin(angle) * 7 - 5)

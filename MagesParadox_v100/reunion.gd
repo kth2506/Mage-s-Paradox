@@ -313,7 +313,7 @@ func draw_dialogue(g,home: bool,en: bool,beat: Array,ending: int,inside: bool):
 		if home and line==script_for(g).size()-1:
 			var skin: int = g.skins.FIRST_REWARD+ending
 			var reward: String = (g.skins.EN if en else g.skins.KO)[skin]
-			tip = ("Skin · " if en else "보상 스킨 · ")+reward+("   /   Space" if not g.touch.enabled else "")
+			tip = ("Crystal · " if en else "보상 보석 · ")+reward+("   /   Space" if not g.touch.enabled else "")
 			if pending_letter: tip += " · Hidden ending" if en else " · 히든 엔딩으로"
 		if inside and ending==Ending.ALL and line==INSIDE+2:
 			tip = "Pass the broom · Space / Tap" if en else "빗자루 건네기 · Space / 화면 누르기"

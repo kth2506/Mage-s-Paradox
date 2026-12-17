@@ -299,9 +299,9 @@ func draw_choice(g, en: bool):
 		g.draw_arc(at, 52, 0, TAU, 48, Color(hue, 0.25), 2)
 		g.draw_line(at - Vector2(62, 0), at + Vector2(62, 0), hue, 3)
 	stride.draw(g, hero, 0.29, Color.WHITE, stride.IDLE)
-	g.skins.charm(g, hero, 0.29, g.meta.skin)
+	g.skins.staff.draw(g, hero, 0.29, g.meta.skin)
 	stride.draw(g, rival, 0.29, Color.WHITE, stride.IDLE, true)
-	g.skins.charm(g, rival, 0.29, past.skin)
+	g.skins.staff.draw(g, rival, 0.29, past.skin,0,true)
 	g.text_center_fit(hero + Vector2(0, 34), "You" if en else "현재의 나", 188, 18, MINT)
 	g.text_center_fit(rival + Vector2(0, 34), "Past self" if en else "과거의 나", 188, 18, ROSE)
 	if origin.is_empty():

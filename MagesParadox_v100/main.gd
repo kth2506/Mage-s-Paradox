@@ -112,7 +112,7 @@ var skins := preload("res://skin_shop.gd").new()
 var memory_lord := preload("res://memory_lord.gd").new()
 var clone_stats = preload("res://clone_stats.gd").new()
 var apprentice := preload("res://apprentice.gd").new()
-var meta: Dictionary = {"apprentice_pages": 0, "heard_signals": {}, "restored_days": {}, "viewed_homecomings": [], "clone_goal": "", "clone_stats": {}, "lord": {}, "lord_paid": false, "skins": [0], "skin": 0, "lessons": {}, "seen_cues": {}, "legacy_ranks": {}, "legacy_capacity": 0, "checkpoint": "", "royal_claims": {}, "high_best": [0, 0], "sky_crowned": false, "ink_crowned": false, "dream_best": 0, "counter_casts": {}, "counter_wins": {}, "counter_margin": {}, "counter_target": 0, "counter_patterns": {}, "charm_target": -1, "mission_claims": {}, "mission_bests": {}, "shop_pins": [], "spire_unlocked": false, "spire_best": 0, "dream_crowned": false, "tower_crowned": false, "archipelago_unlocked": false, "archipelago_best": 0, "climb_stamps": {}, "climb_pin": "", "climb_trail": -1, "climb_pal": -1, "seen_pals": 0, "seal_lesson_complete": false, "form_bests": {}, "reaction_bests": {}, "favorite_kit": {}, "climb_percent": 100, "twin_strikes": 0, "retired_stamps": 0, "mirror_medals": [], "mirror_charm": -1, "mirror_drills": {}, "mirror_unlocks": [], "endless_journal": [], "story_seen": [], "perks46": [], "equipped46": [], "migration46": false, "wins": 0, "hard_wins": 0, "used_ults": [], "highest_spell": 0, "low_hp_win": false, "four_element_win": false, "paradox_win": false, "shards": 0, "cores": 0, "ranks": [0, 0, 0, 0, 0, 0], "unlocked": [true, false, false, false], "start": 0, "perks": [true, false, false, false], "perk": 0, "best": 0, "runs": 0, "history": [], "endings": [], "endless_best_round": 0, "endless_best_score": 0, "endless_best_floor": 0, "sanctuary_gold": 0, "starter_kit_unlocked": false, "starter_kit_active": false, "starter_selection": [], "solo_attack_type": "", "kit_attack_types": ["", "", "", ""]}
+var meta: Dictionary = {"staff_rank": 0, "apprentice_pages": 0, "heard_signals": {}, "restored_days": {}, "viewed_homecomings": [], "clone_goal": "", "clone_stats": {}, "lord": {}, "lord_paid": false, "skins": [0], "skin": 0, "lessons": {}, "seen_cues": {}, "legacy_ranks": {}, "legacy_capacity": 0, "checkpoint": "", "royal_claims": {}, "high_best": [0, 0], "sky_crowned": false, "ink_crowned": false, "dream_best": 0, "counter_casts": {}, "counter_wins": {}, "counter_margin": {}, "counter_target": 0, "counter_patterns": {}, "charm_target": -1, "mission_claims": {}, "mission_bests": {}, "shop_pins": [], "spire_unlocked": false, "spire_best": 0, "dream_crowned": false, "tower_crowned": false, "archipelago_unlocked": false, "archipelago_best": 0, "climb_stamps": {}, "climb_pin": "", "climb_trail": -1, "climb_pal": -1, "seen_pals": 0, "seal_lesson_complete": false, "form_bests": {}, "reaction_bests": {}, "favorite_kit": {}, "climb_percent": 100, "twin_strikes": 0, "retired_stamps": 0, "mirror_medals": [], "mirror_charm": -1, "mirror_drills": {}, "mirror_unlocks": [], "endless_journal": [], "story_seen": [], "perks46": [], "equipped46": [], "migration46": false, "wins": 0, "hard_wins": 0, "used_ults": [], "highest_spell": 0, "low_hp_win": false, "four_element_win": false, "paradox_win": false, "shards": 0, "cores": 0, "ranks": [0, 0, 0, 0, 0, 0], "unlocked": [true, false, false, false], "start": 0, "perks": [true, false, false, false], "perk": 0, "best": 0, "runs": 0, "history": [], "endings": [], "endless_best_round": 0, "endless_best_score": 0, "endless_best_floor": 0, "sanctuary_gold": 0, "starter_kit_unlocked": false, "starter_kit_active": false, "starter_selection": [], "solo_attack_type": "", "kit_attack_types": ["", "", "", ""]}
 var echo_record: Dictionary = {}
 var contracts: Array = []
 var archive_index = 0
@@ -1269,6 +1269,7 @@ func open_exit(position: Vector2):
 	portal_batches = 0
 	journey_boss_reinforce = 1.6 if endless_mode else 4.0
 	var cleared: = tower_floor()
+	if skins.staff.award(self,cleared) and cleared>180: save_meta()
 	if endless_mode and replay_id < 0:
 		var elements: = {}
 		for spell in spells: elements[spell.element] = true
@@ -2908,6 +2909,7 @@ const IMPACT_PERCENT: = 10
 
 func spell_damage(spell: Dictionary, extra_levels: int = 0, extra_impact: int = 0) -> float:
 	var damage: = (27.0 + (int(spell.power) + extra_levels) * 3.35) * effective_damage85() * (1.0 + element_damage_percent(int(spell.element)) / 100.0)
+	if endless_mode and replay_id<0: damage *= 1.0 + int(meta.staff_rank)*0.01
 	damage *= 1.0 + mini(IMPACT_CAP, int(spell.get("impact_rank", 0)) + extra_impact) * IMPACT_PERCENT / 100.0
 	if not spells.is_empty() and is_same(spell, spells[0]):
 		damage *= 1.0 + rate(30) + rate(10) + rate(11) + rate(12)
@@ -3268,7 +3270,6 @@ func draw_time_double(crowded: = false):
 			draw_echo_pose(pose, bob, Color("08132b"))
 	upright98(double_position.round(), 0, flip)
 	var regalia := clone_growth.attire.current(clone_growth)
-	clone_growth.attire.behind(self, regalia, true, Vector2(0, bob), 1.0, 0.45 if preview else 1.0)
 	draw_echo_pose(pose, bob, Color("ffffff78") if preview else Color("ffffffef"), regalia)
 	transform83(Vector2.ZERO)
 
@@ -5398,15 +5399,14 @@ func draw_actor(pos: Vector2, kind: String, scale_factor: float, flip: bool, fla
 	var anchor: = project98(pos) + Vector2(pose.y, 0)
 	draw_target.draw_set_transform(anchor, pose.x, Vector2(-1 if flip else 1, 1))
 	if mage:
-		skins.Orbit.draw(self,Vector2.ZERO,MAGE_ART_SCALE,meta.skin)
-		var regalia := clone_growth.attire.current(clone_growth)
-		clone_growth.attire.behind(self, regalia, false)
 		if not cast_fx.is_empty() and not room_clear:
-			draw_moon_mage(MAGE_CAST_POSES[mage_cast_frame(cast_fx[-1])], 0, tint)
+			var frame: int = MAGE_CAST_POSES[mage_cast_frame(cast_fx[-1])]
+			draw_moon_mage(frame, 0, tint)
+			skins.staff.draw(self,Vector2.ZERO,MAGE_ART_SCALE,meta.skin,frame)
 		else:
 			draw_target.draw_set_transform(anchor, pose.x, Vector2(-1 if gait.flipped() else 1, 1))
 			gait.draw(draw_target, Vector2.ZERO, MAGE_ART_SCALE, tint, gait.frame, false, gait.row)
-		if not flash: skins.charm(self, Vector2.ZERO, MAGE_ART_SCALE, meta.skin)
+			skins.staff.draw(self,Vector2.ZERO,MAGE_ART_SCALE,meta.skin,0,false,gait)
 	elif kind in moon_guardians.BOSSES:
 		moon_guardians.paint(self, kind, phase, attack_pose, tint, flip)
 	elif kind in lantern_mobs.KINDS:
@@ -7915,6 +7915,7 @@ func load_meta():
 	if meta.dream_crowned or meta.royal_claims.has("2") or int(meta.dream_best) > 0: meta.tower_crowned = true
 	if meta.tower_crowned: meta.spire_unlocked = true
 	if meta.spire_unlocked: meta.archipelago_unlocked = true
+	skins.staff.restore(meta)
 	if not meta.heard_signals is Dictionary: meta.heard_signals = {}
 	if not meta.restored_days is Dictionary: meta.restored_days = {}
 	if not meta.clone_stats is Dictionary: meta.clone_stats = {}
@@ -8257,7 +8258,7 @@ func draw_menu():
 			cute_button(Rect2(95, 325, 140, 60), "이전", false, archive_index > 0)
 			cute_button(Rect2(1045, 325, 140, 60), "다음", false, archive_index < meta.history.size() - 1)
 	elif state == "meta":
-		cute_button(skins.OPEN, "Skins" if options84.english else "스킨 상점")
+		cute_button(skins.OPEN, "Crystals" if options84.english else "보석 상점")
 		cute_button(upgrade_guide.OPEN, "추천 강화" if upgrade_guide.selected < 0 else upgrade_guide.BUILDS[upgrade_guide.selected][0])
 		for j in range(catalog_rows() * 2):
 			var pos: = meta_top_row * 2 + j

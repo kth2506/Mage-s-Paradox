@@ -1,6 +1,7 @@
 extends RefCounted
 
 const OPEN := Rect2(532, 109, 180, 46)
+var staff := preload("res://moon_staff.gd").new()
 const Orbit := preload("res://orbit_attire.gd")
 const ACTION := Rect2(812,603,390,60)
 const FIRST_REWARD := 4
@@ -41,28 +42,12 @@ func normalize(g):
 	var equipped: Array = g.saved_ids([g.meta.skin], PRICES.size())
 	g.meta.skin = equipped[0] if not equipped.is_empty() and equipped[0] in g.meta.skins else 0
 
-func walk(g, gait, feet: Vector2, scale: float, evolved := false):
-	Orbit.draw(g,feet,scale,g.meta.skin)
-	if evolved:
-		var c = g.clone_growth
-		var key: String = c.attire.current(c)
-		c.attire.behind(g, key, false, feet, scale / g.MAGE_ART_SCALE)
+func walk(g, gait, feet: Vector2, scale: float, _evolved := false):
 	gait.draw(g, feet, scale, Color.WHITE, gait.frame, gait.left, gait.row)
-	charm(g, feet, scale, g.meta.skin)
+	staff.draw(g,feet,scale,g.meta.skin,0,gait.flipped(),gait)
 
-func charm(g, feet: Vector2, scale: float, id: int):
-	if id == 0: return
-	if id>=FIRST_REWARD:
-		var t: float = g.anim_time if g.options84.skill_fx else 0.0
-		for side in [-1,1]:
-			for j in 3:
-				var wave := sin(t*2.3+j+id)
-				var at := feet+Vector2(side*(103+18*j+wave*13),-115+33*j+wave*10)*scale
-				var span := scale*(9-j)
-				g.draw_target.draw_rect(Rect2(at,Vector2.ONE*span),COLORS[id])
-				if j==0: g.draw_target.draw_rect(Rect2(at+Vector2(0,-span),Vector2(span,3*span)),Color.WHITE)
-	var unit := scale * 10
-	var origin := feet + Vector2(-35, -448 + (12 * sin(g.anim_time * 3) if g.options84.skill_fx else 0)) * scale
+func emblem(g, origin: Vector2, id: int):
+	var unit := 4.0
 	for y in CHARMS[id].size():
 		var row: String = CHARMS[id][y]
 		for x in row.length():
@@ -75,9 +60,8 @@ func card(i: int) -> Rect2:
 	return Rect2(72+185*(i%4),105+138*int(i/4),178,131)
 
 func preview(g,feet: Vector2,scale: float,id: int):
-	Orbit.draw(g,feet,scale,id)
 	g.gait.draw(g,feet,scale,Color.WHITE,g.gait.IDLE,false,g.gait.SIDE)
-	charm(g,feet,scale,id)
+	staff.draw(g,feet,scale,id)
 
 func equip(g):
 	var old: int = g.meta.skin
@@ -120,7 +104,7 @@ func handle(g, event) -> bool:
 func draw(g):
 	var en: bool = g.options84.english
 	g.draw_menu_backdrop()
-	g.MoonUI.heading(g, 67, "Mage Skins" if en else "마법사 스킨 상점")
+	g.MoonUI.heading(g, 67, "Staff Crystals" if en else "지팡이 보석 상점")
 	g.draw_currency_value(Rect2(75, 28, 158, 44), g.Currency.SHARD, str(g.meta.shards), 24, Color("b6edff"))
 	g.cute_button(g.sanctuary.BACK, "Back" if en else "영구 강화로")
 	for i in PRICES.size():
@@ -137,6 +121,7 @@ func draw(g):
 			g.text_center_fit(box.get_center()+Vector2(0,7),caption+"   ·   "+status,555,22,c)
 			continue
 		preview(g,box.position+Vector2(89,90),0.19,i)
+		emblem(g,box.position+Vector2(137,11),i)
 		g.text_center_fit(box.position+Vector2(89,118),names[i],166,16,c)
 		if i==g.meta.skin: g.MoonUI.glint(g,box.position+Vector2(16,17),9,Color("ffda81"))
 		if i not in g.meta.skins: g.label_fit(box.position+Vector2(9,20),"?" if i<FIRST_REWARD else "%02d"%(i-FIRST_REWARD+1),30,14,Color("efdcba"))
@@ -145,6 +130,7 @@ func draw(g):
 	g.text_center_fit(Vector2(1014,154),(EN if en else KO)[selected],340,26,tint_color)
 	g.draw_texture_rect(g.GLOW_ART,Rect2(846,174,336,336),false,Color(tint_color,0.38))
 	preview(g,Vector2(1014,438),0.57,selected)
+	g.text_center_fit(Vector2(1014,474),staff.label(g),354,21,Color("ffda81"))
 	var source := "Shard shop" if en else "파편 상점"
 	if selected==Orbit.HALF: source = "180° · Clear F180" if en else "180° · 180층 돌파"
 	elif selected>=FIRST_REWARD: source = ("360° · Ending %02d" if en else "360° · 엔딩 %02d")%(selected-FIRST_REWARD+1)

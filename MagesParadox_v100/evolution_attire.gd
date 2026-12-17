@@ -282,34 +282,6 @@ func texture(key: String, echo: bool, crest := false) -> Texture2D:
 	cache[slot] = ImageTexture.create_from_image(img)
 	return cache[slot]
 
-func behind(g, key: String, echo: bool, feet := Vector2.ZERO, scale := 1.0, alpha := 1.0):
-	if key.is_empty(): return
-	var d = g.draw_target
-	var tex := texture(key, echo)
-	var linked := CRESTS.has(key)
-	var t: float = g.anim_time * 3.6 if g.options84.skill_fx else 0.0
-	var pulse: float = g.clone_growth.cues.get(key, {}).get("age", 1.0)
-	var flare := 1.0 - smoothstep(0, 0.48, pulse)
-	var size := tex.get_size() * (2.5 if linked else 2.2) * scale
-	var light := Color(ART[key][0])
-	var bob := sin(t + (PI if echo else 0.0))
-	var span := (54 if linked else 47) + 2 * bob + flare * 6
-	for sign_x in [-1, 1]:
-		if linked:
-			var crest := texture(key, echo, true)
-			var width := 18 * scale
-			var tip := feet + Vector2(sign_x * (23 + flare * 5), -67 - bob * 2 - flare * 4) * scale
-			var box := Rect2((tip - Vector2.ONE * width * 0.5).round(), Vector2.ONE * roundf(width))
-			if sign_x > 0: box.size.x *= -1
-			d.draw_texture_rect(crest, box, false, Color(Color.WHITE, alpha))
-		var h := -39.0 + bob * 2 - flare * 4
-		var edge := feet + Vector2(span * sign_x, h) * scale
-		var r := Rect2((edge - Vector2(0 if sign_x < 0 else size.x, size.y * 0.5)).round(), size.round())
-		if sign_x > 0: r.size.x *= -1
-		if g.options84.glow and g.options84.skill_fx and linked:
-			d.draw_texture_rect(g.GLOW_ART, Rect2(edge - Vector2.ONE * 31 * scale, Vector2.ONE * 62 * scale), false, Color(light, alpha * (0.24 + flare * 0.4)))
-		d.draw_texture_rect(tex, r, false, Color(1+flare, 1+flare, 1+flare, alpha))
-
 # Palette swap only cloth, scarf and staff crystal. Keep skin tones and pose pivots.
 const Stride := preload("res://mage_stride.gd")
 const Echo := preload("res://echo_art.gd")
@@ -378,10 +350,9 @@ func preview(g, choice: int, y: float, offset: float):
 		var p := Vector2(640 + sign_x * offset, y)
 		g.draw_texture_rect(g.SOFT81, Rect2(p - Vector2(40, 8), Vector2(80, 16)), false, Color("090623ee"))
 		g.draw_set_transform(p, 0, Vector2(-sign_x, 1))
-		behind(g, key, sign_x > 0)
 		if sign_x > 0:
 			g.draw_echo_pose(0, 0, Color.WHITE, key)
 		else:
 			g.draw_moon_mage(0, 0, Color.WHITE)
-			g.skins.charm(g, Vector2.ZERO, g.MAGE_ART_SCALE, g.meta.skin)
+			g.skins.staff.draw(g, Vector2.ZERO, g.MAGE_ART_SCALE, g.meta.skin)
 		g.draw_set_transform(Vector2.ZERO)

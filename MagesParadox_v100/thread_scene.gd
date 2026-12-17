@@ -44,9 +44,8 @@ static func mage(g,p: Vector2,s: int,flip := false,past := false):
 	var scale := s*0.041
 	var feet := p+Vector2(0,7*s)
 	var tint: Color = Color("c7c7ff") if past else Color.WHITE
-	if not past and s>=5: g.skins.Orbit.draw(g,feet,scale,g.meta.skin)
 	g.gait.draw(g,feet,scale,tint,g.gait.IDLE,flip,g.gait.SIDE)
-	if not past and s>=5: g.skins.charm(g,feet,scale,g.meta.skin)
+	if not past: g.skins.staff.draw(g,feet,scale,g.meta.skin,0,flip)
 
 const CRYSTAL := ["....#....","...#w#...","..#wvv#..",".#wvvvp#.","#wvvvppp#",".#vvppp#.","..#vpp#..","...#p#...","....#...."]
 const SCARF := [".#######.","#rrrrrrr#","#r#####r#","#rrrorr#.","#orrrr#..",".##rrro#.","...#ror#.","..#rro#..","..#r#r#.."]

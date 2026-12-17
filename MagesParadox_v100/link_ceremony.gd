@@ -75,13 +75,12 @@ func draw(g, time: float):
 		for r in [93,101]:
 			g.draw_arc(Vector2.ZERO,r,0,TAU,56,Color(color,0.7*fade*fx),4)
 		g.draw_set_transform(feet,0,Vector2(-side,1)*scale)
-		c.attire.behind(g,active_key,echo,Vector2.ZERO,1,fade)
 		var tint := Color(Color.WHITE*(1+1.3*pulse*fx),fade)
 		if echo:
 			g.draw_echo_pose(pose,0,tint,active_key)
 		else:
 			g.draw_moon_mage(pose,0,tint)
-			if fade>0.5: g.skins.charm(g,Vector2.ZERO,g.MAGE_ART_SCALE,g.meta.skin)
+			g.skins.staff.draw(g,Vector2.ZERO,g.MAGE_ART_SCALE,g.meta.skin,pose,false,null,fade)
 		g.draw_set_transform(Vector2.ZERO)
 	if pulse>0.01:
 		for side in [-1,1]:

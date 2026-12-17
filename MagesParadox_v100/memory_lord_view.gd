@@ -29,7 +29,7 @@ static func sovereign(g, m, p: Vector2, scale: float):
 		g.draw_arc(face, 207*scale, a, a+0.51, 12, PALE, 2)
 	var frame := 2 if m.mode == m.CAST and not m.paused else 0
 	m.stride.part(g, p, scale, tint, m.stride.REGIONS[frame], m.stride.FEET[frame], m.active() and m.hero.x < p.x)
-	g.skins.charm(g, p, scale, id)
+	g.skins.staff.draw(g,p,scale,id,frame,m.active() and m.hero.x < p.x)
 	var crown := p - Vector2(0, 437*scale)
 	for s in [-1,1]:
 		g.draw_polyline(PackedVector2Array([crown, crown+Vector2(s*63,0)*scale, crown+Vector2(s*92,-66)*scale, crown+Vector2(s*31,-27)*scale, crown-Vector2(0,93)*scale]), GOLD, 3)

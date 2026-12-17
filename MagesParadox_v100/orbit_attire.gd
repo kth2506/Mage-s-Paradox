@@ -2,7 +2,7 @@ extends RefCounted
 
 const HALF := 12
 const EFFECTS := [
-	["기본 복장 · 추가 효과 없음","Base outfit · No bonus"],
+	["기본 보석 · 추가 효과 없음","Base crystal · No bonus"],
 	["완충 교대 관통 시 체력 2 회복","Charged pierce · Heal 2 HP"],
 	["관통한 일반 적을 1초간 둔화","Pierce · Slow non-boss foes for 1s"],
 	["완충 교대의 관통 피해 +15%","Charged pierce · +15% damage"],
@@ -48,54 +48,3 @@ static func swapped(g,origin: Vector2,charged: bool,hits: int,element: int,damag
 			for foe in g.enemies:
 				if foe.hp>0 and origin.distance_squared_to(foe.p)<=110*110:
 					g.damage_with_leech(foe,damage*0.5,0)
-
-# Each row is a pair of pixel outlines behind the original robe. The inner
-# edge faces the character. Leave the face, staff and aiming line clear.
-const SHAPES := [
-	[],
-	["...ww.....","..wppw....","..pppp....","wppyyppw..","wppyyppp..",".pppppp...","..p..p....",".....ww...", "....wppw..","...wpyyp..","....ppppp.",".....pp..."],
-	["......w...",".....ww...",".....wp...","....wwp...","..w.wpp...","..wwppp..w","..wpppp.wp","...pppdwpp","...wpppppd","..wpppdddd",".wppddd...","wppdd.....","pd........"],
-	["w....w....","yw..wy....","yywwyy..w.",".ywwy..wy.",".yyyywyyy.","..ddyyyd..","....dyyd..","...w.dyy..","...yywdy..","....yyyyy.","......ddyy","........yy"],
-	[".......y..","....yyy...", "..yy....w.",".y.....ww.",".y....wwww","y......ww.","y.......w.","y.........","y..w......",".y........",".yy.......","...yy.....",".....yyyy."],
-	["......yyy.","....yy..yy","...yy....y","...y......","...y......","..ywyy....",".yyyyyy...",".ywpyyy...","yyppppyy..","yyyyyyyy..","...ww.....","....y....."],
-	["...w......","...wp.....","w..wp...w.",".wpwp..wp.","..wwwpwp..","...wwpp...",".wwwppppw.","..wwpp....",".wpwppwp..","w..wp..wp.","...wp...w.","...w......"],
-	["........yy",".....ypppp","...ypppddd","..yppdd...","..pdd.....","..pp..yyyp","...pppppdd","....ppdd..","...ppd....","..ppd.....",".ppd......","pd........"],
-	["....y.....","...yyy....","..ypppy...",".yppdppy..","yppdddppy.",".yppdppy..","..ypppy...","...yyy....","....y.....","....y.....","...ppp....","...p.p....","..p...p..."],
-	["....y..y..","...ywyywy.","...yyyyyy.","..yppppppy","..ypwwpppy","..ypwppppy","..yppppppy","...yyyyyy.","....yyyy..",".....yy...",".....y...."],
-	["..pp..pp..",".pwwppwwp.","..ppyypp..","pppywwyppp","pwwyyyywwp",".pppyyppp.","...p..p...","....y.....","..wwy.....","...ppyppw.","....yypp..",".....y...."],
-	["w.........","ww........","wwwp......",".wwwpp....","..wwwppp..","ww..wwpppp",".wwwwwwppp","..wpwwpppp","....ppppdd",".wwwppppdd","..wwppddd.","....ppdd..","...wwpd...",".....d...."]
-]
-
-static func draw(g,feet: Vector2,scale: float,id: int):
-	if id==0: return
-	var d = g.draw_target
-	var c: Color = g.skins.COLORS[id]
-	var t: float = g.anim_time if g.options84.skill_fx else 0.0
-	var size := maxf(1.0,roundf(17*scale))
-	var base := feet+Vector2(0,-185*scale)
-	if id==HALF:
-		# A broken astrolabe, gold on the light side, blue in shadow.
-		for i in 64:
-			var v := Vector2.UP.rotated(i*TAU/64)
-			var at: Vector2 = (base+v*size*14).round()
-			var col := Color("ffda79") if i<32 else Color("5972bd")
-			d.draw_rect(Rect2(at-Vector2.ONE*size,Vector2.ONE*2*size),col)
-			if i%4==0: d.draw_rect(Rect2(at-v*size*2,Vector2.ONE*size),Color.WHITE)
-		for side in [-1,1]:
-			var at: Vector2 = (base+Vector2.RIGHT.rotated(0.4*sin(t))*side*size*14).round()
-			g.MoonUI.glint(g,at,int(size*3),Color("ffe79b") if side>0 else Color("9aeaff"))
-		return
-	var shape: Array = SHAPES[id]
-	for side in [-1,1]:
-		var pos := base+Vector2(0,roundf(2*sin(t*2+side)*scale*6))
-		for y in shape.size():
-			var row: String = shape[y]
-			for x in row.length():
-				if row[x]==".": continue
-				var at: Vector2 = (pos+Vector2((15-x)*side, y-7)*size).round()
-				var col := c
-				match row[x]:
-					"w": col = c.lerp(Color.WHITE,0.7)
-					"y": col = Color("ffdc82")
-					"d": col = c.darkened(0.53)
-				d.draw_rect(Rect2(at,Vector2.ONE*size),col)

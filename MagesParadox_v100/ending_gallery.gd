@@ -93,7 +93,7 @@ func draw(g):
 	if unlocked:
 		help = "Viewing the last line records this ending." if en else "마지막 대사까지 보면 감상 완료로 기록돼요."
 		var reward: String = (g.skins.EN if en else g.skins.KO)[g.skins.FIRST_REWARD+selected]
-		help = (("Skin owned · " if en else "보유 스킨 · ") if selected in g.meta.viewed_homecomings else ("Watch to unlock · " if en else "감상 보상 · "))+reward
+		help = (("Crystal owned · " if en else "보유 보석 · ") if selected in g.meta.viewed_homecomings else ("Watch to unlock · " if en else "감상 보상 · "))+reward
 		var action := ("Replay" if en else "다시보기") if selected in g.meta.viewed_homecomings else ("Watch" if en else "감상하기")
 		g.cute_button(PLAY,action+("" if g.touch.enabled else "   Enter"),true)
 	elif g.apprentice.count_pages(g)>=12:

@@ -1114,6 +1114,7 @@ func enter_room(continue_from_player: bool = false):
 	seal_mob_grace = 0.0
 	destination = Vector2.INF
 	reset_time_double()
+	collection.rewards.combat.reset()
 	past_mage.reset_room()
 	endless_boss_cursor = 0
 	endless_variation_active = false
@@ -2274,6 +2275,7 @@ func step(dt, combat_seconds: float = -1.0):
 				spell.clock = cast_period85(int(spell.power))
 				cast(spell)
 	update_time_double(dt)
+	collection.rewards.combat.tick(self,collection.rewards,dt)
 	clone_growth.tick(self, dt)
 	training.tick(self, dt)
 	inheritance.tick(self, dt)
@@ -5602,6 +5604,7 @@ func mage_draw_order(point: Vector2, body: Rect2, foreground: float = - INF) -> 
 	return foreground + 0.1 + clampf((point.y - foreground) * 0.0001, -0.09, 0.0)
 
 func draw_player_body(crowded: = false):
+	collection.rewards.combat.draw(self,collection.rewards)
 	var aim_left: bool = facing_left
 	var cast_pose: = Vector2.ZERO
 	if not cast_fx.is_empty() and not room_clear:

@@ -19,6 +19,7 @@ const GOLD: = Color("ffdf9e")
 const MINT: = Color("9ceadf")
 const FADED: = Color("c6bedf")
 const SKY: = Rect2(49, 188, 361, 251)
+var combat := preload("res://pal_combat.gd").new()
 var pals: = preload("res://journal_pals.gd").new()
 var demo: = preload("res://pincer_preview.gd").new()
 var garden: = preload("res://pal_garden.gd").new()
@@ -177,11 +178,6 @@ func companion(g, p: Vector2, scale: float, opening: float = -1.0):
 	if opening >= 0 and g.options84.particles > 0:
 		pals.heart(g, g, p + Vector2(24, -30), g.anim_time - opening, 2.1)
 
-func follow(g, book):
-	var id: = int(g.meta.climb_pal)
-	if id < FIRST or not g.options84.skill_fx or g.seal_locked or not g.double_active: return
-	if unlocked(g, id): pals.follow(g, book, id - FIRST, crowned(g, id))
-
 func celebrate(g):
 	cheer_at = g.anim_time
 
@@ -288,7 +284,7 @@ func draw(g, book):
 	for i in FIRST:
 		if unlocked(g, i): trails += 1
 	for i in 2:
-		var title: String = (["Friends", "Trails"] if en else ["교대 친구", "교대 흔적"])[i]
+		var title: String = (["Friends", "Trails"] if en else ["동행 친구", "교대 흔적"])[i]
 		g.sanctuary.chip(g, toggle_box(i), title + "    %d / %d" % ([owned, NAMES.size() - FIRST] if i == 0 else [trails, FIRST]), friends == (i == 0))
 	var eq: = int(g.meta.climb_trail if friends else g.meta.climb_pal)
 	if can_visit(g):
@@ -325,8 +321,8 @@ func draw(g, book):
 			if demo.start >= 0: action = "Back to kitten" if en else "거울냥 보기"
 		g.text_center_fit(face.get_center() + Vector2(0, 7), action, 285, 19, g.MOON_TEXT)
 	var hint: = "Equip a friend and a trail together." if en else "친구 한 마리와 교대 흔적 하나를 함께 쓸 수 있어요."
-	if friends and eq >= 0 and unlocked(g, eq):
-		hint = ("Trail   ·   " if en else "교대 흔적   ·   ") + name_for(g, eq)
+	if friends:
+		hint = "Follows you · 40% of first spell every 1.5s · Pauses during seals" if en else "나를 따라다니며 1.5초마다 첫 주문 위력의 40%로 공격해요. 봉인 중엔 쉬어요."
 	g.text_center_fit(Vector2(842, 644), hint, 775, 18, FADED)
 
 func draw_card(g, book, id: int):

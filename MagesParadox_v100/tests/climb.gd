@@ -249,6 +249,7 @@ func run():
 	await check_ending_gallery(g)
 	await check_secret_climb(g)
 	await check_half_reward(g)
+	check_pet(g)
 	print("PASS climb")
 	quit()
 
@@ -2791,3 +2792,65 @@ func check_half_reward(g):
 		shop.selected=i
 		g.queue_redraw()
 		await process_frame
+
+func check_pet(g):
+	g.restart(true)
+	g.endless_round=4
+	g.enter_endless_round()
+	g.state="play"
+	g.elapsed=8
+	g.double_active=false
+	g.enemies.clear()
+	g.spawn_enemy(false)
+	var foe=g.enemies.back()
+	foe.p=g.player+Vector2(-200,0)
+	foe.hp=500.0
+	foe.max=500.0
+	var r=g.collection.rewards
+	var pet=r.combat
+	g.meta.climb_pal=11
+	g.meta.twin_strikes=0
+	pet.tick(g,r,1.0)
+	assert(pet.equipped==-1)
+	for key in g.collection.goals: g.meta.climb_stamps[key]=true
+	g.meta.twin_strikes=20
+	g.options84.skill_fx=false
+	for id in range(10,18):
+		g.meta.climb_pal=id
+		var hp: float=foe.hp
+		var damage: float=g.spell_damage(g.spells[0])*pet.POWER
+		for i in 72: pet.tick(g,r,1.0/60)
+		assert(pet.equipped==id and is_equal_approx(foe.hp,hp-damage))
+		assert(pet.feet.distance_to(g.player)<80)
+	g.meta.climb_pal=10
+	for i in 41: pet.tick(g,r,1.0/60)
+	assert(pet.flight>0)
+	var before: float=foe.hp
+	g.seal_locked=true
+	for i in 100: pet.tick(g,r,1.0/60)
+	assert(foe.hp==before and pet.target.is_empty())
+	g.seal_locked=false
+	g.double_active=true
+	g.double_position=g.player
+	g.player+=Vector2(-220,0)
+	pet.tick(g,r,0.01)
+	assert(pet.feet.distance_to(g.player)<80)
+	for i in 12: pet.tick(g,r,1.0/60)
+	assert(pet.flight>0)
+	assert(g.climb_save.capture(g))
+	g.climb_save.resume_run(g)
+	assert(pet.flight>0 and is_same(pet.target,g.enemies.back()))
+	g.meta.climb_pal=-1
+	for i in 90: pet.tick(g,r,1.0/60)
+	assert(pet.target.is_empty() and g.enemies.back().hp==before)
+	g.meta.climb_pal=10
+	for i in 41: pet.tick(g,r,1.0/60)
+	assert(pet.flight>0)
+	var replacement=g.enemies.back().duplicate(true)
+	g.enemies.clear()
+	g.enemies.append(replacement)
+	pet.tick(g,r,0.4)
+	assert(pet.target.is_empty() and replacement.hp==before)
+	g.exit_open=true
+	for i in 120: pet.tick(g,r,1.0/60)
+	assert(pet.target.is_empty() and replacement.hp==before)

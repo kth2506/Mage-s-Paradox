@@ -460,7 +460,7 @@ func draw_friend(g):
 	g.draw_colored_polygon(PackedVector2Array([tip - Vector2(9, 0), tip + Vector2(9, 0), tip + Vector2(0, 9)]), edge)
 	var show_id: int = fresh if waiting else id
 	gallery.pals.body(g, g, box.position + Vector2(32, 32), show_id - gallery.FIRST, gallery.crowned(g, show_id), 1.95)
-	var caption: = "Companions" if g.options84.english else "교대 친구"
+	var caption: = "Companions" if g.options84.english else "동행 친구"
 	if waiting:
 		caption = "New friend" if g.options84.english else "새 친구"
 		if gallery.crowned(g, fresh): caption = "New crown" if g.options84.english else "왕관 획득"

@@ -158,7 +158,8 @@ const LEAF: = ["..o.g..", ".oaago.", "..aag..", "oaggggo", ".oaago.", "...o..."]
 const ICE: = ["...b...", ".b.w.b.", "..bwb..", "bwwwwwb", "..bwb..", ".b.w.b.", "...b..."]
 const NOTE: = ["ggggggg", "wawwwaw", "wwawaaw", "wwwawww", "ggggggg"]
 const STAR: = ["...g...", "..gwg..", "ggwwwgg", ".gwwlg.", "..glg..", "..g.g.."]
-const MOTIFS: = [MOON, HEART, STAR, LEAF, ICE, BLOOM, NOTE, STAR]
+const COMET: = ["....a..b.", "...awaab.", "..awwwa..", ".bwwgwab.", "aawwawb..", ".baaab...", "...b....."]
+const MOTIFS: = [MOON, HEART, STAR, LEAF, ICE, BLOOM, NOTE, COMET]
 const DURATION: = 1.12
 var faces: = {}
 
@@ -245,20 +246,6 @@ func body(g, d, p: Vector2, id: int, crowned: bool, scale: float, elapsed: = -1.
 		if id == 4: path = Vector2(-10, 7 - 4 * u)
 		var icon: = at + path * scale
 		g.seal_art.tile(d, "pal_token_%d" % id, MOTIFS[id], icon, scale * 0.72, Color(1, 1, 1, minf(1, joy * 2.5)))
-
-func follow(g, book, id: int, crowned: bool):
-	var t: = clampf((g.anim_time - book.fx_clock) / 0.5, 0, 1)
-	var target: Vector2 = g.double_position
-	var p: Vector2 = target
-	if t < 1 and target.is_equal_approx(book.fx_start):
-		p = book.fx_end.lerp(target, smoothstep(0, 1, t))
-		p.y -= sin(PI * t) * 51
-	var side: float = -1 if g.double_faces_left else 1
-	var offset: = Vector2(side * 44, -25)
-	if not g.on_floor(target + Vector2(side * 44, 0), 4) or (target + offset).distance_squared_to(g.player) < 44 * 44: offset.x *= -1
-	body(g, g.draw_target, p + offset, id, crowned, 2, g.anim_time - book.rewards.cheer_at)
-	heart(g, g.draw_target, p + offset + Vector2(0, -32), book.rewards.cheer_at, 2)
-
 
 func heart(g, d, p: Vector2, at: float, scale: float):
 	var t: float = (g.anim_time - at) / 0.83

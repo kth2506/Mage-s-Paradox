@@ -493,7 +493,6 @@ func ornament(g, p: Vector2, id: int, s: float, alpha: float):
 
 func draw_trail(g):
 	if not g.options84.skill_fx: return
-	rewards.follow(g, self)
 	var id: int = g.meta.climb_trail
 	var t: float = (g.anim_time - fx_clock) / 0.52
 	if id < 0 or id >= rewards.FIRST or t < 0 or t >= 1: return

@@ -78,6 +78,7 @@ const FIELDS: = {
 
 
 const LIVE: = {
+	"collection.rewards.combat": "equipped feet last_player cooldown windup start flight duration",
 	"game": """contact_cooldown exit_open exit_position portal_batches journey_boss_reinforce
 	boss_spawned boss_phase boss_clock boss_start_time boss_start_damage boss_hit_grace
 	boss_health_trail phase_guard boss_pending boss_counter_regions boss_pattern_hit
@@ -181,6 +182,8 @@ func capture(g) -> bool:
 	data.screen = g.pause_return if g.state in ["pause", "quit84", "abandon82", "stats84", "settings84"] else g.state
 
 
+	var pal = g.collection.rewards.combat
+	data.pal_target = g.enemies.find_custom(func(e): return is_same(e,pal.target))
 	data.hit_refs = {}
 	for i in g.shots.size():
 		if not g.shots[i].has("hit_targets"): continue
@@ -263,6 +266,11 @@ func resume_run(g):
 	if data.has("live"):
 		var battle: bool = data.live.game.get("boss_spawned", false)
 		for group in sections(g, battle): copy_fields(g, group, data.live, true)
+		var pal = g.collection.rewards.combat
+		var pal_index := int(data.get("pal_target",-1))
+		if pal_index>=0 and pal_index<g.enemies.size() and pal.equipped==int(g.meta.climb_pal):
+			pal.target = g.enemies[pal_index]
+		else: pal.cancel()
 		for i in data.get("hit_refs", {}):
 			g.shots[i].hit_targets.clear()
 			for index in data.hit_refs[i]: g.shots[i].hit_targets.append(g.enemies[index])

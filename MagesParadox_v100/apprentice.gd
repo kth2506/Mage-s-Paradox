@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Scene := preload("res://thread_scene.gd")
 const Page := preload("res://vault_ui.gd")
 const OPEN := Rect2(466,630,348,50)
 const REGIONS := [
@@ -37,6 +38,9 @@ const LETTERS := [
 	["상자 속에 새 쪽지가 한 장 있다.", "“이번엔 제가 선생님을 찾으러 갈게요.”",
 	"A fresh note in the chest.", "“This time I’m coming to find you.”"]
 ]
+const LOG := Rect2(64,24,280,48)
+var signals := false
+var region := 0
 var visible := false
 var index := 0
 
@@ -103,17 +107,22 @@ func emblem(g, p: Vector2, i: int, t: float):
 				g.draw_circle(q,22, gold if side == 1 else Color("85eaff"),false,3,true)
 			Page.glint(g,p,10,gold)
 
-func draw_letter(g, p: Vector2, i: int, t: float, wide: bool):
+func draw_letter(g, p: Vector2, i: int, t: float, wide: bool, answered := false):
 	var en: bool = g.options84.english
 	var w := 680 if wide else 438
 	g.cute_panel(Rect2(p - Vector2(w/2,157), Vector2(w,314)), Page.INK, tint(i), 20, 2)
-	emblem(g,p + Vector2(0,-78),i,t)
+	if i in [2,3,4,5]:
+		Scene.draw(g,p+Vector2(0,-83),i,t,answered or wide)
+	else: emblem(g,p + Vector2(0,-78),i,t)
 	var heading := title(i,en)
 	if not wide and g.tower_floor() > LETTERS.size() * g.TOWER_SPAN:
 		heading = ("Echo · " if en else "메아리 · ") + REGIONS[i % 6][int(en)]
 	g.text_center_fit(p + Vector2(0,17),heading,w-30,23,tint(i))
 	for j in 2:
-		g.text_center_fit(p + Vector2(0,59+j*34), LETTERS[i][j+2*int(en)], w-30, 25 if wide else 21, Page.CREAM)
+		var words: String = LETTERS[i][j+2*int(en)]
+		if answered and i==5:
+			words = ["똑. 손끝에서 밧줄이 떨렸다.", "“선생님… 들려요!”","One knock. The rope trembles.", "“Teacher… I hear you!”"][j+2*int(en)]
+		g.text_center_fit(p + Vector2(0,59+j*34), words, w-30, 25 if wide else 21, Page.CREAM)
 	var tip := "Journal · Apprentice" if en else "등반 일지 · 조수의 흔적"
 	if wide: tip = "Select a page" if en else "기록을 선택하세요"
 	elif not g.touch.enabled: tip += "   N"
@@ -123,7 +132,7 @@ func stairs(g,v):
 	var i := chapter(g)
 	if i < 0: return
 	var p := Vector2(266 if v.selected != 0 else 1014, 306)
-	draw_letter(g,p,i,v.time,false)
+	draw_letter(g,p,i,v.time,false,v.pos.y<=lerpf(v.BASE,v.TOP,0.86))
 	if not g.options84.skill_fx: return
 	var origin := p + Vector2(0,-78)
 	var progress := inverse_lerp(v.BASE,v.TOP,v.pos.y)
@@ -149,11 +158,24 @@ func handle(g,event) -> bool:
 	if not visible:
 		if key != KEY_N and not OPEN.has_point(p): return false
 		visible = true
+		signals = false
 		index = maxi(0,last)
 		return true
 	if key in [KEY_N,KEY_ESCAPE] or g.JOURNAL_BACK.has_point(p): visible = false
+	elif key == KEY_TAB or LOG.has_point(p):
+		signals = not signals
+		if signals:
+			region = 0
+			for n in g.signal_mail.LINES:
+				if g.meta.heard_signals.has(str(n)): region = int(n/30)
+	elif signals:
+		if key in [KEY_UP,KEY_LEFT]: region = maxi(0,region-1)
+		if key in [KEY_DOWN,KEY_RIGHT]: region = mini(5,region+1)
+		for i in 6:
+			if row(i).has_point(p): region = i
 	elif key in [KEY_UP,KEY_LEFT]: index = maxi(0,index-1)
 	elif key in [KEY_DOWN,KEY_RIGHT]: index = maxi(0,mini(last,index+1))
+	if signals: return true
 	for i in count_pages(g):
 		if row(i).has_point(p): index = i
 	return true
@@ -164,8 +186,13 @@ func draw(g):
 	if not visible:
 		g.cute_button(OPEN, heading + ("" if g.touch.enabled else "   N"))
 		return
-	g.MoonUI.heading(g,66,heading)
+	var toggle := ("Sanctuaries" if en else "성소 기록") if signals else ("Signals" if en else "받은 신호")
+	g.cute_button(LOG,toggle+("" if g.touch.enabled else "  Tab"))
+	g.MoonUI.heading(g,66,("Signals" if en else "받은 신호") if signals else heading)
 	g.cute_button(g.JOURNAL_BACK,"Back · ESC" if en else "돌아가기 · ESC")
+	if signals:
+		draw_signals(g,en)
+		return
 	for i in LETTERS.size():
 		var found := i < count_pages(g)
 		var label := title(i,en) if found else ("F%d   ·   ?" if en else "%d층   ·   ?") % ((i+1)*30)
@@ -175,3 +202,28 @@ func draw(g):
 		draw_letter(g,Vector2(842,365),index,g.anim_time,true)
 	else:
 		g.text_center_fit(Vector2(842,365),"Clear floor 30 and take the sanctuary stairs." if en else "30층 돌파 후 성소의 계단에서 첫 단서를 찾으세요.",690,24,Page.CREAM)
+
+func draw_signals(g,en: bool):
+	for i in 6:
+		var label := ("F%d – %d" if en else "%d ~ %d층") % [i*30+1,(i+1)*30]
+		var total := 0
+		var heard := 0
+		for n in g.signal_mail.LINES:
+			if int(n/30) != i: continue
+			total += 1
+			if g.meta.heard_signals.has(str(n)): heard += 1
+		g.cute_panel(row(i),Page.INK,Page.GOLD if i==region else Color("504368"),10,2)
+		g.text_center_fit(row(i).get_center()+Vector2(0,7),label+"    %d / %d" % [heard,total],330,19,Page.GOLD if i==region else Page.LILAC)
+	var k := 0
+	for n in g.signal_mail.LINES:
+		if int(n/30)!=region: continue
+		var heard: bool = g.meta.heard_signals.has(str(n))
+		var line: String = g.signal_mail.LINES[n][int(en)] if heard else ("Unheard signal" if en else "아직 받지 못한 신호")
+		var y := 100+k*78
+		g.cute_panel(Rect2(468,y,750,68),Page.INK,Color("51426e"),12,1)
+		g.text_center_fit(Vector2(526,y+41),("F%d" if en else "%d층")%n,90,18,Page.GOLD)
+		g.text_center_fit(Vector2(884,y+41),line,610,20,Page.CREAM if heard else Color("9d90b4"))
+		k+=1
+	if region>=3 and count_pages(g)>=region:
+		Scene.draw(g,Vector2(254,503),region-1,g.anim_time)
+	g.text_center_fit(Vector2(838,625),"Swap through a signal before the boss arrives." if en else "해당 층부터 보스 등장 전까지 교대로 신호에 답하세요.",720,18,Page.LILAC)

@@ -1,6 +1,7 @@
 extends RefCounted
 
 # Each key starts a three-floor encounter. The intervening encounters stay quiet.
+const Scene := preload("res://thread_scene.gd")
 const LINES := {
 	4: ["분신  “방금 누가 문을 두드렸어.”", "Double  “Someone just knocked.”"],
 	7: ["분신  “두 번… 실험실에서도 저랬지.”", "Double  “Twice… just like back at the lab.”"],
@@ -17,7 +18,22 @@ const LINES := {
 	67: ["“문 너머에서 제 이름을 불러요.”", "“Someone’s calling my name behind the door.”"],
 	73: ["“다른 문에서도요. 똑같은 목소리로.”", "“Another door. The very same voice.”"],
 	79: ["“한 분은 제가 준 목도리를 하고 있어요.”", "“One of them is wearing the scarf I made you.”"],
-	85: ["“선생님, 그날 밤 몇 번이나 돌아가셨어요?”", "“How many times did you go back that night?”"]
+	85: ["“선생님, 그날 밤 몇 번이나 돌아가셨어요?”", "“How many times did you go back that night?”"],
+	91: ["“목도리 끝에 매듭이 하나씩 있어요.”", "“Each scarf has a knot at the end.”"],
+	97: ["“그날 아침, 제가 묶어 드린 매듭이에요.”", "“I tied that knot for you that morning.”"],
+	103: ["“아무도 그날 저녁을 기억하지 못해요.”", "“None of you remember that evening.”"],
+	109: ["“한 올을 풀었더니 바닷바람이 불었어요.”", "“I pulled a thread. It smelled of the sea.”"],
+	115: ["“실을 다 이으면 부두까지 닿을 것 같아요.”", "“Together the threads could reach the pier.”"],
+	121: ["“손이 시려요. 밧줄을 놓을 수도 없고…”", "“My hands are numb. I can’t let go.”"],
+	127: ["“한 분이 제 손에 목도리를 감아 주셨어요.”", "“One of you wrapped my hands in a scarf.”"],
+	133: ["“배에는 제 이름이 적힌 표가 딱 한 장.”", "“One ticket on board. It has my name on it.”"],
+	139: ["“뒷면엔 선생님 글씨로 ‘먼저 가’라고요.”", "“On the back, in your hand… ‘Go ahead.’”"],
+	145: ["“표를 뒤집으니 내일의 날짜가 떠올라요.”", "“Tomorrow’s date just appeared on the ticket.”"],
+	151: ["“책을 펼치면 같은 밤이 또 시작돼요.”", "“Every book opens on the same night.”"],
+	157: ["“끝까지 읽었어요. 딱 한 줄이 비었어요.”", "“I read to the end. One line was blank.”"],
+	163: ["“제가 이름을 쓰면 잉크가 사라져요.”", "“When I sign my name, the ink fades.”"],
+	169: ["“그런데 두드린 자국은 남아 있어요.”", "“But the dents from my knocks stay.”"],
+	175: ["“책을 밧줄에 댈게요. 딱 두 번, 잘 들어요.”", "“The book is against the rope. Listen. Twice.”"]
 }
 const CYAN := Color("8bffe5")
 const GOLD := Color("ffe396")
@@ -50,6 +66,8 @@ func encounter(g) -> int:
 
 func respond(g, reward: bool):
 	completed = true
+	var start := encounter(g)
+	g.meta.heard_signals[str(start)] = true
 	reply = 4.2
 	knock = 0
 	if not reward: return
@@ -84,7 +102,7 @@ func tick(g,dt: float):
 		return
 	if start < 13 or g.boss_cycle_elapsed < 4.0: return
 	if not point.is_finite():
-		if place(g,start >= 31 and start < 61):
+		if place(g,(start >= 31 and start < 61) or start >= 91):
 			hint = 5.5
 			knock = 0.28
 			g.sfx("tap",0.82)
@@ -103,14 +121,19 @@ func crosses(a: Vector2,b: Vector2,p: Vector2) -> bool:
 func aligned(a: Vector2,b: Vector2) -> bool:
 	return crosses(a,b,point) and (not second.is_finite() or crosses(a,b,second))
 
+func matches(start: int,a: Vector2,b: Vector2) -> bool:
+	if start>=91 and start<121: return crosses(a,b,second if returning else point)
+	if start>=151 and returning: return crosses(a,b,second)
+	return aligned(a,b)
+
 func swapped(g,a: Vector2,b: Vector2,prize: bool):
 	var start := encounter(g)
 	if start == 0 or completed or a == b: return
 	if start < 13:
 		if prize: respond(g,false)
 		return
-	if not aligned(a,b): return
-	if start >= 61 and not returning:
+	if not matches(start,a,b): return
+	if (start >= 61 and start < 121 or start >= 151) and not returning:
 		returning = true
 		hint = 4.0
 		g.sfx("chain",1.18)
@@ -118,7 +141,8 @@ func swapped(g,a: Vector2,b: Vector2,prize: bool):
 	respond(g,true)
 
 func draw(g):
-	if not point.is_finite() or encounter(g)==0: return
+	var start := encounter(g)
+	if not point.is_finite() or start==0: return
 	var d = g.draw_target
 	if completed:
 		if flight > 0 and g.options84.skill_fx:
@@ -129,18 +153,26 @@ func draw(g):
 				g.MoonUI.glint(g,head,11,GOLD)
 		return
 	var target: Vector2 = g.swap_path.target if g.swap_path.aiming else g.double_position
-	var ready: bool = g.double_active and aligned(g.player,target)
-	var tint := GOLD if ready or returning else CYAN
+	var ready: bool = g.double_active and matches(start,g.player,target)
+	var tint := GOLD if ready or (returning and start<91) else CYAN
 	if second.is_finite():
 		for i in range(1,10,2):
 			d.draw_rect(Rect2(point.lerp(second,i/10.0)-Vector2.ONE*2,Vector2.ONE*5),tint)
 	for p in [point,second]:
 		if not p.is_finite(): continue
+		var other: bool = p == second
+		if start>=91 and returning and not other: continue
 		var q: Vector2 = p.round()
 		var bob := roundi(sin(g.anim_time*4)*4) if g.options84.skill_fx else 0
+		if start>=91:
+			var waiting := start<121 and not returning and other
+			Scene.sprite(d,Scene.clue(start,other),q+Vector2(0,bob-8),4)
+			if waiting: continue
+			g.MoonUI.glint(g,q+Vector2(0,bob-34),8,tint)
 		for side in [-1,1]:
 			for j in 3:
 				d.draw_rect(Rect2(q+Vector2(side*(23+4*j)-2,-10+j*4),Vector2(4,20-j*8)),tint)
+		if start>=91: continue
 		q.y += bob-8
 		d.draw_rect(Rect2(q-Vector2(18,14),Vector2(36,28)),DARK)
 		d.draw_rect(Rect2(q-Vector2(15,11),Vector2(30,22)),tint)
@@ -162,7 +194,15 @@ func hud(g):
 	elif not completed and hint > 0 and g.options84.hints:
 		line = "Swap through the letter" if en else "조수의 신호 · 편지를 가로질러 교대"
 		if second.is_finite(): line = "Cross both letters in one swap" if en else "조수의 신호 · 한 번의 교대로 편지 두 장 관통"
-		if start >= 61:
+		if start>=151:
+			line = "Cross quill and book together" if en else "깃펜과 책을 한 번에 관통"
+			if returning: line = "Cross the book again" if en else "답신 · 책을 한 번 더 관통"
+		elif start>=121:
+			line = "Cross both knots in one swap" if en else "한 번의 교대로 두 매듭 연결"
+		elif start>=91:
+			line = "Cross the crystal first" if en else "꿈의 수정을 먼저 관통"
+			if returning: line = "Now cross the scarf" if en else "다음 교대로 목도리 관통"
+		elif start >= 61:
 			if returning: line = "Cross the letter once more" if en else "답신 · 편지를 한 번 더 관통"
 			else: line = "Swap through the letter twice" if en else "조수의 신호 · 편지를 두 번 관통"
 	if line.is_empty(): return

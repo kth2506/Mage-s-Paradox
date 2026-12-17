@@ -2259,7 +2259,7 @@ func check_letters(g):
 
 func check_signals(g):
 	var mail = g.signal_mail
-	for n in [1,4,7,10,13,16,19,25,31,37,43,49,55,61,67,73,79,85,88,91,193]:
+	for n in [1,4,7,10,13,16,19,25,31,37,43,49,55,61,67,73,79,85,88,94,178,181,193]+range(91,176,6):
 		g.restart(true)
 		g.endless_round = n
 		g.enter_endless_round()
@@ -2269,7 +2269,7 @@ func check_signals(g):
 		mail.tick(g,0.02)
 		assert(g.rng.state == seed_before)
 		var shield: float = g.shield_hp
-		if n in [1,16,88,91,193]:
+		if n in [1,16,88,94,178,181,193]:
 			assert(not mail.point.is_finite() and mail.encounter(g) == 0)
 			continue
 		if n < 13:
@@ -2283,8 +2283,15 @@ func check_signals(g):
 		var a: Vector2 = g.player
 		var b: Vector2 = a+a.direction_to(mail.point)*226
 		assert(mail.aligned(a,b) and not mail.aligned(a,a))
-		assert(mail.second.is_finite() == (n>=31 and n<61))
+		assert(mail.second.is_finite() == ((n>=31 and n<61) or n>=91))
 		if mail.second.is_finite(): assert(not mail.aligned(a,mail.point))
+		if n>=91:
+			if n<121:
+				assert(not mail.matches(n,mail.second,b+Vector2.ONE))
+				assert(mail.matches(n,a,mail.point))
+			else:
+				assert(not mail.matches(n,a,mail.point))
+			assert(not g.meta.heard_signals.has(str(n)))
 		g.boss_spawned = true
 		mail.swapped(g,a,b,false)
 		assert(not mail.completed and not mail.returning)
@@ -2298,13 +2305,14 @@ func check_signals(g):
 		await process_frame
 		await process_frame
 		g.begin_time_double()
-		if n>=61:
+		if n>=61 and (n<121 or n>=151):
 			assert(not mail.completed and mail.returning and g.shield_hp == shield)
 			var pos: Vector2 = mail.point
 			assert(g.climb_save.capture(g))
 			g.climb_save.resume_run(g)
 			g.state = "play"
 			assert(mail.point == pos and mail.returning)
+			if n>=91: assert(mail.matches(n,b,mail.second+Vector2.ONE) and not mail.matches(n,a,mail.point))
 			g.double_recharge = 0
 			g.begin_time_double()
 		assert(mail.completed and g.shield_hp == shield+8)
@@ -2314,5 +2322,20 @@ func check_signals(g):
 		g.state = "play"
 		mail.swapped(g,a,b,false)
 		assert(mail.completed and g.shield_hp == shield+8)
+		assert(g.meta.heard_signals.has(str(n)))
 		g.endless_round = n+1
 		assert(mail.encounter(g) == n)
+
+	assert(g.read_meta_snapshot(g.META_SAVE).heard_signals.has("175"))
+	g.open_journal("title")
+	press_key(g,KEY_N)
+	press_key(g,KEY_TAB)
+	assert(g.apprentice.signals and g.apprentice.region==5)
+	for i in 6:
+		assert(g.apprentice.region==5-i)
+		g.queue_redraw()
+		await process_frame
+		await process_frame
+		press_key(g,KEY_LEFT)
+	press_key(g,KEY_TAB)
+	assert(not g.apprentice.signals and g.apprentice.visible)

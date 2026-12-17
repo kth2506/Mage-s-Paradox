@@ -208,6 +208,7 @@ func run():
 	await check_retry(g)
 	check_memory_lord(g)
 	await check_clone_stats(g)
+	await check_goal_hud(g)
 	print("PASS climb")
 	quit()
 
@@ -1902,3 +1903,45 @@ func check_clone_stats(g):
 	assert(g.clone_stats.selected == -1)
 	tap(g,KEY_ESCAPE)
 	assert(not g.clone_stats.visible and g.state == "journal")
+
+func check_goal_hud(g):
+	var c = g.clone_growth
+	var stats = g.clone_stats
+	g.restart(true,false,false,false,0,0)
+	assert(stats.progress(g).is_empty())
+	for row in c.EVOLUTIONS + c.LINKS:
+		c.reset()
+		g.meta.clone_goal = row[3]
+		var initial: Dictionary = stats.progress(g)
+		var size := 4 if row in c.LINKS else 2
+		assert(initial.ids.size() == size and initial.count == 0)
+		for i in size:
+			var id: int = initial.ids[size-i-1]
+			assert(stats.needed(g,id) and c.icon(g,id) >= 0)
+			c.acquire(g,id)
+			c.acquire(g,id)
+			var current: Dictionary = stats.progress(g)
+			assert(current.count == i+1 and current.missing.size() == size-i-1)
+			assert(not stats.needed(g,id))
+		assert(stats.progress(g).missing.is_empty())
+	g.meta.clone_goal = "Frost Pursuit"
+	g.restart(true,false,false,false,0,0)
+	g.state = "play"
+	assert(stats.progress(g).count == 0)
+	c.acquire(g,c.TRAIL)
+	c.acquire(g,c.TWIN)
+	assert(g.climb_save.capture(g))
+	c.reset()
+	g.climb_save.resume_run(g)
+	var restored: Dictionary = stats.progress(g)
+	assert(restored.count == 2 and restored.missing == [c.COLLAPSE,c.FREEZE])
+	for screen in ["pause","play"]:
+		g.state = screen
+		g.queue_redraw()
+		await process_frame
+		await process_frame
+	g.replay_id = 2
+	assert(stats.progress(g).is_empty())
+	g.replay_id = -1
+	g.meta.clone_goal = ""
+	assert(stats.progress(g).is_empty())

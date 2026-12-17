@@ -6646,10 +6646,14 @@ func draw_hud():
 	if revives > 0: effects.append(["부활 ×%d" % revives, Color("ffd49b")])
 	for item in [["화상", status_burn, 0], ["둔화", status_slow, 1], ["중독", status_poison, 3]]:
 		if item[1] > 0: effects.append(["%s %d초" % [item[0], ceili(item[1])], COLORS[item[2]]])
+	var goal_hud: Dictionary = clone_stats.progress(self) if state == "play" else {}
 	for i in range(effects.size()):
 		var chip: = Rect2(16 + (i % 3) * 83, 125 + floori(i / 3.0) * 28, 79, 25)
+		if not goal_hud.is_empty():
+			var stride := mini(83, 332 / effects.size())
+			chip = Rect2(16 + i*stride, 157, stride-3, 25)
 		cute_panel(chip, Color("30263c"), effects[i][1], 11, 1)
-		text_center_fit(chip.get_center() + Vector2(0, 5), effects[i][0], 72, 13, effects[i][1])
+		text_center_fit(chip.get_center() + Vector2(0, 5), effects[i][0], chip.size.x-6, 13, effects[i][1])
 	CombatHUD.dock(self)
 	var gold99: = Color("e6cba6")
 	var muted99: = Color("b9b3c7")
@@ -6771,6 +6775,7 @@ func draw_hud():
 	if active_encounter_index >= 0: altar.hud(self)
 	device.hud(self)
 	helper.hud(self)
+	if not goal_hud.is_empty(): clone_stats.draw_goal(self,goal_hud)
 	var pause_center: = HUD_PAUSE_BOUNDS.get_center()
 	CombatHUD.panel(self, HUD_PAUSE_BOUNDS, gold99, MoonUI.INK, 13)
 	if state == "play" and HUD_PAUSE_BOUNDS.has_point(ui_cursor.position): draw_hover_rim(HUD_PAUSE_BOUNDS, 12)
@@ -10325,6 +10330,7 @@ func pause_rect84(index84: int) -> Rect2:
 func draw_pause84():
 	sanctuary.pause(self)
 	clone_growth.rune.pause(self)
+	clone_stats.pause_goal(self)
 	clone_growth.pause_row(self)
 
 func setting_rows84() -> Array:

@@ -223,3 +223,72 @@ func draw(g):
 	g.label_fit(Vector2(72,680),"Select a row to inspect it · ↑ ↓" if en else "행 선택 · ↑ ↓    /    금색 점은 목표 빌드예요",780,15,lilac)
 	g.label_fit(Vector2(72,645),message if message else hint,790,17,lilac)
 	g.cute_button(EXPORT, ("Export all CSV" if en else "전체 CSV 저장") + ("" if g.touch.enabled else "  · E"))
+
+# Read ranks directly so a resumed climb, a new goal and repeat upgrades need no separate counter.
+func progress(g) -> Dictionary:
+	if not g.endless_mode or g.replay_id >= 0 or g.meta.clone_goal == "": return {}
+	var c = g.clone_growth
+	var target: Array = []
+	var pairs := []
+	for row in c.EVOLUTIONS:
+		if row[3] == g.meta.clone_goal:
+			target = row
+			pairs = [row]
+			break
+	if target.is_empty():
+		for row in c.LINKS:
+			if row[3] == g.meta.clone_goal:
+				target = row
+				pairs = [c.recipe(row[0]),c.recipe(row[1])]
+				break
+	if target.is_empty(): return {}
+	var ids := []
+	var missing := []
+	for pair in pairs:
+		for id in [pair[0],pair[1]]:
+			ids.append(id)
+			if not c.ranks.has(id): missing.append(id)
+	return {"title":target[3 if g.options84.english else 2], "pairs":pairs, "ids":ids,
+		"missing":missing, "count":ids.size()-missing.size()}
+
+func draw_goal(g, goal: Dictionary):
+	var done: bool = goal.missing.is_empty()
+	var edge := Color("84f1d2") if done else Color("ffdb94")
+	var box := Rect2(16,123,329,30)
+	g.cute_panel(box,Color("16132cf5"),edge,10,1)
+	var tag := ("Done" if g.options84.english else "완성") if done else ("Goal" if g.options84.english else "목표")
+	g.label_fit(Vector2(26,143),tag + " · " + goal.title,156,15,edge)
+	g.text_center_fit(Vector2(201,143),"%d/%d" % [goal.count,goal.ids.size()],39,16,Color.WHITE)
+	for i in goal.ids.size():
+		var id: int = goal.ids[i]
+		var slot := Rect2(225 + i*27 + 4*(i/2),126,24,24)
+		var owned: bool = id not in goal.missing
+		g.cute_panel(slot,Color("214047") if owned else Color("302a45"),Color("84f1d2") if owned else Color("645877"),6,1)
+		g.draw_target.draw_texture_rect_region(g.UPGRADE_PIXEL_ICONS,slot.grow(-2),g.icon_cell(g.clone_growth.icon(g,id)),Color.WHITE if owned else Color("a19bb5a0"))
+		if owned: g.draw_target.draw_rect(Rect2(slot.position + Vector2(4,21),Vector2(16,3)),Color("84f1d2"))
+	if not g.touch.enabled and box.has_point(g.ui_cursor.position):
+		var tip := Rect2(350,157,329,12+28*goal.pairs.size())
+		g.cute_panel(tip,Color("16132c"),edge,10,1)
+		for i in goal.pairs.size():
+			draw_pair(g,goal.pairs[i],Vector2(361,182+28*i),306)
+
+func draw_pair(g, pair: Array, pos: Vector2, width: int):
+	for i in 2:
+		var id: int = pair[i]
+		var have: bool = g.clone_growth.ranks.has(id)
+		var start := pos + Vector2(i*width/2,0)
+		var tint := Color("84f1d2") if have else Color("ffe0ac")
+		g.draw_target.draw_circle(start+Vector2(5,-5),4,tint,have,-1.0 if have else 1.5,true)
+		g.label_fit(start+Vector2(17,0),g.clone_growth.name_for(g,id),width/2-19,15,tint)
+
+func pause_goal(g):
+	var goal := progress(g)
+	if goal.is_empty(): return
+	for i in goal.pairs.size():
+		var pair: Array = goal.pairs[i]
+		var x: int = 160 + 658*i
+		var title: String = pair[3 if g.options84.english else 2]
+		var tint := Color("84f1d2") if g.clone_growth.active(pair[0]) else Color("ffdb94")
+		g.cute_panel(Rect2(x,579,302,60),Color("1a1836"),tint,12,1)
+		g.text_center_fit(Vector2(x+151,601),goal.title + " · " + title if goal.pairs.size()==2 else title,284,16,tint)
+		draw_pair(g,pair,Vector2(x+12,626),278)

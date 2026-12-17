@@ -6775,7 +6775,10 @@ func draw_hud():
 	if active_encounter_index >= 0: altar.hud(self)
 	device.hud(self)
 	helper.hud(self)
-	if not goal_hud.is_empty(): clone_stats.draw_goal(self,goal_hud)
+	if not goal_hud.is_empty():
+		var hint_y := 157 if effects.is_empty() else 92
+		if hint_y == 92 and (pop.wallet_time > 0 or collection.goals.has(meta.climb_pin)): hint_y = -1
+		clone_stats.draw_goal(self,goal_hud,hint_y)
 	var pause_center: = HUD_PAUSE_BOUNDS.get_center()
 	CombatHUD.panel(self, HUD_PAUSE_BOUNDS, gold99, MoonUI.INK, 13)
 	if state == "play" and HUD_PAUSE_BOUNDS.has_point(ui_cursor.position): draw_hover_rim(HUD_PAUSE_BOUNDS, 12)

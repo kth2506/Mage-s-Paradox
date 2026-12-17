@@ -22,6 +22,7 @@ var explosions: = []
 var ripples: = []
 var ranks: = {}
 var activations := {}
+var first_trigger_at := {}
 var pending_sound := ""
 var sound_left := 0.0
 var cues := {}
@@ -58,6 +59,7 @@ func reset():
 	vault.reset()
 	ranks.clear()
 	activations.clear()
+	first_trigger_at.clear()
 	pending = 0
 	cleared_floor = 0
 	overflow = 0
@@ -215,11 +217,16 @@ func evolution(id: int) -> Array:
 	var pair := recipe(id)
 	return pair if not pair.is_empty() and ranks.has(partner_id(pair, id)) else []
 
+# Run counts survive checkpoints. The brief celebration should not replay on resume.
+func count_trigger(key, now: float):
+	if not activations.has(key): first_trigger_at[key] = now
+	activations[key] = activations.get(key, 0) + 1
+
 # Count successful casts or shatters, coalescing repeated hits into one short cue.
 func signal_evolution(g, id: int, point: Vector2, suffix := ""):
 	var pair := recipe(id)
 	var key: int = pair[0]
-	activations[key] = activations.get(key, 0) + 1
+	count_trigger(key, g.elapsed)
 	if key == TRAIL:
 		if twin_announced: return
 		twin_announced = true
@@ -288,7 +295,7 @@ func advances_link(id: int) -> bool:
 func signal_link(g, owner: int, point: Vector2):
 	var link := link_for(owner)
 	var key: String = link[3]
-	activations[key] = activations.get(key, 0) + 1
+	count_trigger(key, g.elapsed)
 	if not g.options84.skill_fx: return
 	cues[key] = {"point": point, "age": 0.0, "hits": 1, "suffix": "", "link": link}
 

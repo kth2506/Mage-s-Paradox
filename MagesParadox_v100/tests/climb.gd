@@ -209,6 +209,7 @@ func run():
 	check_memory_lord(g)
 	await check_clone_stats(g)
 	await check_goal_hud(g)
+	await check_trigger_guidance(g)
 	print("PASS climb")
 	quit()
 
@@ -1945,3 +1946,58 @@ func check_goal_hud(g):
 	g.replay_id = -1
 	g.meta.clone_goal = ""
 	assert(stats.progress(g).is_empty())
+
+func check_trigger_guidance(g):
+	var c = g.clone_growth
+	var stats = g.clone_stats
+	g.restart(true,false,false,false,0,0)
+	g.state = "play"
+	g.options84.hints = true
+	g.double_active = true
+	g.double_recharge = 0
+	g.enemies.clear()
+	g.spawn_enemy(false)
+	for row in c.EVOLUTIONS + c.LINKS:
+		c.reset()
+		g.meta.clone_goal = row[3]
+		assert(stats.goal_hint(g,stats.progress(g)).is_empty())
+		for id in stats.progress(g).ids: c.acquire(g,id)
+		for english in [true,false]:
+			g.options84.english = english
+			var hint: String = stats.goal_hint(g,stats.progress(g))
+			assert(not hint.is_empty() and g.fit_text(hint,311,15) == g.ui_text(hint))
+		if row in c.LINKS:
+			c.signal_evolution(g,row[0],g.player)
+			assert(stats.progress(g).triggers == 0)
+			c.signal_link(g,row[0],g.player)
+		else: c.signal_evolution(g,row[0],g.player)
+		assert(stats.progress(g).triggers == 1 and stats.progress(g).celebrate)
+		g.elapsed += 2.1
+		assert(stats.goal_hint(g,stats.progress(g)).is_empty())
+	c.reset()
+	g.meta.clone_goal = "Rift Reflux"
+	for id in stats.progress(g).ids: c.acquire(g,id)
+	var a: Vector2 = g.player
+	var b := a + Vector2.RIGHT * 160
+	g.double_position = a
+	g.player = b
+	c.styles.swap(g,a,b)
+	c.styles.tick(g,0.5)
+	assert("1.5" in stats.goal_hint(g,stats.progress(g)))
+	g.seal_locked = true
+	assert(stats.goal_hint(g,stats.progress(g)).is_empty())
+	g.seal_locked = false
+	g.options84.hints = false
+	assert(stats.goal_hint(g,stats.progress(g)).is_empty())
+	g.options84.hints = true
+	g.queue_redraw()
+	await process_frame
+	await process_frame
+	c.styles.swap(g,b,a)
+	assert(stats.goal_hint(g,stats.progress(g)) == "첫 발동 성공!")
+	g.queue_redraw()
+	await process_frame
+	await process_frame
+	assert(g.climb_save.capture(g))
+	g.climb_save.resume_run(g)
+	assert(stats.progress(g).triggers == 1 and not stats.progress(g).celebrate)

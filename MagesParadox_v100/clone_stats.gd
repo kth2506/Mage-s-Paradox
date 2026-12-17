@@ -248,10 +248,62 @@ func progress(g) -> Dictionary:
 		for id in [pair[0],pair[1]]:
 			ids.append(id)
 			if not c.ranks.has(id): missing.append(id)
-	return {"title":target[3 if g.options84.english else 2], "pairs":pairs, "ids":ids,
+	var key = target[3] if pairs.size() == 2 else target[0]
+	var age: float = g.elapsed - c.first_trigger_at[key] if c.first_trigger_at.has(key) else INF
+	return {"triggers":c.activations.get(key,0), "celebrate":age >= 0 and age < 2.0,
+		"title":target[3 if g.options84.english else 2], "pairs":pairs, "ids":ids,
 		"missing":missing, "count":ids.size()-missing.size()}
 
-func draw_goal(g, goal: Dictionary):
+func goal_hint(g, goal: Dictionary) -> String:
+	if goal.is_empty() or not goal.missing.is_empty() or not g.options84.hints: return ""
+	if g.room_clear or g.exit_open or g.seal_locked or g.phase_guard > 0 or g.boss_link.in_focus(g): return ""
+	var en: bool = g.options84.english
+	if goal.celebrate: return "First trigger!" if en else "첫 발동 성공!"
+	if goal.triggers > 0 or g.swap_path.danger or g.enemies.is_empty(): return ""
+	if not g.double_active: return "Summon your clone" if en else "먼저 분신을 소환하세요"
+	var c = g.clone_growth
+	var style = c.styles
+	var link: bool = goal.pairs.size() == 2
+	var owner: int = goal.ids[0]
+	if owner == c.BLINK or (link and owner == c.LINK):
+		var left: float = minf(style.line_left,style.return_left) if link else style.return_left
+		if left <= 0:
+			var window: float = style.LINE_TIME if link else style.RETURN_TIME
+			return ("Swap twice within %.1fs" if en else "%.1f초 안에 교대로 왕복하세요") % window
+		if g.double_position.distance_to(style.anchor) > style.RETURN_RADIUS:
+			return "Place clone on the mark" if en else "출발 지점에 분신을 놓으세요"
+		if g.double_recharge >= left: return "Start a fresh round trip" if en else "다음 교대부터 다시 왕복하세요"
+		var seconds := ceilf(left*10.0)/10.0
+		if g.double_recharge > 0: return ("Return window · %.1fs" if en else "귀환 가능 시간 · %.1f초") % seconds
+		return ("Swap back now · %.1fs" if en else "지금 교대로 귀환 · %.1f초") % seconds
+	if owner == c.SPAWN or (link and owner == c.MIRROR and style.guard_left <= 0):
+		return ("Summon gunner · %d more swaps" if en else "사수 소환까지 교대 %d회") % (3-style.swaps)
+	if owner == c.MIRROR:
+		if link and style.guard_left <= maxf(g.double_recharge, g.ult_cooldown if g.ult_fx <= 0 else 0):
+			return "Summon another gunner" if en else "다음 사수에 맞춰 궁극기를 쓰세요"
+		if g.ult_fx > 0:
+			if g.double_recharge >= g.ult_fx: return "Try on the next ultimate" if en else "다음 궁극기에 맞춰 교대하세요"
+			return ("Swap during ult · %.1fs" if en else "궁극기 중 교대 · %.1f초") % (ceilf(g.ult_fx*10.0)/10.0)
+		var ult: int = g.ultimate_kind(g.spells)
+		if ult < 0: return "Equip an ultimate" if en else "궁극기를 먼저 장착하세요"
+		if g.ult_cooldown > 0: return ("Ultimate ready in %.1fs" if en else "궁극기 준비까지 %.1f초") % (ceilf(g.ult_cooldown*10.0)/10.0)
+		if ult != 15 and g.ultimate_targets(ult) == 0: return "Move into ultimate range" if en else "적을 궁극기 사거리 안에 두세요"
+		return "Cast ultimate, then swap" if en else "궁극기를 쓰고 바로 교대하세요"
+	if owner == c.SAVE or (link and owner == c.FEED):
+		if g.no_heal: return "Healing blocked" if en else "회복이 차단되어 있어요"
+		if link and c.stored >= c.BANK_CAP: return "Swap to spend stored stars" if en else "교대로 저장한 별을 먼저 쓰세요"
+		if not link and g.hp >= g.max_hp and not (c.active(c.FEED) and c.stored < c.BANK_CAP):
+			return "Ready when hurt" if en else "체력이 줄면 회복할 수 있어요"
+		return "Hit one nearby foe together" if en else "가까운 적 하나를 분신과 함께 맞히세요"
+	if owner == c.FEED:
+		if g.shield_hp >= 24: return "Shield full" if en else "보호막이 가득 찼어요"
+		if c.stored == 0: return "Catch mob shots on the thread" if en else "연결선으로 일반 적의 탄을 받으세요"
+		return ("Swap to fire · %d stars" if en else "적 근처에서 교대 · 저장한 별 %d개") % c.stored
+	if owner == c.TRAIL and not link: return "Swap near an enemy" if en else "적 가까이에서 교대하세요"
+	if owner == c.LINK: return "Swap to raise a wall" if en else "교대로 감속 벽을 세우세요"
+	return "Swap through an enemy" if en else "적을 가로질러 교대하세요"
+
+func draw_goal(g, goal: Dictionary, hint_y: int):
 	var done: bool = goal.missing.is_empty()
 	var edge := Color("84f1d2") if done else Color("ffdb94")
 	var box := Rect2(16,123,329,30)
@@ -259,7 +311,15 @@ func draw_goal(g, goal: Dictionary):
 	var tag := ("Done" if g.options84.english else "완성") if done else ("Goal" if g.options84.english else "목표")
 	g.label_fit(Vector2(26,143),tag + " · " + goal.title,156,15,edge)
 	g.text_center_fit(Vector2(201,143),"%d/%d" % [goal.count,goal.ids.size()],39,16,Color.WHITE)
-	for i in goal.ids.size():
+	if done:
+		var count := ("×%d" if g.options84.english else "발동 %d회") % goal.triggers
+		g.text_center_fit(Vector2(279,143),count,112,15,edge if goal.triggers else Color("d6c9e7"))
+		var hint := goal_hint(g,goal) if hint_y >= 0 else ""
+		if hint != "":
+			var tint := edge if goal.celebrate else Color("ffdb94")
+			g.cute_panel(Rect2(16,hint_y,329,25),Color("181831f5"),tint,9,1)
+			g.text_center_fit(Vector2(180,hint_y+18),hint,311,15,tint)
+	for i in range(0 if done else goal.ids.size()):
 		var id: int = goal.ids[i]
 		var slot := Rect2(225 + i*27 + 4*(i/2),126,24,24)
 		var owned: bool = id not in goal.missing

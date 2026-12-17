@@ -244,6 +244,7 @@ func run():
 	await check_opening_story(g)
 	await check_letters(g)
 	await check_signals(g)
+	await check_reunion(g)
 	print("PASS climb")
 	quit()
 
@@ -2259,7 +2260,7 @@ func check_letters(g):
 
 func check_signals(g):
 	var mail = g.signal_mail
-	for n in [1,4,7,10,13,16,19,25,31,37,43,49,55,61,67,73,79,85,88,94,178,181,193]+range(91,176,6):
+	for n in [1,4,7,10,13,16,19,25,31,37,43,49,55,61,67,73,79,85,88,94,178,181,193]+range(91,176,6)+[187,199,205,217,229,235,247,259,265,277,289,295,307,319,325,337,349,355]:
 		g.restart(true)
 		g.endless_round = n
 		g.enter_endless_round()
@@ -2286,7 +2287,7 @@ func check_signals(g):
 		assert(mail.second.is_finite() == ((n>=31 and n<61) or n>=91))
 		if mail.second.is_finite(): assert(not mail.aligned(a,mail.point))
 		if n>=91:
-			if n<121:
+			if mail.pattern(n)<121:
 				assert(not mail.matches(n,mail.second,b+Vector2.ONE))
 				assert(mail.matches(n,a,mail.point))
 			else:
@@ -2305,7 +2306,7 @@ func check_signals(g):
 		await process_frame
 		await process_frame
 		g.begin_time_double()
-		if n>=61 and (n<121 or n>=151):
+		if n>=61 and (mail.pattern(n)<121 or mail.pattern(n)>=151):
 			assert(not mail.completed and mail.returning and g.shield_hp == shield)
 			var pos: Vector2 = mail.point
 			assert(g.climb_save.capture(g))
@@ -2330,12 +2331,71 @@ func check_signals(g):
 	g.open_journal("title")
 	press_key(g,KEY_N)
 	press_key(g,KEY_TAB)
-	assert(g.apprentice.signals and g.apprentice.region==5)
-	for i in 6:
-		assert(g.apprentice.region==5-i)
+	assert(g.apprentice.signals and g.apprentice.region==11)
+	for i in 12:
+		assert(g.apprentice.region==11-i)
 		g.queue_redraw()
 		await process_frame
 		await process_frame
 		press_key(g,KEY_LEFT)
 	press_key(g,KEY_TAB)
 	assert(not g.apprentice.signals and g.apprentice.visible)
+
+func check_reunion(g):
+	for n in [240,360,240]:
+		g.restart(true)
+		g.endless_round = n
+		g.enter_endless_round()
+		g.open_exit(g.player)
+		g.player = g.exit_position
+		g.enter_exit()
+		var c = g.clone_growth
+		var v = c.vault
+		c.claim(g,1)
+		var ranks: Dictionary = c.ranks.duplicate()
+		v.pos.y = v.TOP
+		v.tick(g,0.05)
+		check_passage(g)
+		assert(v.reunion.phase == v.Reunion.APPROACH and g.state=="clone_growth")
+		g.climb_save.resume_run(g)
+		assert(v.reunion.phase == v.Reunion.APPROACH and g.tower_floor()==n)
+		if g.options84.english:
+			press_key(g,KEY_ESCAPE)
+		else:
+			var elapsed: float = g.elapsed
+			Input.action_press("ui_up")
+			for j in 32: g._process(0.05)
+			Input.action_release("ui_up")
+			assert(v.reunion.phase == v.Reunion.TALK and v.reunion.line==0)
+			press_key(g,KEY_SPACE)
+			g.climb_save.resume_run(g)
+			assert(v.reunion.phase==v.Reunion.TALK and v.reunion.line==1)
+			while v.reunion.phase==v.Reunion.TALK:
+				for j in 5: g._process(0.05)
+				await process_frame
+				press_key(g,KEY_ENTER)
+			assert(v.reunion.phase==v.Reunion.LEAVE and g.elapsed==elapsed)
+			var tap := InputEventScreenTouch.new()
+			tap.pressed = true
+			v.touch(g,tap,Vector2(640,180))
+			for j in 30:
+				g._process(0.05)
+				if g.passage.active(): break
+		check_passage(g)
+		assert(g.state=="play" and g.tower_floor()==n+1 and c.ranks==ranks)
+		if n==360: g.options84.english=true
+	g.options84.english=false
+	var checkpoint: String = g.meta.checkpoint
+	g.open_journal("title")
+	press_key(g,KEY_N)
+	for n in [360,240]:
+		press_key(g,KEY_ENTER)
+		var replay = g.apprentice.replay
+		assert(replay != null and replay.replay_floor == n)
+		press_key(g,KEY_SPACE)
+		for j in 32: g._process(0.05)
+		assert(replay.phase == replay.TALK)
+		await process_frame
+		press_key(g,KEY_ESCAPE)
+		assert(g.apprentice.replay == null and g.state == "journal" and g.meta.checkpoint == checkpoint)
+		for j in 4: press_key(g,KEY_UP)

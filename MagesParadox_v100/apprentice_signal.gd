@@ -33,7 +33,25 @@ const LINES := {
 	157: ["“끝까지 읽었어요. 딱 한 줄이 비었어요.”", "“I read to the end. One line was blank.”"],
 	163: ["“제가 이름을 쓰면 잉크가 사라져요.”", "“When I sign my name, the ink fades.”"],
 	169: ["“그런데 두드린 자국은 남아 있어요.”", "“But the dents from my knocks stay.”"],
-	175: ["“책을 밧줄에 댈게요. 딱 두 번, 잘 들어요.”", "“The book is against the rope. Listen. Twice.”"]
+	175: ["“책을 밧줄에 댈게요. 딱 두 번, 잘 들어요.”", "“The book is against the rope. Listen. Twice.”"],
+	187: ["“한 번. 분명히 한 번 울렸어요.”","“Once. I felt one knock.”"],
+	199: ["“손을 떼지 마세요. 제가 그쪽으로 갈게요.”","“Hold on. I’m coming your way.”"],
+	205: ["“저도 박자가 좀 빨라졌어요. 들켜 버렸네요.”","“My heart’s racing too. Now you know.”"],
+	217: ["“밧줄이 너무 무거워요. 손이 자꾸 미끄러져요.”","“The rope’s so heavy. My hands keep slipping.”"],
+	229: ["“시계가 멈췄어요. 지금이 기회예요.”","“The clock stopped. This is our chance.”"],
+	235: ["“큰 바늘에 묶었어요. 계단 위에서 만나요.”","“I tied it to the big hand. Meet me upstairs.”"],
+	247: ["“맨날 등만 봤는데, 옆에서 걸으니 이상해요.”","“I used to follow you. Now we walk side by side.”"],
+	259: ["“저기 잠든 분, 우리 실험실을 꿈꾸고 있어요.”","“That sleeper is dreaming of our lab.”"],
+	265: ["“의자 밑에 제 이름을 새긴 거, 알고 계셨어요?”","“Did you know I carved my name under my chair?”"],
+	277: ["“꿈에서 깬 분들께 표를 한 장씩 드렸어요.”","“I gave each waking mage a ticket.”"],
+	289: ["“모두 같은 자리에 앉겠대요. 창가 맨 뒤요.”","“They all want your seat. Back row, by the window.”"],
+	295: ["“저기 봐요. 첫 배가 돛을 올려요!”","“Look! The first ship is raising sail!”"],
+	307: ["“승객 명단에 같은 이름이 한가득이에요.”","“The passenger list is all one name.”"],
+	319: ["“빈 줄이 하나 있어요. 누가 빠졌을까요?”","“One line is empty. Who’s missing?”"],
+	325: ["“제 이름을 써 봤어요. 이번엔 번지기만 해요.”","“I wrote my name. This time it only smudged.”"],
+	337: ["“아직 실험실 문밖에 있는 분이 계세요.”","“Someone’s still outside the lab.”"],
+	349: ["“맨 처음 그날 밤에 멈춰 계신 거예요.”","“They’re stuck on that very first night.”"],
+	355: ["“문을 열 용기가 날 때까지 같이 기다려요.”","“Let’s wait together until they’re ready.”"]
 }
 const CYAN := Color("8bffe5")
 const GOLD := Color("ffe396")
@@ -121,7 +139,13 @@ func crosses(a: Vector2,b: Vector2,p: Vector2) -> bool:
 func aligned(a: Vector2,b: Vector2) -> bool:
 	return crosses(a,b,point) and (not second.is_finite() or crosses(a,b,second))
 
+# Second ascent alternates a rescue (two knots), a relay and a written reply.
+func pattern(start: int) -> int:
+	if start<=180: return start
+	return [121,91,151,121,151,91][int((start-181)/30)]
+
 func matches(start: int,a: Vector2,b: Vector2) -> bool:
+	start = pattern(start)
 	if start>=91 and start<121: return crosses(a,b,second if returning else point)
 	if start>=151 and returning: return crosses(a,b,second)
 	return aligned(a,b)
@@ -133,7 +157,8 @@ func swapped(g,a: Vector2,b: Vector2,prize: bool):
 		if prize: respond(g,false)
 		return
 	if not matches(start,a,b): return
-	if (start >= 61 and start < 121 or start >= 151) and not returning:
+	var kind := pattern(start)
+	if (kind >= 61 and kind < 121 or kind >= 151) and not returning:
 		returning = true
 		hint = 4.0
 		g.sfx("chain",1.18)
@@ -165,8 +190,8 @@ func draw(g):
 		var q: Vector2 = p.round()
 		var bob := roundi(sin(g.anim_time*4)*4) if g.options84.skill_fx else 0
 		if start>=91:
-			var waiting := start<121 and not returning and other
-			Scene.sprite(d,Scene.clue(start,other),q+Vector2(0,bob-8),4)
+			var waiting := pattern(start)<121 and not returning and other
+			Scene.sprite(d,Scene.clue(pattern(start),other),q+Vector2(0,bob-8),4)
 			if waiting: continue
 			g.MoonUI.glint(g,q+Vector2(0,bob-34),8,tint)
 		for side in [-1,1]:
@@ -194,12 +219,13 @@ func hud(g):
 	elif not completed and hint > 0 and g.options84.hints:
 		line = "Swap through the letter" if en else "조수의 신호 · 편지를 가로질러 교대"
 		if second.is_finite(): line = "Cross both letters in one swap" if en else "조수의 신호 · 한 번의 교대로 편지 두 장 관통"
-		if start>=151:
+		var kind := pattern(start)
+		if kind>=151:
 			line = "Cross quill and book together" if en else "깃펜과 책을 한 번에 관통"
 			if returning: line = "Cross the book again" if en else "답신 · 책을 한 번 더 관통"
-		elif start>=121:
+		elif kind>=121:
 			line = "Cross both knots in one swap" if en else "한 번의 교대로 두 매듭 연결"
-		elif start>=91:
+		elif kind>=91:
 			line = "Cross the crystal first" if en else "꿈의 수정을 먼저 관통"
 			if returning: line = "Now cross the scarf" if en else "다음 교대로 목도리 관통"
 		elif start >= 61:

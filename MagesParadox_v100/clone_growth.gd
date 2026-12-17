@@ -492,6 +492,10 @@ func claim(g, index: int):
 
 func finish_stairs(g):
 	g.apprentice.remember(g) # Also covers stairs saved before the letters existed.
+	if g.exit_open and pending==0 and g.tower_floor() in [240,360] and vault.reunion.phase==vault.Reunion.OFF:
+		vault.reunion.begin(g)
+		g.climb_save.capture(g)
+		return
 	var reward: int = vault.reward
 	vault.reset()
 	if pending > 0:

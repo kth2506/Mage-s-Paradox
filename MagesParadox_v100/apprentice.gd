@@ -35,9 +35,12 @@ const LETTERS := [
 	"“The first ship sailed. From the deck", "you all waved with the same hand.”"],
 	["“이젠 제가 직접 쓸 수 있어요.", "잉크 얼룩은 좀 봐주세요, 선생님.”",
 	"“I can write to you myself now.", "Please forgive the ink stains.”"],
-	["상자 속에 새 쪽지가 한 장 있다.", "“이번엔 제가 선생님을 찾으러 갈게요.”",
-	"A fresh note in the chest.", "“This time I’m coming to find you.”"]
+	["상자 속에 새 쪽지가 한 장 있다.", "“문 앞에 계신 첫 선생님도 데려가요.”",
+	"A fresh note in the chest.", "“Let’s bring the first you home, too.”"]
 ]
+const Reunion := preload("res://reunion.gd")
+const REPLAY := Rect2(674,565,336,54)
+var replay: Reunion
 const LOG := Rect2(64,24,280,48)
 var signals := false
 var region := 0
@@ -148,12 +151,24 @@ func stairs(g,v):
 func row(i: int) -> Rect2:
 	return Rect2(74,100+i*47,360,43)
 
+func can_replay(g) -> bool:
+	return visible and not signals and index in [7,11] and index < count_pages(g)
+
 func handle(g,event) -> bool:
+	if replay != null:
+		replay.input(g,event)
+		if replay.finished: replay = null
+		return true
 	var key := KEY_NONE
 	var p := Vector2(-1,-1)
 	if event is InputEventKey and event.pressed and not event.echo: key = event.keycode
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		p = g.make_input_local(event).position
+	if can_replay(g) and (key in [KEY_ENTER,KEY_KP_ENTER] or REPLAY.has_point(p)):
+		replay = Reunion.new()
+		replay.replay_floor = (index+1)*g.TOWER_SPAN
+		replay.begin(g)
+		return true
 	var last := count_pages(g)-1
 	if not visible:
 		if key != KEY_N and not OPEN.has_point(p): return false
@@ -170,8 +185,8 @@ func handle(g,event) -> bool:
 				if g.meta.heard_signals.has(str(n)): region = int(n/30)
 	elif signals:
 		if key in [KEY_UP,KEY_LEFT]: region = maxi(0,region-1)
-		if key in [KEY_DOWN,KEY_RIGHT]: region = mini(5,region+1)
-		for i in 6:
+		if key in [KEY_DOWN,KEY_RIGHT]: region = mini(11,region+1)
+		for i in 12:
 			if row(i).has_point(p): region = i
 	elif key in [KEY_UP,KEY_LEFT]: index = maxi(0,index-1)
 	elif key in [KEY_DOWN,KEY_RIGHT]: index = maxi(0,mini(last,index+1))
@@ -181,6 +196,9 @@ func handle(g,event) -> bool:
 	return true
 
 func draw(g):
+	if replay != null:
+		replay.draw(g)
+		return
 	var en: bool = g.options84.english
 	var heading := ("Apprentice" if en else "조수의 흔적") + "   %d / %d" % [count_pages(g), LETTERS.size()]
 	if not visible:
@@ -200,11 +218,13 @@ func draw(g):
 		g.text_center_fit(row(i).get_center()+Vector2(0,7),label,330,19,tint(i) if found else Color("a295af"))
 	if count_pages(g) > 0:
 		draw_letter(g,Vector2(842,365),index,g.anim_time,true)
+		if can_replay(g):
+			g.cute_button(REPLAY,("Replay scene" if en else "장면 다시보기")+("" if g.touch.enabled else " · Enter"))
 	else:
 		g.text_center_fit(Vector2(842,365),"Clear floor 30 and take the sanctuary stairs." if en else "30층 돌파 후 성소의 계단에서 첫 단서를 찾으세요.",690,24,Page.CREAM)
 
 func draw_signals(g,en: bool):
-	for i in 6:
+	for i in 12:
 		var label := ("F%d – %d" if en else "%d ~ %d층") % [i*30+1,(i+1)*30]
 		var total := 0
 		var heard := 0
@@ -225,5 +245,5 @@ func draw_signals(g,en: bool):
 		g.text_center_fit(Vector2(884,y+41),line,610,20,Page.CREAM if heard else Color("9d90b4"))
 		k+=1
 	if region>=3 and count_pages(g)>=region:
-		Scene.draw(g,Vector2(254,503),region-1,g.anim_time)
+		Scene.draw(g,Vector2(842,505),(region-1)%6,g.anim_time)
 	g.text_center_fit(Vector2(838,625),"Swap through a signal before the boss arrives." if en else "해당 층부터 보스 등장 전까지 교대로 신호에 답하세요.",720,18,Page.LILAC)

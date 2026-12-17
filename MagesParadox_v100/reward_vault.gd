@@ -1,6 +1,8 @@
 extends RefCounted
 
 
+const Reunion := preload("res://reunion.gd")
+var reunion := Reunion.new()
 const START: = Vector2(640, 541)
 const GOLD: = Color("ffe3a6")
 const Page: = preload("res://vault_ui.gd")
@@ -102,6 +104,9 @@ func draw_mage(g, scale: float):
 	if climbing and g.options84.glow:
 		g.draw_texture_rect(g.GLOW_ART,Rect2(feet-Vector2(64,95),Vector2(128,128)),false,Color("ffe1af88"))
 	g.skins.walk(g, gait, feet, scale, true)
+	if g.tower_floor() > 240:
+		var bob := roundi(sin(time*7)*2) if g.options84.skill_fx else 0
+		Reunion.Art.sprite(g,Reunion.Art.CHILD,feet+Vector2(53,-30+bob),4,true)
 
 func draw_altar(g, p: Vector2, tint: Color, id: int):
 	Stone.altar(g,p,p == altar(selected))
@@ -111,6 +116,7 @@ func draw_altar(g, p: Vector2, tint: Color, id: int):
 	g.draw_texture_rect_region(g.UPGRADE_PIXEL_ICONS, Rect2(gem - Vector2.ONE * 25, Vector2.ONE * 50), g.icon_cell(g.clone_growth.icon(g, id)))
 
 func reset():
+	reunion = Reunion.new()
 	ceremony.clear()
 	shortcut = false
 	reward = -1
@@ -139,6 +145,9 @@ func walk_to(i: int):
 	target = altar(i) + Vector2(0, 94)
 
 func touch(g, event, p: Vector2):
+	if reunion.phase != Reunion.OFF:
+		reunion.input(g,event,p)
+		return
 	if ceremony.active():
 		if event is InputEventScreenTouch and event.pressed: skip_ceremony(g)
 		return
@@ -180,6 +189,9 @@ func skip_ceremony(g):
 	time = 0
 
 func handle(g, event):
+	if reunion.phase != Reunion.OFF:
+		reunion.input(g,event)
+		return
 	if ceremony.active():
 		if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_SPACE, KEY_ENTER]:
 			skip_ceremony(g)
@@ -221,6 +233,9 @@ func handle(g, event):
 				if not target.is_finite(): selected = i
 
 func tick(g, dt: float):
+	if reunion.phase != Reunion.OFF:
+		reunion.tick(g,dt)
+		return
 	escort.tick(pos.x, 640, dt)
 	time += dt
 	if ceremony.active():
@@ -263,6 +278,9 @@ func tick(g, dt: float):
 		g.clone_growth.claim(g, selected)
 
 func draw(g):
+	if reunion.phase != Reunion.OFF:
+		reunion.draw(g)
+		return
 	var zone := Region.hall(g)
 	Region.backdrop(g,zone,time)
 	if ceremony.active():

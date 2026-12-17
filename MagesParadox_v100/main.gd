@@ -1745,6 +1745,9 @@ func _process(dt):
 	region_music.update(dt, target_mix)
 	if passage.active():
 		passage.tick(self,dt)
+	elif state == "journal" and apprentice.replay != null:
+		apprentice.replay.tick(self,minf(dt,0.05))
+		if apprentice.replay.finished: apprentice.replay = null
 	elif state == "memory_lord":
 		memory_lord.tick(self, minf(dt, 0.05))
 	elif state == "memory_room":
@@ -4492,6 +4495,7 @@ func journal_entries() -> Array:
 
 func open_journal(back: String):
 	apprentice.visible = false
+	apprentice.replay = null
 	clone_stats.reset()
 	journal_return = back
 	journal_by_score = false

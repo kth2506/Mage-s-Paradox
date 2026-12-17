@@ -243,6 +243,7 @@ func run():
 	await check_opening_pace(g)
 	await check_opening_story(g)
 	await check_letters(g)
+	await check_signals(g)
 	print("PASS climb")
 	quit()
 
@@ -2255,3 +2256,63 @@ func check_letters(g):
 	press_key(g, KEY_B)
 	press_key(g, KEY_N)
 	assert(g.clone_stats.visible and not book.visible)
+
+func check_signals(g):
+	var mail = g.signal_mail
+	for n in [1,4,7,10,13,16,19,25,31,37,43,49,55,61,67,73,79,85,88,91,193]:
+		g.restart(true)
+		g.endless_round = n
+		g.enter_endless_round()
+		g.update_combat_camera(1)
+		g.boss_cycle_elapsed = 5
+		var seed_before: int = g.rng.state
+		mail.tick(g,0.02)
+		assert(g.rng.state == seed_before)
+		var shield: float = g.shield_hp
+		if n in [1,16,88,91,193]:
+			assert(not mail.point.is_finite() and mail.encounter(g) == 0)
+			continue
+		if n < 13:
+			assert(not mail.point.is_finite())
+			mail.swapped(g,g.player,g.player+Vector2.RIGHT*150,false)
+			assert(not mail.completed)
+			mail.swapped(g,g.player,g.player+Vector2.RIGHT*150,true)
+			assert(mail.completed and mail.reply>0 and g.shield_hp == shield)
+			continue
+		assert(mail.point.is_finite() and g.on_floor(mail.point,13))
+		var a: Vector2 = g.player
+		var b: Vector2 = a+a.direction_to(mail.point)*226
+		assert(mail.aligned(a,b) and not mail.aligned(a,a))
+		assert(mail.second.is_finite() == (n>=31 and n<61))
+		if mail.second.is_finite(): assert(not mail.aligned(a,mail.point))
+		g.boss_spawned = true
+		mail.swapped(g,a,b,false)
+		assert(not mail.completed and not mail.returning)
+		g.boss_spawned = false
+		g.enemies.clear()
+		g.gems = [{"kind":"xp","p":a},{"kind":"magnet","p":b}]
+		g.double_active = true
+		g.double_position = b
+		g.double_recharge = 0
+		g.queue_redraw()
+		await process_frame
+		await process_frame
+		g.begin_time_double()
+		if n>=61:
+			assert(not mail.completed and mail.returning and g.shield_hp == shield)
+			var pos: Vector2 = mail.point
+			assert(g.climb_save.capture(g))
+			g.climb_save.resume_run(g)
+			g.state = "play"
+			assert(mail.point == pos and mail.returning)
+			g.double_recharge = 0
+			g.begin_time_double()
+		assert(mail.completed and g.shield_hp == shield+8)
+		assert(g.gems[0].magnetized and not g.gems[1].has("magnetized"))
+		assert(g.climb_save.capture(g))
+		g.climb_save.resume_run(g)
+		g.state = "play"
+		mail.swapped(g,a,b,false)
+		assert(mail.completed and g.shield_hp == shield+8)
+		g.endless_round = n+1
+		assert(mail.encounter(g) == n)

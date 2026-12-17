@@ -95,6 +95,7 @@ const LIVE: = {
 	"clone_growth.rune": "active choosing uses",
 	"clone_growth.vault": "climbing shortcut pos selected reward",
 	"rhythm": "pierced",
+	"signal_mail": "point second returning completed reply hint knock",
 	"past_mage": "damage_at_start flawless fallen teamed chosen skin best_count best_angle recalled_count recalled_axis",
 	"past_mage.room": "origin hit",
 	"first_climb": "showcase_left showcase_slot showcase_power old_radius partner reading returning first_trail finish_left reveal_left trail_from trail_to trail_element beats prompt age rest retry_at hammer_tries show_result cheapest affordable",

@@ -408,6 +408,7 @@ var treats: = preload("res://field_treats.gd").new()
 var xp_stars: = preload("res://xp_stars.gd").new()
 var pop: = preload("res://combat_pop.gd").new()
 var feedback: = preload("res://battle_feedback.gd").new()
+var signal_mail := preload("res://apprentice_signal.gd").new()
 var rhythm: = preload("res://climb_rhythm.gd").new()
 var enemies: Array = []
 var gems: Array = []
@@ -1019,6 +1020,7 @@ func restart(start_endless: bool = false, start_at_islands: bool = false, start_
 	level = 1
 	xp = 0
 	kills = 0
+	signal_mail.reset()
 	rhythm.reset()
 	rhythm.peak = 0
 	elite_kills = 0
@@ -1388,6 +1390,7 @@ func best_tower_floor() -> int:
 	return best
 
 func enter_endless_round(continue_from_player: bool = false):
+	signal_mail.reset()
 	rhythm.reset()
 	boss_cycle_elapsed = 0.0
 	clear_bonus = 0.0
@@ -2210,6 +2213,7 @@ func step(dt, combat_seconds: float = -1.0):
 	elapsed += dt
 	cues.tick(self, dt)
 	rhythm.tick(dt)
+	signal_mail.tick(self,dt)
 	if challenge_wave == 2: altar.time_left = maxf(0, altar.time_left - dt)
 	feedback.tick(dt)
 	pop.tick(self, dt)
@@ -3150,7 +3154,9 @@ func begin_time_double(landing: Vector2 = Vector2.INF):
 	if training.rank("step") > 0 and double_recharge > 0:
 		double_recharge = minf(double_recharge, SWAP_COOLDOWN - training.STEP_REDUCTION * training.rank("step"))
 		tower_echo.cooldown_factor = double_recharge / SWAP_COOLDOWN
-	if rune_swap: rune.trigger(self, origin, end, hits)
+	if rune_swap:
+		rune.trigger(self, origin, end, hits)
+		signal_mail.swapped(self,origin,end,earned_charge)
 	twin.tallying = false
 	star_lane.resolve(self, origin, end, use_lane, width)
 	if not target.is_empty() and boss_link.strike_time > 0:
@@ -5920,6 +5926,7 @@ func draw_dungeon_world():
 	past_mage.draw_inherited(self)
 	if past_mage.duel >= 0: past_mage.draw_hazard(self)
 	if past_mage.remaining > 0: past_mage.draw_badge(self)
+	signal_mail.draw(self)
 	rhythm.draw_stars(self)
 	star_lane.draw(self)
 	if swap_path.linked or swap_path.flank_point.is_finite(): boss_link.draw_thread(self)
@@ -6070,6 +6077,7 @@ func draw_screen():
 	draw_target.draw_texture_rect(VIGNETTE_ART, Rect2(0, 0, W, H), false)
 	if state in ["play", "awakening"]:
 		draw_hud()
+		signal_mail.hud(self)
 		first_climb.draw(self)
 		seal_prompt.draw(self)
 		if arrival_fx > 0.0:

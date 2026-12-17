@@ -211,6 +211,7 @@ func run():
 	await check_goal_hud(g)
 	await check_trigger_guidance(g)
 	await check_opening_pace(g)
+	await check_opening_story(g)
 	print("PASS climb")
 	quit()
 
@@ -2073,3 +2074,73 @@ func check_opening_pace(g):
 	g.restart(true,false,false,false,0,17)
 	g.endless_round = 2
 	assert(not intro.borrowed(g))
+
+func check_opening_story(g):
+	var first = g.title_menu.first_spell
+	g.meta.lessons.clear()
+	g.meta.endless_journal.clear()
+	g.meta.starter_kit_unlocked = false
+	g.meta.runs = 0
+	g.meta.start = 0
+	g.meta.solo_attack_type = ""
+	for en in [false,true]:
+		g.options84.english = en
+		var lang := int(en)
+		first.begin(g)
+		assert(first.first_visit(g) and not first.has_build(g))
+		for pair in [[first.NIGHT,602,18],[first.LETTER,354,16],[first.CLUE,364,17],[first.PROMISE,364,17]]:
+			var line: String = pair[0][lang]
+			assert(g.fit_text(line,pair[1],pair[2]) == g.ui_text(line))
+		g.queue_redraw()
+		await process_frame
+		await process_frame
+		first.approach(0)
+		first.open(g)
+		for tick in 120:
+			g._process(1.0/30)
+			if first.phase == first.WALK: break
+		assert(first.phase == first.WALK)
+		g.queue_redraw()
+		await process_frame
+		await process_frame
+		first.open(g)
+		for tick in 120:
+			g._process(1.0/30)
+			if g.state == "play": break
+		assert(g.state == "play" and not first.first_visit(g))
+		if not en:
+			assert(g.first_climb.partner)
+			g.begin_time_double()
+			g._process(0.05)
+			g.queue_redraw()
+			await process_frame
+			await process_frame
+		g.finish(false)
+		assert("1" in first.inscription(g))
+		g.meta.endless_journal[0].retired = true
+		assert(first.inscription(g).is_empty())
+		g.meta.endless_journal[0].retired = false
+		g.queue_redraw()
+		await process_frame
+		await process_frame
+		g.restart(true)
+		assert(g.past_mage.meet(g))
+		var room = g.past_mage.room
+		for count in [0,12]:
+			g.past_mage.recalled_count = count
+			var words: String = room.voice(g,en)
+			assert(g.fit_text(words,954,19) == g.ui_text(words))
+			assert(("12" in words) == (count == 12))
+		g.past_mage.challenge(g)
+		room.paused = true
+		assert(room.voice(g,en).is_empty())
+		room.paused = false
+		g.past_mage.end_duel(g)
+		var loss: String = room.voice(g,en)
+		g.past_mage.inherited = 0
+		assert(loss != room.voice(g,en))
+		g.queue_redraw()
+		await process_frame
+		await process_frame
+		g.meta.lessons.clear()
+		g.meta.endless_journal.clear()

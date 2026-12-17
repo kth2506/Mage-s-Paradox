@@ -50,7 +50,7 @@ func leave(g):
 	var past = g.past_mage
 	if origin.is_empty():
 		past.teamed = true
-		g.announce83("Swap for a joint volley" if g.options84.english else "과거의 나와 협력 · 교대하면 합동 마법 발동")
+		g.announce83("I’ll cover you. Swap for a joint volley!" if g.options84.english else "“이번엔 내가 뒤를 봐줄게.”  ·  교대하면 합동 마법")
 	else:
 		g.player = origin.player
 		g.double_position = origin.clone
@@ -230,11 +230,41 @@ func draw_transfer(g, en: bool):
 	g.draw_skill_icon(orb, sp.element, sp.shape, 39)
 	g.centered(640, ("Spell inherited · %d%%" if en else "주문 계승 · 위력 %d%%") % past.inherited_power(), 25, GOLD)
 
+func voice(g, en: bool) -> String:
+	if paused: return ""
+	var past = g.past_mage
+	if origin.is_empty():
+		if past.recalled_count > 0:
+			return ("“I pierced %d in one swap and still fell. Beat my counter and I’ll trust you with my spell.”" if en else "“한 번에 %d마리를 꿰뚫고도 여기서 쓰러졌어. 내 반격을 넘으면 이 주문을 맡길게.”") % past.recalled_count
+		return "“I fell here. Show me you can go further, and my spell is yours.”" if en else "“난 여기서 쓰러졌어. 나보다 멀리 갈 수 있다는 걸 보여 주면 내 주문을 줄게.”"
+	if past.inherited < 0:
+		return "“Next time, watch where I aim.”" if en else "“아직 늦지 않았어. 다음엔 내가 어디를 노리는지 잘 봐.”"
+	return "“Take my spell. Bring our apprentice home.”" if en else "“내 주문을 가져가. 우리 조수를 꼭 데려와 줘.”"
+
+# Two ends of the same thread. Winning lets the remembered light cross the gap.
+func draw_thread(g, hero: Vector2, rival: Vector2):
+	var won: bool = not origin.is_empty() and g.past_mage.inherited >= 0
+	var t: float = fposmod(g.anim_time*0.52,1.0) if g.options84.skill_fx else 0.5
+	for side in [-1,1]:
+		var start := (hero if side < 0 else rival) - Vector2(0,32)
+		var finish := Vector2(640 + side * (0 if won else 14),414)
+		var bend := Vector2(start.x - side*135,414)
+		var tint := MINT if side < 0 else ROSE
+		var prev := start
+		for i in range(1,25):
+			var u := i/24.0
+			var point := start.bezier_interpolate(bend,bend,finish,u)
+			g.draw_line(prev,point,Color(tint,0.40),2,true)
+			prev = point
+		var pulse := start.bezier_interpolate(bend,bend,finish,t)
+		g.MoonUI.glint(g,pulse,5,Color(tint,sin(t*PI)))
+		g.MoonUI.glint(g,finish,5,GOLD if won else tint)
+
 func draw_choice(g, en: bool):
 	var past = g.past_mage
 	var spell: Dictionary = past.build[past.prize()]
 	var name: String = g.ELEMENTS[spell.element] + " " + spell.shape if en else g.atelier.NAMES[spell.element][g.ATTACK_TYPES.find(spell.shape)]
-	var title := "Choose a spell to inherit" if en else "과거의 나에게서 계승할 주문 선택"
+	var title := "Choose a spell to inherit" if en else "계승할 주문을 고르세요"
 	var line := "Swap through your past self twice in 10s to inherit the spell" if en else "결투는 10초 안에 교대로 과거의 나를 두 번 관통하면 승리해요"
 	var detail := "Or team up for 12s and swap for a joint volley" if en else "협력하면 12초 동안 함께 싸우고 교대할 때 합동 마법을 써요"
 	if paused:
@@ -245,9 +275,12 @@ func draw_choice(g, en: bool):
 		title = ("Spell inherited!" if en else "결투 승리 · 주문 계승!") if won else ("Time up" if en else "시간 종료 · 계승 실패")
 		line = ("Full swap casts at %d%%" if en else "완충 교대 시 계승 주문을 %d%% 위력으로 시전해요") % past.inherited_power() if won else ("The spell stays in memory" if en else "이번에는 주문을 계승하지 못했어요")
 		detail = "Return to the same floor with your HP intact" if en else "기존 체력 그대로 같은 층에서 모험을 이어가요"
+	if not paused:
+		g.text_center_fit(Vector2(640,116),voice(g,en),954,19,ROSE)
 	g.centered(180, title, 25, GOLD)
 	var hero := Vector2(318, 348)
 	var rival := Vector2(962, 348)
+	if not paused: draw_thread(g,hero,rival)
 	for at in [hero, rival]:
 		var hue := MINT if at == hero else ROSE
 		g.draw_arc(at, 52, 0, TAU, 48, Color(hue, 0.25), 2)
@@ -259,11 +292,11 @@ func draw_choice(g, en: bool):
 	g.text_center_fit(hero + Vector2(0, 34), "You" if en else "현재의 나", 188, 18, MINT)
 	g.text_center_fit(rival + Vector2(0, 34), "Past self" if en else "과거의 나", 188, 18, ROSE)
 	if origin.is_empty():
-		var record := "Last run · Fell here" if en else "지난 등반에서 쓰러진 층"
-		if past.recalled_count > 0:
-			record = ("Last swap record · %d pierced" if en else "지난 등반 최고 기록 · 한 번에 %d마리 관통") % past.recalled_count
+		var record := "Spells from your last climb" if en else "지난 등반에서 내가 쓰던 주문"
+		if past.recalled_count > 0 and spell.shape == "Bolt":
+			record = "They’ll counter along your old swap line" if en else "지난번 교대 방향을 따라 반격해요"
 		g.centered(215, record, 17, Color("d3cce8"))
-		if past.recalled_count > 0:
+		if past.recalled_count > 0 and spell.shape == "Bolt":
 			var axis: Vector2 = past.recalled_axis
 			var tip := Vector2(962, 188) + axis * 16
 			g.draw_line(tip - axis * 32, tip, GOLD, 3)
@@ -289,11 +322,11 @@ func draw_choice(g, en: bool):
 		g.MoonUI.medallion(g, Vector2(640, 282), 44, g.COLORS[spell.element], true)
 		g.draw_skill_icon(Vector2(640, 282), spell.element, spell.shape, 58)
 		g.text_center_fit(Vector2(640, 378), "%s Lv.%d" % [name, spell.power], 340, 22, GOLD)
-	g.centered(438, line, 22, Color.WHITE)
-	g.centered(482, detail, 19, MINT)
+	g.centered(452, line, 21, Color.WHITE)
+	g.centered(490, detail, 19, MINT)
 	if origin.is_empty():
-		g.cute_button(DUEL, ("" if g.touch.enabled else "F · ") + ("Duel" if en else "결투하기"), true)
-		g.cute_button(TEAM, ("" if g.touch.enabled else "E · ") + ("Team up" if en else "협력하기"))
+		g.cute_button(DUEL, ("" if g.touch.enabled else "F · ") + ("Duel for the spell" if en else "결투로 주문 계승"), true)
+		g.cute_button(TEAM, ("" if g.touch.enabled else "E · ") + ("Fight together" if en else "함께 싸우기"))
 		g.centered(664, "No HP loss · Flawless 100% / Hit 65%" if en else "결투 중 체력 손실 없음 · 무피해 계승 100% / 피격 시 65%", 18, GOLD)
 	else:
 		g.cute_button(LEAVE, ("Resume" if en else "결투 계속") if paused else ("Continue" if en else "모험 계속"), true)

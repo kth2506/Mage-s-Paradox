@@ -36,6 +36,61 @@ var gait: = preload("res://mage_stride.gd").new()
 
 var route := 0
 
+# The letter stays readable while the player browses. No extra screen or input.
+const NIGHT := ["조수를 살리려고 시간을 되감았다. 그런데 그 애가 사라졌다.",
+	"I rewound time to save my apprentice. Now they’re gone."]
+const LETTER := ["내 글씨다. 날짜는 내일이다.", "My handwriting. Tomorrow’s date."]
+const CLUE := ["“탑 꼭대기에서 그 애의 목소리를 들었어.”", "“I heard their voice atop the tower.”"]
+const PROMISE := ["“내가 네 분신이 될게. 같이 데려오자.”", "“I’ll be your double. Let’s bring them home.”"]
+
+func first_visit(g) -> bool:
+	return route == 0 and not g.meta.lessons.has("started") and g.meta.endless_journal.is_empty()
+
+func inscription(g) -> String:
+	if first_visit(g): return NIGHT[int(g.options84.english)]
+	if route != 0 or g.meta.endless_journal.is_empty(): return ""
+	var last = g.meta.endless_journal[0]
+	if not last is Dictionary or not last.has("floor") or last.get("retired",false) or last.get("won",false): return ""
+	if not last.get("build") is Array or last.build.is_empty(): return ""
+	return ("“I’ll wait on F%d. Find our apprentice at the top.”" if g.options84.english else "“난 %d층에서 기다릴게. 탑 꼭대기에서 우리 조수를 찾아 줘.”") % g.journal_floor(last)
+
+func draw_letter(g):
+	var lang := int(g.options84.english)
+	var text := inscription(g)
+	if phase == BROWSE and text != "":
+		g.cute_panel(Rect2(94,5,668,43),Color("15122df5"),Color("896b67"),14,1)
+		for x in [115,741]: Page.glint(g,Vector2(x,26),5,GOLD)
+		g.text_center_fit(Vector2(428,33),text,602,18,Color("fff1d1"))
+	if not first_visit(g): return
+	if phase == BROWSE and has_build(g):
+		g.text_center_fit(Vector2(1048,679),CLUE[lang],364,16,GOLD)
+		return
+	var opened := phase >= DOOR
+	var ink := Color("92f6ff") if opened else GOLD
+	var caption: String = ("Future self" if lang else "미래의 나") if opened else LETTER[lang]
+	g.text_center_fit(Vector2(1048,632),caption,354,16,ink)
+	g.text_center_fit(Vector2(1048,664),PROMISE[lang] if opened else CLUE[lang],364,17,Color("fff1d1"))
+
+func draw_future(g, reveal: float):
+	if not first_visit(g) or reveal <= 0: return
+	var fx: bool = g.options84.skill_fx
+	var lift: float = sin(g.anim_time*2.5)*3 if fx else 0.0
+	var feet := Vector2(428,153 + lift)
+	var opacity := reveal * smoothstep(52,148,pos.distance_to(GATE))
+	if opacity <= 0: return
+	var blue := Color("84f4ff")
+	if g.options84.glow:
+		g.draw_texture_rect(g.GLOW_ART,Rect2(feet-Vector2(95,134),Vector2(190,190)),false,Color(blue,opacity*0.6))
+	gait.draw(g,feet,0.18,Color(0.47,1.55,2.0,opacity),gait.IDLE,true,gait.SIDE)
+	if not fx or g.options84.particles == 0: return
+	var destination_feet := pos + Vector2(0,-22)
+	for i in 12:
+		var u := fposmod(g.anim_time*0.65+i/12.0,1)
+		var at := (feet-Vector2(0,28)).lerp(destination_feet,u)
+		at.x += sin(u*TAU)*18
+		Page.glint(g,at,2+int(i%3==0)*2,Color(blue,opacity*sin(PI*u)))
+
+
 func start_climb(g, recipe := -1):
 	g.restart(true, route == 1, route == 2, route == 3, route if route >= 4 else 0, recipe, focus if recipe >= 0 else -1)
 
@@ -350,6 +405,7 @@ func draw(g):
 	g.skins.walk(g, gait, feet, 90.0 / 440.0)
 	if selected >= 0 and phase <= LOOT: treasure(g, selected)
 	Page.draw(g, self)
+	draw_letter(g)
 	if phase == ENTER: g.draw_rect(Rect2(0, 0, 1280, 720), Color("e1faff", smoothstep(0, CROSS, opening)))
 
 func gate(g):
@@ -395,6 +451,7 @@ func gate(g):
 		var u: = fposmod(g.anim_time * 0.66 + i * 0.33, 1)
 		var p: = Vector2(428 + sin(i * 31) * 75, 211 - u * 158)
 		g.draw_rect(Rect2(p, Vector2.ONE * 4), Color(Color.WHITE, t * sin(PI * u)))
+	draw_future(g,t)
 	var end: = GATE + Vector2(0, 54)
 	for j in 5:
 		var u: = fposmod(g.anim_time * 0.65 + j * 0.2, 1)

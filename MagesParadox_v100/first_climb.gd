@@ -360,7 +360,22 @@ func swap_tip(g, step: int):
 	else:
 		g.cute_panel(g.HUD_SWAP.grow(4), Color.TRANSPARENT, Color(tint, pulse), 17, 3)
 
+# The two lights trade places on the first crossing, just like the mages.
+func draw_crossing(g):
+	if reveal_left <= 0 or not inaugural or g.state != "play" or not g.options84.skill_fx or g.options84.particles == 0: return
+	var a: Vector2 = g.cues.screen(g,trail_from) + Vector2.UP*25
+	var b: Vector2 = g.cues.screen(g,trail_to) + Vector2.UP*25
+	var normal := a.direction_to(b).orthogonal()
+	var t := 1.0-reveal_left/0.95
+	for side in [-1,1]:
+		var tint := MINT if side == 1 else GOLD
+		for j in 7:
+			var u := clampf(t*1.35-j*0.035,0,1)
+			var point: Vector2 = a.lerp(b,u if side == 1 else 1-u) + normal * (side*29*sin(PI*u))
+			g.MoonUI.glint(g,point,8-j,Color(tint,(1-j/7.0)*sin(PI*u)))
+
 func draw(g):
+	draw_crossing(g)
 	if g.swap_path.aiming and prompt in ["summon", "swap"]: return
 	if showing_trail(g):
 		swap_tip(g, TRAIL)

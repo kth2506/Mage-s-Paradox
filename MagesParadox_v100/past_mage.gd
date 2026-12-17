@@ -89,11 +89,13 @@ func draw_invitation(g):
 	var en: bool = g.options84.english
 	var spell: Dictionary = g.spells[strongest(g.spells)]
 	var el: int = spell.element
-	var title: String = ("F%d · Memory Room" if en else "%d층 기억의 방에서 다시 만나자") % g.tower_floor()
+	var title: String = ("Meet me on F%d" if en else "%d층 기억의 방에서 다시 만나자") % g.tower_floor()
 	var name_text: String = g.ELEMENTS[el] + " " + spell.shape if en else g.atelier.NAMES[el][g.ATTACK_TYPES.find(spell.shape)]
 	var detail: String = ("Team up or duel for %s Lv.%d" if en else "협력하거나 결투에서 이겨 %s Lv.%d 계승") % [name_text, spell.power]
 	if g.spells.size() > 1:
 		detail = ("Team up or duel for one of %d spells" if en else "협력하거나 결투에서 이겨 주문 %d개 중 하나를 계승하세요") % g.spells.size()
+	var trace := "Time rewound. The part of me that fell stayed behind." if en else "시간은 되감겼지만, 쓰러진 나는 그 층에 남았다."
+	g.text_center_fit(Vector2(640,82),trace,636,16,ROSE)
 	var p: = Vector2(341, 120)
 	g.draw_target.draw_texture_rect(g.SOFT81, Rect2(p - Vector2.ONE * 70, Vector2.ONE * 140), false, Color(GOLD, 0.38))
 	g.draw_target.draw_texture_rect_region(g.MOON_MAGE, Rect2(p - Vector2(54, 43), Vector2(102, 86)), g.MAGE_REGIONS[0], Color(1.75, 1.35, 0.68, 0.94))

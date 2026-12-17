@@ -83,6 +83,7 @@ func run():
 				g.climb_save.resume_run(g)
 			for pick in route:
 				assert(g.clone_growth.pending == route - pick)
+				assert(g.clone_growth.vault.Region.hall(g) == pick)
 				await check_sanctuary(g, 0)
 				assert(g.clone_growth.ranks.size() == pick + 1)
 				assert(g.meta.shards == price)
@@ -795,6 +796,9 @@ func check_sanctuary(g, index: int):
 	var pages: int = g.meta.apprentice_pages
 	var offers: Array = c.offers.duplicate()
 	var remaining: int = c.pending - 1
+	var zone: int = v.Region.hall(g)
+	if g.exit_open:
+		assert(zone == posmod(int(floor_no/30)-1,6) and v.Region.field(g) == zone)
 	assert(c.in_vault and remaining >= 0 and not v.climbing and offers.size() == 3)
 	g.climb_save.resume_run(g)
 	assert(g.state == "clone_growth" and offers == c.offers)
@@ -805,6 +809,7 @@ func check_sanctuary(g, index: int):
 	for i in 42: v.tick(g, 0.05)
 	if v.ceremony.active(): press_key(g, KEY_SPACE)
 	assert(v.climbing and g.state == "clone_growth" and c.pending == remaining)
+	assert(v.Region.hall(g) == zone)
 	var rank: int = c.ranks[offers[index]]
 	press_key(g, KEY_3)
 	assert(g.tower_floor() == floor_no and v.pos.y == v.BASE)
@@ -816,6 +821,7 @@ func check_sanctuary(g, index: int):
 	g.climb_save.capture(g)
 	g.climb_save.resume_run(g)
 	assert(v.climbing and v.pos == at and v.selected == index)
+	assert(v.Region.hall(g) == zone)
 	if next == floor_no:
 		assert(g.apprentice.chapter(g) == -1 and g.meta.apprentice_pages == pages)
 	else:
@@ -839,6 +845,7 @@ func check_sanctuary(g, index: int):
 	assert(g.tower_floor() == next and not v.climbing and c.pending == remaining)
 	if remaining:
 		assert(g.state == "clone_growth" and c.in_vault and v.shortcut and c.offers.size() == 3)
+		assert(v.Region.hall(g) == (zone+1)%6 and g.passage.accent == v.Region.LIGHT[(zone+1)%6])
 	else:
 		assert(g.state == "play" and not c.in_vault)
 	assert(c.ranks[offers[index]] == rank)

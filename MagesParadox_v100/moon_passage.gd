@@ -1,6 +1,7 @@
 extends RefCounted
 
 # The screen is fully covered at the only point where the room may change.
+const Region := preload("res://sanctuary_region.gd")
 const CLOSE := 0.21
 const REVEAL := 0.29
 const GOLD := Color("ffdfa0")
@@ -18,7 +19,9 @@ func begin(g, hall: bool):
 	if active(): return
 	from_hall = hall
 	reduced = not g.options84.skill_fx
-	accent = GOLD if hall or g.portal_guide.vault(g) else Color("96f8eb")
+	var destination := Region.hall(g) if hall else Region.field(g)
+	if hall and g.clone_growth.pending > 0: destination = (destination+1)%6
+	accent = Region.LIGHT[destination]
 	elapsed = 0
 	g.sfx("door", 1.12 if hall else 0.94)
 
@@ -54,7 +57,7 @@ func draw(g):
 		var end := -256 if opening else 1024
 		edge.append(Vector2(1280,end))
 		edge.append(Vector2(0,end))
-		g.draw_colored_polygon(edge,[Color(accent,0.25),GOLD,Color("554489"),NIGHT][k])
+		g.draw_colored_polygon(edge,[Color(accent,0.25),GOLD,accent.darkened(0.56),NIGHT][k])
 	var alpha := smoothstep(0.30,0.94,cover)
 	if g.options84.particles > 0:
 		for j in 62:

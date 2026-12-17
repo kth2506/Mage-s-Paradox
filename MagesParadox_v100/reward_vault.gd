@@ -18,7 +18,7 @@ var anchor: = Vector2.ZERO
 var axis: = Vector2.ZERO
 var dragged: = false
 
-const HALL := preload("res://art/reboot100/moon-sanctum.png")
+const Region := preload("res://sanctuary_region.gd")
 const TOP := 194.0
 const BASE := 469.0
 const MAGIC := Rect2(827, 54, 368, 87)
@@ -74,7 +74,7 @@ func climb(g, dt: float):
 func draw_stairs(g):
 	var en: bool = g.options84.english
 	Stone.bridge(g,self)
-	if g.options84.glow: g.draw_texture_rect(g.GLOW_ART, Rect2(490, 85, 300, 190), false, Color("ffde9f"))
+	if g.options84.glow: g.draw_texture_rect(g.GLOW_ART, Rect2(490, 85, 300, 190), false, Color(Region.LIGHT[Region.hall(g)],0.5))
 	g.apprentice.stairs(g,self)
 	draw_mage(g, lerpf(0.16, 0.22, inverse_lerp(TOP, BASE, pos.y)))
 	g.cute_panel(Rect2(360, 573, 560, 94), Color("12102bf2"), GOLD, 18, 2)
@@ -91,7 +91,7 @@ func draw_stairs(g):
 		if growth.active(growth.companion(reward)):
 			result = ("Linked · " if en else "연계 완성 · ") + growth.link_for(reward)[3 if en else 2]
 	g.text_center_fit(Vector2(640, 609), result + "  ·  " + label, 526, 23, GOLD)
-	g.centered(643, "Walk up or tap the moon" if en else "W / ↑ 로 올라가거나 달을 눌러 이동하세요", 18, Color("e7e3ff"))
+	g.centered(643, "Walk up or tap the top step" if en else "W / ↑ 로 올라가거나 계단 끝을 눌러 이동하세요", 18, Color("e7e3ff"))
 
 func draw_mage(g, scale: float):
 	g.draw_texture_rect(g.SOFT81, Rect2(pos - Vector2(38, 12), Vector2(76, 24)), false, Color("130d28de"))
@@ -263,10 +263,8 @@ func tick(g, dt: float):
 		g.clone_growth.claim(g, selected)
 
 func draw(g):
-	g.draw_texture_rect(HALL, Rect2(0, 0, 1280, 720), false)
-	for i in 26:
-		var t := fposmod(time * 0.19 + i * 0.37, 1.0)
-		Page.glint(g, Vector2(120 + posmod(i * 213, 1040), 520 - t * 310), 2 + sin(t * PI) * 2, Color(GOLD, sin(t * PI)))
+	var zone := Region.hall(g)
+	Region.backdrop(g,zone,time)
 	if ceremony.active():
 		ceremony.draw(g, time)
 		return
@@ -276,11 +274,12 @@ func draw(g):
 	var c = g.clone_growth
 	var en: bool = g.options84.english
 	g.cute_panel(Rect2(85, 54, 363, 100), Color("14112dee"), Color("ae8e72"), 18, 2)
-	var caption := ("F%d · Sanctuary" if en else "%d층 · 분신 성소") % g.tower_floor()
+	var place: String = g.apprentice.REGIONS[zone][int(en)]
+	var caption := (("F%d · " if en else "%d층 · ") % g.tower_floor()) + place
 	if shortcut:
 		var total: int = g.start_region()
 		var number: int = total - c.pending + 1
-		caption = ("F%d · %d/%d → F%d" if en else "%d층 보상 · %d/%d → %d층") % [number * g.TOWER_SPAN, number, total, g.tower_floor()]
+		caption = ("F%d · %s %d/%d" if en else "%d층 · %s %d/%d") % [number * g.TOWER_SPAN, place, number, total]
 	g.text_center_fit(Vector2(267, 96), caption, 332, 26, GOLD)
 	var tip := "Move · Space to learn" if en else "이동 후 Space 또는 제단 클릭"
 	if g.touch.enabled: tip = "Tap twice to learn" if en else "제단을 두 번 눌러 강화"

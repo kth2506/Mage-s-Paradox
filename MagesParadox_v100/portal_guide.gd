@@ -212,24 +212,25 @@ func arrived(g, before: Vector2) -> bool:
 
 func draw_steps(g):
 	var d = g.draw_target
-	var tint := GOLD if vault(g) else MINT
+	var zone := Stone.Region.field(g)
+	var tint: Color = Stone.Region.LIGHT[zone]
 	var t: float = g.anim_time if g.options84.skill_fx else 0.0
 	if g.options84.glow:
 		d.draw_texture_rect(g.GLOW_ART,Rect2(-92,-80,184,166),false,Color(tint,0.55))
 	for i in 7:
 		var w := 36 + i * 3
 		var y := i * 8 - 5
-		var stone := Color("958bd2").lerp(Color("403560"),i/6.0)
+		var stone: Color = Stone.Region.STONE[zone].lerp(tint,(6-i)*0.07)
 		d.draw_rect(Rect2(-w,y,w*2,10),INK)
 		d.draw_rect(Rect2(-w,y,w*2,6),stone)
 		d.draw_rect(Rect2(-w,y,w*2,2),Color(tint,0.65))
-		d.draw_rect(Rect2(-19,y,38,6),Color("843758"))
+		d.draw_rect(Rect2(-19,y,38,6),Stone.Region.RUNNER[zone])
 		for side in [-1,1]:
 			d.draw_rect(Rect2(side*18-1,y,2,7),GOLD)
 			d.draw_rect(Rect2(side*13-1,y,2,6),Color("c48173"))
 			d.draw_rect(Rect2(side*(w-9),y,2,6),Color("615888"))
 			if i % 3 == 0:
-				Stone.lantern(g,Vector2(side*w,y+3),tint,true,1 if g.at_portal() else 0.35)
+				Stone.lantern(g,Vector2(side*w,y+3),tint,true,1 if g.at_portal() else 0.35,zone)
 		Stone.diamond(d,Vector2(0,y+3),5,3,GOLD)
 		Stone.diamond(d,Vector2(0,y+3),3,2,INK)
 	for j in 2:

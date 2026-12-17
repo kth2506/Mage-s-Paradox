@@ -126,6 +126,12 @@ func next(g,skip := false):
 	elif moment(g)==Day.MOMENTS[4][1]: g.sfx("hit",0.82)
 	elif moment(g)==Day.WHOLE[1]: g.sfx("rise")
 	else: g.sfx("tap",1.08 if script_for(g)[line][0]==0 else 0.9)
+	# Reaching the final line counts, even if the player skips the walk out.
+	if homecoming(g) and line>=script_for(g).size()-1:
+		var id := Ending.variant(memories)
+		if id not in g.meta.viewed_homecomings:
+			g.meta.viewed_homecomings.append(id)
+			if replay_floor: g.save_meta()
 	if replay_floor == 0: g.climb_save.capture(g)
 
 func input(g,event,p := Vector2.INF):

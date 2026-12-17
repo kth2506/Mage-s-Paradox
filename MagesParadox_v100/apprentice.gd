@@ -41,6 +41,7 @@ const LETTERS := [
 const Reunion := preload("res://reunion.gd")
 const REPLAY := Rect2(674,565,336,54)
 var replay: Reunion
+var gallery := preload("res://ending_gallery.gd").new()
 const LOG := Rect2(64,24,280,48)
 var signals := false
 var region := 0
@@ -164,6 +165,12 @@ func handle(g,event) -> bool:
 	if event is InputEventKey and event.pressed and not event.echo: key = event.keycode
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		p = g.make_input_local(event).position
+	if gallery.visible:
+		gallery.handle(g,key,p)
+		return true
+	if not visible and (key==KEY_G or gallery.OPEN.has_point(p)):
+		gallery.visible = true
+		return true
 	if can_replay(g) and (key in [KEY_ENTER,KEY_KP_ENTER] or REPLAY.has_point(p)):
 		replay = Reunion.new()
 		replay.replay_floor = (index+1)*g.TOWER_SPAN
@@ -202,6 +209,8 @@ func draw(g):
 	var en: bool = g.options84.english
 	var heading := ("Apprentice" if en else "조수의 흔적") + "   %d / %d" % [count_pages(g), LETTERS.size()]
 	if not visible:
+		gallery.draw(g)
+		if gallery.visible: return
 		g.cute_button(OPEN, heading + ("" if g.touch.enabled else "   N"))
 		return
 	var toggle := ("Sanctuaries" if en else "성소 기록") if signals else ("Signals" if en else "받은 신호")

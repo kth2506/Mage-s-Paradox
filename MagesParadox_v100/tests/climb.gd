@@ -246,6 +246,7 @@ func run():
 	await check_letters(g)
 	await check_signals(g)
 	await check_reunion(g)
+	await check_ending_gallery(g)
 	print("PASS climb")
 	quit()
 
@@ -2358,6 +2359,7 @@ func check_signals(g):
 	assert(not g.apprentice.signals and g.apprentice.visible)
 
 func check_reunion(g):
+	g.meta.viewed_homecomings = []
 	g.meta.restored_days = {}
 	for n in [240,360,240]:
 		if not g.options84.english: g.meta.restored_days = {"4":true,"7":true,"10":true}
@@ -2546,3 +2548,59 @@ func check_shared_day(g):
 		home.next(g)
 		for j in 25: home.tick(g,0.05)
 		assert(home.finished and g.meta.checkpoint==checkpoint)
+
+func check_ending_gallery(g):
+	assert(g.meta.viewed_homecomings==[7])
+	assert(g.saved_ids(g.read_meta_snapshot(g.META_SAVE).viewed_homecomings,8)==[7])
+	g.open_journal("title")
+	var book = g.apprentice
+	var gallery = book.gallery
+	var checkpoint: String = g.meta.checkpoint
+	g.meta.viewed_homecomings=[]
+	g.meta.apprentice_pages=11
+	g.meta.restored_days={"4":true,"10":true}
+	press_key(g,KEY_G)
+	assert(gallery.visible and not book.visible)
+	press_key(g,KEY_ENTER)
+	assert(book.replay==null)
+	g.meta.apprentice_pages=12
+	for i in 8: assert(gallery.available(g,i)==(i in [0,1,4,5]))
+	click_box(g,gallery.card(2))
+	press_key(g,KEY_ENTER)
+	assert(book.replay==null)
+	press_key(g,KEY_UP)
+	click_box(g,gallery.PLAY)
+	assert(book.replay!=null and book.replay.memories.is_empty())
+	press_key(g,KEY_ESCAPE)
+	assert(book.replay==null and gallery.visible and g.meta.viewed_homecomings.is_empty())
+	g.meta.restored_days["7"]=true
+	for cycle in 2:
+		for id in 8:
+			if gallery.selected!=id: click_box(g,gallery.card(id))
+			press_key(g,KEY_ENTER)
+			var r = book.replay
+			assert(r!=null and r.replay_floor==360 and r.Ending.variant(r.memories)==id)
+			r.phase=r.TALK
+			r.line=r.script_for(g).size()-2
+			r.age=1
+			press_key(g,KEY_SPACE)
+			assert(id in g.meta.viewed_homecomings)
+			press_key(g,KEY_ESCAPE)
+			assert(book.replay==null and gallery.selected==id and gallery.visible)
+			assert(g.meta.checkpoint==checkpoint and g.meta.restored_days.size()==3)
+	assert(g.meta.viewed_homecomings==range(8))
+	assert(g.saved_ids(g.read_meta_snapshot(g.META_SAVE).viewed_homecomings,8)==range(8))
+	for en in [false,true]:
+		g.options84.english=en
+		for i in 8:
+			var title: String = "%02d   "%(i+1)+gallery.Ending.TITLES[i][int(en)]
+			assert(g.fit_text(title,290,18 if en else 22)==title,title)
+		g.queue_redraw()
+		await process_frame
+	g.options84.english=false
+	press_key(g,KEY_ESCAPE)
+	assert(not gallery.visible and g.state=="journal")
+	click_box(g,gallery.OPEN)
+	assert(gallery.visible)
+	click_box(g,g.JOURNAL_BACK)
+	assert(not gallery.visible and g.state=="journal")

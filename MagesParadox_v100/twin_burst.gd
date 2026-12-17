@@ -39,6 +39,7 @@ var targets: Array[Vector2] = []
 
 func clear():
 	rush.active = false
+	rush.styled = false
 	rush.frame_start = Vector2.INF
 	tallying = false
 	combo_kills = 0
@@ -277,7 +278,7 @@ func draw(g):
 	var side: = a.direction_to(b).orthogonal()
 	var bright: = GOLD if full or paired else ICE
 	var fade: = 1 - smoothstep(0.24, 1, t)
-	if not rush.active and a.distance_squared_to(b) > 64:
+	if not rush.active and not rush.styled and a.distance_squared_to(b) > 64:
 		for sign_x in [-1, 1]:
 			var strand: = PackedVector2Array()
 			for k in 25:

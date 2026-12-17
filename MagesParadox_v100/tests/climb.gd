@@ -193,6 +193,7 @@ func run():
 	await check_clone_styles(g)
 	await check_evolution_links(g)
 	check_evolution_attire(g)
+	check_evolution_fx(g)
 	await check_runes(g)
 	await check_sequences(g)
 	await check_summits(g)
@@ -1653,3 +1654,53 @@ func check_evolution_attire(g):
 	assert(art.current(c) == "Vital Star")
 	g.restart(true)
 	assert(art.current(c).is_empty() and g.meta.skin == skin)
+
+func check_evolution_fx(g):
+	g.restart(true)
+	g.state = "play"
+	g.double_active = true
+	var c = g.clone_growth
+	var fx = c.fx
+	var options: Dictionary = g.options84.duplicate()
+	g.options84.skill_fx = true
+	g.options84.spell_opacity = 100
+	g.twin.start = g.player
+	g.twin.end = g.player + Vector2.RIGHT*300
+	var rush = g.twin.rush
+	rush.begin(g, g.twin, true)
+	assert(not rush.styled)
+	var paths := []
+	for row in c.EVOLUTIONS + c.LINKS:
+		c.reset()
+		for id in [row[0], row[1]]:
+			c.acquire(g, id)
+			if row in c.LINKS: c.acquire(g, c.recipe(id)[1])
+		var rng_before = g.rng.state
+		fx.begin_pass(g)
+		assert(fx.form == row[3])
+		rush.begin(g, g.twin, true)
+		assert(rush.styled and g.rng.state == rng_before)
+		var path := []
+		for i in 17:
+			var pos: Vector2 = fx.track(row[3], i/16.0, 1)
+			assert(pos.is_finite() and pos.x >= 0 and pos.x <= 1)
+			path.append(pos)
+		assert(path.front().is_equal_approx(Vector2.ZERO) and path.back().is_equal_approx(Vector2.RIGHT))
+		assert(not paths.has(path))
+		paths.append(path)
+	rush.begin(g, g.twin, false)
+	assert(not rush.styled)
+	g.seal_locked = true
+	fx.begin_pass(g)
+	rush.begin(g, g.twin, true)
+	assert(fx.form.is_empty() and not rush.styled)
+	g.seal_locked = false
+	g.options84.spell_opacity = 0
+	fx.begin_pass(g)
+	assert(fx.form.is_empty())
+	g.options84.spell_opacity = 100
+	g.options84.skill_fx = false
+	fx.begin_pass(g)
+	assert(fx.form.is_empty())
+	g.options84 = options
+	g.restart(true)

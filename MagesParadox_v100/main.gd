@@ -3189,6 +3189,7 @@ func cast_companion(origin: Vector2, target: Dictionary, spell: Dictionary, scal
 	else:
 		var center: Vector2 = origin if shape == "Orbit" else target.p
 		add_player_visual(center, el, "orbit" if shape == "Orbit" else "field", radius, 0.48, Vector2.RIGHT, spell.power, true)
+		spell_visuals.back().echo_style = spell.get("double", false)
 		for foe in enemies:
 			if foe.hp > 0 and center.distance_to(foe.p) <= radius: hit(foe, power, spell, center.direction_to(foe.p))
 
@@ -5614,6 +5615,7 @@ func draw_scenery():
 
 func draw_allied_magic():
 	begin_world_pass(spell_layer)
+	clone_growth.fx.begin_pass(self)
 	pincer.draw(self)
 	clone_growth.draw_rifts(self)
 	clone_growth.rune.draw_fx(self)
@@ -9064,6 +9066,7 @@ func draw_spell_projectile(shot: Dictionary, dense: = false):
 		alpha *= 0.55
 	if dense: size *= 0.85
 
+	clone_growth.fx.bolt(self, shot, d, size, alpha, dense)
 	if shot.get("wingman", false):
 		evolution.comet(self, p, d, element, 2, size * 0.69, alpha * 0.93)
 	else:
@@ -9145,6 +9148,8 @@ func draw_spell_visual(v: Dictionary):
 		evolution_reward.first_cast(self, v, t, fade)
 	if v.get("power", 0) > 0 and v.kind in ["orbit", "field"]:
 		evolution.area(self, v, t, fade)
+		if draw_target == spell_layer and v.get("player_fx", false) and v.get("echo_style", not v.get("companion", false)):
+			clone_growth.fx.area(self, v, t, fade)
 		return
 	if v.kind == "inherit_line":
 		inheritance.draw_line_fx(self, v, t, fade)
@@ -9170,6 +9175,7 @@ func draw_spell_visual(v: Dictionary):
 		return
 	if v.kind == "impact":
 		if v.has("boss_contact"):
+			clone_growth.fx.impact(self, v, t, fade)
 			pop.draw_contact(self, v, t, fade)
 			return
 		if v.get("power", 0) > 0:

@@ -109,6 +109,7 @@ func contact(g, e: Dictionary, spell: Dictionary, heading: Vector2, critical: bo
 	var v: Dictionary = g.spell_visuals.back()
 	v.critical = critical
 	v.boss_contact = e.boss
+	if not spell.get("past", false) and not spell.get("inherited", false): v.echo_style = spell.get("double", false)
 
 func draw_contact(g, v: Dictionary, t: float, fade: float):
 	var d = g.draw_target

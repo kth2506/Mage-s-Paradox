@@ -5,6 +5,7 @@ const BLINK := LINK + 3
 const SPAWN := LINK + 9
 const PATHS := [[TRAIL, COLLAPSE, FREEZE], [FEED, RESONANCE, MIRROR], [LINK, BLINK, SPAWN]]
 var attire := preload("res://evolution_attire.gd").new()
+var fx := preload("res://evolution_fx.gd").new()
 var styles := preload("res://clone_styles.gd").new()
 const NAMES: = ["시간의 잔상", "쌍둥이 궁극기", "희생", "포식", "다중 분신", "주문 거울", "차원 붕괴", "마력 공명", "시간 왜곡", "유리 방패"]
 const EN: = ["Afterimage", "Twin Ultimate", "Sacrifice", "Devour", "Twins", "Spell Mirror", "Rift Collapse", "Resonance", "Time Warp", "Glass Shield"]

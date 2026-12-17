@@ -36,6 +36,7 @@ const MOON: = [
 const MIN_DISTANCE: = 72.0
 var frame_start: = Vector2.INF
 var active: = false
+var styled := false
 var origin: = Vector2.ZERO
 var landing: = Vector2.ZERO
 var normal: = Vector2.ZERO
@@ -43,6 +44,7 @@ var arc: = 0.0
 
 func begin(g, twin, swapped: bool):
 	frame_start = Vector2.INF
+	styled = swapped and g.clone_growth.fx.visible(g) and twin.start.distance_to(twin.end) >= 24 and not g.clone_growth.attire.current(g.clone_growth).is_empty()
 	active = swapped and g.options84.skill_fx and not g.seal_locked and not twin.targets.is_empty() and twin.start.distance_to(twin.end) >= MIN_DISTANCE
 	if not active: return
 	origin = twin.start + Vector2.UP * 24
@@ -113,7 +115,7 @@ func draw(g, twin):
 			var p := at + ray * (10 + 41 * sqrt(time))
 			d.draw_line(p, p + ray * 12 * alpha, Color(tint, alpha), 3)
 			d.draw_rect(Rect2((p + ray * 19).round(), Vector2(3, 3)), Color("fffad2", alpha))
-	if u - tail < 0.001: return
+	if styled or u - tail < 0.001: return
 	for hero in [true, false]:
 		var color: = GOLD if hero else BLUE
 		var path: = PackedVector2Array()

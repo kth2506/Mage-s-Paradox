@@ -192,6 +192,7 @@ func run():
 	await check_evolutions(g)
 	await check_clone_styles(g)
 	await check_evolution_links(g)
+	check_evolution_attire(g)
 	await check_runes(g)
 	await check_sequences(g)
 	await check_summits(g)
@@ -1611,3 +1612,44 @@ func check_evolution_links(g):
 	c.on_swap(g, a, b)
 	for link in c.LINKS: assert(c.activations[link[3]] == 1)
 	g.restart(true)
+
+func check_evolution_attire(g):
+	g.restart(true)
+	var c = g.clone_growth
+	var art = c.attire
+	var skin: int = g.meta.skin
+	assert(art.current(c).is_empty())
+	var keys := {}
+	for row in c.EVOLUTIONS + c.LINKS:
+		c.reset()
+		for id in [row[0], row[1]]:
+			c.acquire(g, id)
+			if row in c.LINKS:
+				var partner: int = c.recipe(id)[1]
+				if id == row[1]:
+					assert(art.current(c, partner) == row[3])
+					assert(not c.ranks.has(partner))
+				c.acquire(g, partner)
+			elif id == row[0]:
+				assert(art.current(c).is_empty() and art.current(c, row[1]) == row[3])
+		var key: String = art.current(c)
+		assert(key == row[3] and not keys.has(key) and art.ART.has(key))
+		keys[key] = true
+		assert(art.CRESTS.has(key) == (row in c.LINKS))
+		for echo in [false, true]:
+			assert(art.texture(key, echo) == art.texture(key, echo))
+			if row in c.LINKS: assert(art.texture(key, echo, true) != null)
+		assert(g.meta.skin == skin)
+	assert(keys.size() == 12)
+	for id in [c.FEED, c.SHIELD]:
+		c.acquire(g, id)
+	assert(art.current(c) == "Legion Choir")
+	c.acquire(g, c.SAVE)
+	c.acquire(g, c.RESONANCE)
+	assert(art.current(c) == "Vital Star")
+	g.state = "play"
+	assert(g.climb_save.capture(g))
+	g.climb_save.resume_run(g)
+	assert(art.current(c) == "Vital Star")
+	g.restart(true)
+	assert(art.current(c).is_empty() and g.meta.skin == skin)

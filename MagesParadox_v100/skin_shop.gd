@@ -25,8 +25,14 @@ func normalize(g):
 func tint(g) -> Color:
 	return TINT[g.meta.skin]
 
-func walk(g, gait, feet: Vector2, scale: float):
-	gait.draw(g, feet, scale, tint(g), gait.frame, gait.left)
+func walk(g, gait, feet: Vector2, scale: float, evolved := false):
+	var fabric := {}
+	if evolved:
+		var c = g.clone_growth
+		var key: String = c.attire.current(c)
+		c.attire.behind(g, key, false, feet, scale / g.MAGE_ART_SCALE)
+		fabric = c.attire.fabric(g, key)
+	gait.draw(g, feet, scale, tint(g), gait.frame, gait.left, gait.row, fabric)
 	charm(g, feet, scale, g.meta.skin)
 
 func charm(g, feet: Vector2, scale: float, id: int):

@@ -104,7 +104,7 @@ func draw_stairs(g):
 func draw_mage(g, scale: float):
 	g.draw_texture_rect(g.SOFT81, Rect2(pos - Vector2(38, 12), Vector2(76, 24)), false, Color("130d28de"))
 	g.collection.rewards.companion(g, escort.position(pos), 2.25, lift if lift > 0 else -1.0)
-	g.skins.walk(g, gait, pos, scale)
+	g.skins.walk(g, gait, pos, scale, true)
 
 func draw_altar(g, p: Vector2, tint: Color, id: int):
 	for i in 4:
@@ -283,6 +283,7 @@ func draw(g):
 			g.text_center_fit(Vector2(1095, 173), "Q · Change form" if en else "Q · 주문 형태 변경", 180, 16, GOLD)
 	if lift == 0:
 		var choice: int = c.offers[selected]
+		c.attire.preview(g, choice, 675, 464)
 		if c.advances_link(choice):
 			var link: Array = c.link_for(choice)
 			var caption_link: String = ("Link · " if en else "연계 · ") + link[3 if en else 2]

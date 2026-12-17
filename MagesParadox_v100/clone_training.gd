@@ -135,7 +135,7 @@ func draw(g):
 	var tier: int = g.clone_growth.ranks.size() * 3 + g.clone_growth.overflow
 	if little_left > 0:
 		g.upright98(little_pos(g), 0, Vector2.ONE * 0.61)
-		g.draw_moon_mage(2, 0, Color("97ffe8"))
+		g.draw_moon_mage(2, 0, Color("97ffe8"), g.clone_growth.attire.fabric(g, g.clone_growth.attire.current(g.clone_growth)))
 	var side: float = -1 if g.double_faces_left else 1
 	g.upright98(g.double_position, 0, Vector2(side, 1))
 	if tier >= 9:

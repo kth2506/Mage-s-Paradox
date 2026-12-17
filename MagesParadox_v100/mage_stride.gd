@@ -35,20 +35,21 @@ func advance(delta: Vector2):
 	distance = fmod(distance + delta.length(), 104.0)
 	frame = int(distance / 13.0)
 
-func part(canvas: CanvasItem, feet: Vector2, scale: float, tint: Color, region: Rect2, pivot: Vector2, mirror: bool):
+func part(canvas: CanvasItem, feet: Vector2, scale: float, tint: Color, region: Rect2, pivot: Vector2, mirror: bool, fabric: Dictionary):
 	var offset: Vector2 = region.position - pivot
 	var size: = region.size * scale
 	if mirror: offset.x = - offset.x - region.size.x
 	var rect: = Rect2(feet + offset * scale, size)
 	if mirror: rect.size.x *= -1
-	canvas.draw_texture_rect_region(SHEET, rect, region, tint)
+	var k: float = fabric.get("scale", 1.0)
+	canvas.draw_texture_rect_region(fabric.get("sheet", SHEET), rect, Rect2(region.position * k, region.size * k), tint)
 
-func draw(canvas: CanvasItem, feet: Vector2, scale: float, tint: Color, step: = frame, mirror: = false, facing: = row):
+func draw(canvas: CanvasItem, feet: Vector2, scale: float, tint: Color, step: = frame, mirror: = false, facing: = row, fabric := {}):
 	if facing == FRONT:
-		Front.draw(canvas, feet, scale, tint, step)
+		Front.draw(canvas, feet, scale, tint, step, fabric.get("front"))
 		return
 	if step == IDLE:
-		part(canvas, feet, scale, tint, REGIONS[0], FEET[0], mirror)
+		part(canvas, feet, scale, tint, REGIONS[0], FEET[0], mirror, fabric)
 		return
 
 
@@ -57,9 +58,9 @@ func draw(canvas: CanvasItem, feet: Vector2, scale: float, tint: Color, step: = 
 	var rise: float = [0, 0, 12, 12][beat]
 	var lift: float = [0, 12, 24, 12][beat]
 	var pivot: Vector2 = FEET[1]
-	part(canvas, feet, scale, tint, Rect2(708, 495, 60, 48), pivot + Vector2( - shift, lift if step < 4 else 0.0), mirror)
-	part(canvas, feet, scale, tint, Rect2(816, 495, 72, 48), pivot + Vector2(shift, lift if step >= 4 else 0.0), mirror)
+	part(canvas, feet, scale, tint, Rect2(708, 495, 60, 48), pivot + Vector2( - shift, lift if step < 4 else 0.0), mirror, fabric)
+	part(canvas, feet, scale, tint, Rect2(816, 495, 72, 48), pivot + Vector2(shift, lift if step >= 4 else 0.0), mirror, fabric)
 
 	if rise > 0:
-		part(canvas, feet, scale, tint, Rect2(720, 483, 156, 12), pivot, mirror)
-	part(canvas, feet, scale, tint, Rect2(552, 184, 440, 311), pivot + Vector2(0, rise), mirror)
+		part(canvas, feet, scale, tint, Rect2(720, 483, 156, 12), pivot, mirror, fabric)
+	part(canvas, feet, scale, tint, Rect2(552, 184, 440, 311), pivot + Vector2(0, rise), mirror, fabric)

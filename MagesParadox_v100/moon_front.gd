@@ -66,6 +66,6 @@ static func sheet() -> CanvasTexture:
 	atlas.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	return atlas
 
-static func draw(canvas: CanvasItem, feet: Vector2, scale: float, tint: Color, step: int):
+static func draw(canvas: CanvasItem, feet: Vector2, scale: float, tint: Color, step: int, costume: Texture2D = null):
 	var unit: = scale * 12.0
-	canvas.draw_texture_rect_region(sheet(), Rect2(feet - PIVOT * unit, SIZE * unit), Rect2(Vector2(step * SIZE.x, 0), SIZE), tint)
+	canvas.draw_texture_rect_region(costume if costume else sheet(), Rect2(feet - PIVOT * unit, SIZE * unit), Rect2(Vector2(step * SIZE.x, 0), SIZE), tint)

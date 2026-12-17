@@ -29,9 +29,9 @@ func _init():
 				image.set_pixel(x, y, Color("aefff7"))
 	atlas = ImageTexture.create_from_image(image)
 
-func draw(canvas: CanvasItem, rect: Rect2, pose: = 0, tint: = Color.WHITE):
+func draw(canvas: CanvasItem, rect: Rect2, pose: = 0, tint: = Color.WHITE, costume: Texture2D = null):
 	var source: Rect2 = Mage.REGIONS[pose]
 	if not atlas:
 		canvas.draw_texture_rect_region(Mage.SHEET, rect, source, tint)
 		return
-	canvas.draw_texture_rect_region(atlas, rect, Rect2(source.position * SCALE, source.size * SCALE), tint)
+	canvas.draw_texture_rect_region(costume if costume else atlas, rect, Rect2(source.position * SCALE, source.size * SCALE), tint)

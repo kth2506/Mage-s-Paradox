@@ -177,7 +177,7 @@ func draw(g):
 			g.draw_circle(shot.p, 4, Color.WHITE)
 	stride.draw(g, g.double_position, 0.19, Color(0.55, 1.75, 2.2), stride.IDLE, true, stride.SIDE)
 	past.draw(g)
-	g.skins.walk(g, stride, g.player, 0.19)
+	g.skins.walk(g, stride, g.player, 0.19, true)
 	if flash > 0: g.draw_circle(g.player, 32, ROSE, false, 4)
 	var name_at: Vector2 = past.point - Vector2(0, 100)
 	name_at.y = maxf(155, name_at.y)
@@ -221,7 +221,7 @@ func draw_transfer(g, en: bool):
 	g.draw_arc(a, 30 + 78 * t, 0, TAU, 48, Color(hue, 1.0 - t), 5)
 	stride.draw(g, past.point, 0.19, Color(g.skins.TINT[past.skin], 1.0 - u), stride.IDLE, true)
 	stride.draw(g, g.double_position, 0.19, Color(0.55, 1.75, 2.2, 0.55), stride.IDLE, true)
-	g.skins.walk(g, stride, g.player, 0.19)
+	g.skins.walk(g, stride, g.player, 0.19, true)
 	if g.options84.particles > 0:
 		for i in range(1, 8):
 			var at := a.bezier_interpolate(crest, crest, b, maxf(0, u - i * 0.045))

@@ -4,6 +4,7 @@ enum {TRAIL, COPY, SAVE, FEED, TWIN, MIRROR, COLLAPSE, RESONANCE, FREEZE, SHIELD
 const BLINK := LINK + 3
 const SPAWN := LINK + 9
 const PATHS := [[TRAIL, COLLAPSE, FREEZE], [FEED, RESONANCE, MIRROR], [LINK, BLINK, SPAWN]]
+var attire := preload("res://evolution_attire.gd").new()
 var styles := preload("res://clone_styles.gd").new()
 const NAMES: = ["시간의 잔상", "쌍둥이 궁극기", "희생", "포식", "다중 분신", "주문 거울", "차원 붕괴", "마력 공명", "시간 왜곡", "유리 방패"]
 const EN: = ["Afterimage", "Twin Ultimate", "Sacrifice", "Devour", "Twins", "Spell Mirror", "Rift Collapse", "Resonance", "Time Warp", "Glass Shield"]
@@ -647,12 +648,13 @@ func ghosts(g):
 		var point: = orbit_point(g.double_position, i, g.anim_time)
 		g.draw_target.draw_circle(point, 12, Color("22203e"))
 		g.twin.star(g.draw_target, point, 10, g.twin.GOLD)
+	var cloth := attire.fabric(g, attire.current(self)) if trail_left > 0 or ranks.has(TWIN) else {}
 	if trail_left > 0:
 		g.upright98(trail_pos + Vector2(-12, -4), 0, Vector2(0.86, 0.86))
-		g.draw_moon_mage(2, 0, Color("71ffe98c"))
+		g.draw_moon_mage(2, 0, Color("71ffe98c"), cloth)
 	if ranks.has(TWIN):
 		g.upright98(twin_pos(g).round(), 0, Vector2(0.66, 0.66))
-		g.draw_moon_mage(2, sin(g.anim_time * 4) * 3, Color("ffe1a4df"))
+		g.draw_moon_mage(2, sin(g.anim_time * 4) * 3, Color("ffe1a4df"), cloth)
 	g.transform83(Vector2.ZERO)
 
 func name_for(g, id: int) -> String:
@@ -799,6 +801,7 @@ func draw(g):
 	if cleared_floor == 9 and pending == 1:
 		var first := evolution(offers[0])
 		if not first.is_empty():
+			attire.preview(g, offers[0], 697, 402)
 			var link := link_for(first[0])
 			var idx := 3 if en else 2
 			var route: String = first[idx] + " + " + recipe(companion(first[0]))[idx] + "  →  " + link[idx]

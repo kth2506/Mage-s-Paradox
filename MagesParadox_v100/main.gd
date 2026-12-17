@@ -3217,7 +3217,9 @@ func draw_time_double(crowded: = false):
 			upright98(double_position.round() + side * 2.3, 0, flip)
 			draw_echo_pose(pose, bob, Color("08132b"))
 	upright98(double_position.round(), 0, flip)
-	draw_echo_pose(pose, bob, Color("ffffff78") if preview else Color("ffffffef"))
+	var regalia := clone_growth.attire.current(clone_growth)
+	clone_growth.attire.behind(self, regalia, true, Vector2(0, bob), 1.0, 0.45 if preview else 1.0)
+	draw_echo_pose(pose, bob, Color("ffffff78") if preview else Color("ffffffef"), regalia)
 	transform83(Vector2.ZERO)
 
 func cast(spell: Dictionary):
@@ -5295,15 +5297,16 @@ func mage_cast_frame(visual: Dictionary) -> int:
 	if t < 0.76: return 3
 	return 4
 
-func draw_echo_pose(frame: int, bounce: float, tint: Color):
+func draw_echo_pose(frame: int, bounce: float, tint: Color, regalia := ""):
 	var region: Rect2 = MAGE_REGIONS[frame]
 	var offset: Vector2 = (region.position - MAGE_FEET[frame]) * MAGE_ART_SCALE
-	echo_art.draw(draw_target, Rect2(offset + Vector2(0, bounce), region.size * MAGE_ART_SCALE), frame, tint)
+	echo_art.draw(draw_target, Rect2(offset + Vector2(0, bounce), region.size * MAGE_ART_SCALE), frame, tint, clone_growth.attire.fabric(self, regalia, true).get("sheet"))
 
-func draw_moon_mage(frame: int, bounce: float, tint: Color):
+func draw_moon_mage(frame: int, bounce: float, tint: Color, fabric := {}):
 	var region: Rect2 = MAGE_REGIONS[frame]
 	var offset: Vector2 = (region.position - MAGE_FEET[frame]) * MAGE_ART_SCALE
-	draw_target.draw_texture_rect_region(MOON_MAGE, Rect2(offset + Vector2(0, bounce), region.size * MAGE_ART_SCALE), region, tint)
+	var k: float = fabric.get("scale", 1.0)
+	draw_target.draw_texture_rect_region(fabric.get("sheet", MOON_MAGE), Rect2(offset + Vector2(0, bounce), region.size * MAGE_ART_SCALE), Rect2(region.position * k, region.size * k), tint)
 
 var moon_guardians: = preload("res://moon_guardians.gd").new()
 var lantern_mobs: = preload("res://lantern_mobs.gd").new()
@@ -5331,11 +5334,14 @@ func draw_actor(pos: Vector2, kind: String, scale_factor: float, flip: bool, fla
 	var anchor: = project98(pos) + Vector2(pose.y, 0)
 	draw_target.draw_set_transform(anchor, pose.x, Vector2(-1 if flip else 1, 1))
 	if mage:
+		var regalia := clone_growth.attire.current(clone_growth)
+		clone_growth.attire.behind(self, regalia, false)
+		var fabric := clone_growth.attire.fabric(self, regalia)
 		if not cast_fx.is_empty() and not room_clear:
-			draw_moon_mage(MAGE_CAST_POSES[mage_cast_frame(cast_fx[-1])], 0, tint)
+			draw_moon_mage(MAGE_CAST_POSES[mage_cast_frame(cast_fx[-1])], 0, tint, fabric)
 		else:
 			draw_target.draw_set_transform(anchor, pose.x, Vector2(-1 if gait.flipped() else 1, 1))
-			gait.draw(draw_target, Vector2.ZERO, MAGE_ART_SCALE, tint)
+			gait.draw(draw_target, Vector2.ZERO, MAGE_ART_SCALE, tint, gait.frame, false, gait.row, fabric)
 		if not flash: skins.charm(self, Vector2.ZERO, MAGE_ART_SCALE, meta.skin)
 	elif kind in moon_guardians.BOSSES:
 		moon_guardians.paint(self, kind, phase, attack_pose, tint, flip)

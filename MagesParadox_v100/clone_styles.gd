@@ -152,5 +152,5 @@ func draw(g):
 	if guard_left > 0:
 		d.draw_arc(guard_pos, 26, -PI/2, -PI/2+TAU*guard_left/7, 32, JADE, 3)
 		g.upright98(guard_pos, 0, Vector2.ONE*0.7)
-		g.draw_moon_mage(2 if guard_clock > 0.5 else 0, 0, Color("87ffbce0"))
+		g.draw_moon_mage(2 if guard_clock > 0.5 else 0, 0, Color("87ffbce0"), g.clone_growth.attire.fabric(g, g.clone_growth.attire.current(g.clone_growth)))
 		g.transform83(Vector2.ZERO)

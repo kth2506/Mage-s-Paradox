@@ -110,7 +110,8 @@ var run_slot_cap = 4
 var first_climb: = preload("res://first_climb.gd").new()
 var skins := preload("res://skin_shop.gd").new()
 var memory_lord := preload("res://memory_lord.gd").new()
-var meta: Dictionary = {"lord": {}, "lord_paid": false, "skins": [0], "skin": 0, "lessons": {}, "seen_cues": {}, "legacy_ranks": {}, "legacy_capacity": 0, "checkpoint": "", "royal_claims": {}, "high_best": [0, 0], "sky_crowned": false, "ink_crowned": false, "dream_best": 0, "counter_casts": {}, "counter_wins": {}, "counter_margin": {}, "counter_target": 0, "counter_patterns": {}, "charm_target": -1, "mission_claims": {}, "mission_bests": {}, "shop_pins": [], "spire_unlocked": false, "spire_best": 0, "dream_crowned": false, "tower_crowned": false, "archipelago_unlocked": false, "archipelago_best": 0, "climb_stamps": {}, "climb_pin": "", "climb_trail": -1, "climb_pal": -1, "seen_pals": 0, "seal_lesson_complete": false, "form_bests": {}, "reaction_bests": {}, "favorite_kit": {}, "climb_percent": 100, "twin_strikes": 0, "retired_stamps": 0, "mirror_medals": [], "mirror_charm": -1, "mirror_drills": {}, "mirror_unlocks": [], "endless_journal": [], "story_seen": [], "perks46": [], "equipped46": [], "migration46": false, "wins": 0, "hard_wins": 0, "used_ults": [], "highest_spell": 0, "low_hp_win": false, "four_element_win": false, "paradox_win": false, "shards": 0, "cores": 0, "ranks": [0, 0, 0, 0, 0, 0], "unlocked": [true, false, false, false], "start": 0, "perks": [true, false, false, false], "perk": 0, "best": 0, "runs": 0, "history": [], "endings": [], "endless_best_round": 0, "endless_best_score": 0, "endless_best_floor": 0, "sanctuary_gold": 0, "starter_kit_unlocked": false, "starter_kit_active": false, "starter_selection": [], "solo_attack_type": "", "kit_attack_types": ["", "", "", ""]}
+var clone_stats = preload("res://clone_stats.gd").new()
+var meta: Dictionary = {"clone_stats": {}, "lord": {}, "lord_paid": false, "skins": [0], "skin": 0, "lessons": {}, "seen_cues": {}, "legacy_ranks": {}, "legacy_capacity": 0, "checkpoint": "", "royal_claims": {}, "high_best": [0, 0], "sky_crowned": false, "ink_crowned": false, "dream_best": 0, "counter_casts": {}, "counter_wins": {}, "counter_margin": {}, "counter_target": 0, "counter_patterns": {}, "charm_target": -1, "mission_claims": {}, "mission_bests": {}, "shop_pins": [], "spire_unlocked": false, "spire_best": 0, "dream_crowned": false, "tower_crowned": false, "archipelago_unlocked": false, "archipelago_best": 0, "climb_stamps": {}, "climb_pin": "", "climb_trail": -1, "climb_pal": -1, "seen_pals": 0, "seal_lesson_complete": false, "form_bests": {}, "reaction_bests": {}, "favorite_kit": {}, "climb_percent": 100, "twin_strikes": 0, "retired_stamps": 0, "mirror_medals": [], "mirror_charm": -1, "mirror_drills": {}, "mirror_unlocks": [], "endless_journal": [], "story_seen": [], "perks46": [], "equipped46": [], "migration46": false, "wins": 0, "hard_wins": 0, "used_ults": [], "highest_spell": 0, "low_hp_win": false, "four_element_win": false, "paradox_win": false, "shards": 0, "cores": 0, "ranks": [0, 0, 0, 0, 0, 0], "unlocked": [true, false, false, false], "start": 0, "perks": [true, false, false, false], "perk": 0, "best": 0, "runs": 0, "history": [], "endings": [], "endless_best_round": 0, "endless_best_score": 0, "endless_best_floor": 0, "sanctuary_gold": 0, "starter_kit_unlocked": false, "starter_kit_active": false, "starter_selection": [], "solo_attack_type": "", "kit_attack_types": ["", "", "", ""]}
 var echo_record: Dictionary = {}
 var contracts: Array = []
 var archive_index = 0
@@ -4444,6 +4445,7 @@ func save_endless_summary(won: = false):
 		"healed": total_healed, "absorbed": total_absorbed, "gold": total_gold, "buys": shop_purchases,
 		"rerolls": shop_rerolls, "swaps": swap_casts, "hits": swap_hits, "bursts": echo_bursts, "best_line": echo_best_line, "ults": ult_uses,
 		"harmonies": past_mage.harmonies, "past_casts": past_mage.casts - past_mage.legacy_casts, "clean_counters": mirror.clean_kills.size(), "counter_timing": mirror.closest_timing, "counters": mirror.count, "counter_range": roundi(mirror.best_distance), "pincers": collection.counts.get("pincers", 0), "pair": top_pair, "uses": pair_uses.get(top_pair, 0), "build": icons})
+	clone_stats.record(self, logbook[0])
 	if replay_id < 0: memory_lord.consider(self, logbook[0])
 	if logbook.size() > 12: logbook.resize(12)
 
@@ -4457,6 +4459,7 @@ func journal_entries() -> Array:
 	return entries
 
 func open_journal(back: String):
+	clone_stats.reset()
 	journal_return = back
 	journal_by_score = false
 	journal_index = 0
@@ -4467,6 +4470,7 @@ func journal_row(index: int) -> Rect2:
 
 func journal_input(event) -> bool:
 	if state != "journal": return false
+	if clone_stats.handle(self, event): return true
 	if event is InputEventKey and event.pressed:
 		match event.keycode:
 			KEY_ESCAPE: state = journal_return
@@ -4499,6 +4503,10 @@ func run_clock(seconds: float) -> String:
 
 func draw_journal():
 	draw_menu_backdrop()
+	if clone_stats.visible:
+		clone_stats.draw(self)
+		return
+	cute_button(clone_stats.OPEN, ("Clone records" if options84.english else "분신 전투 기록") + ("" if touch.enabled else "   B"))
 	MoonUI.heading(self, 66, "등반 일지")
 	cute_button(JOURNAL_SORT, ("점수순 ↕" if journal_by_score else "최근순 ↕") + ("" if touch.enabled else "   Tab"))
 	var entries: = journal_entries()
@@ -4541,8 +4549,9 @@ func draw_journal():
 			["경제", "획득 %d G · 구매 %d회 · 진열 교체 %d회" % [rec.gold, rec.buys, rec.rerolls]]]
 		if not inherited_record.is_empty():
 			rows.append(["과거의 나", "시전 %d회 · 직격 %d · 공명 %d회" % [rec.past_casts, rec.past_damage, rec.harmonies]])
+		if rec.has("clone_builds"): rows.append(["Outcome / Build" if options84.english else "결과 / 분신", clone_stats.report(self, rec)])
 		for i in range(rows.size()):
-			var y: = 290 + i * (34 if rows.size() > 8 else 38)
+			var y: = 290 + i * mini(38, 278 / (rows.size() - 1))
 			label_fit(Vector2(482, y), rows[i][0], 164, 16, Color("c7b1d4"))
 			label_fit(Vector2(654, y), rows[i][1], 511, 17, Color("f5e8db"))
 			draw_line(Vector2(482, y + 14), Vector2(1168, y + 14), Color("4d4058"), 1)
@@ -7840,6 +7849,7 @@ func load_meta():
 	if meta.dream_crowned or meta.royal_claims.has("2") or int(meta.dream_best) > 0: meta.tower_crowned = true
 	if meta.tower_crowned: meta.spire_unlocked = true
 	if meta.spire_unlocked: meta.archipelago_unlocked = true
+	if not meta.clone_stats is Dictionary: meta.clone_stats = {}
 	if not meta.endless_journal is Array: meta.endless_journal = []
 	memory_lord.restore(self)
 	meta.climb_percent = clampi(int(meta.climb_percent), 75, 200) if typeof(meta.climb_percent) in [TYPE_INT, TYPE_FLOAT] else 100

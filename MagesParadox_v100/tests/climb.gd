@@ -207,6 +207,7 @@ func run():
 	await check_lessons(g)
 	await check_retry(g)
 	check_memory_lord(g)
+	await check_clone_stats(g)
 	print("PASS climb")
 	quit()
 
@@ -1820,3 +1821,58 @@ func check_link_ceremony(g):
 	g.options84 = options
 	g.audio_next.clear()
 	g.restart(true)
+
+func check_clone_stats(g):
+	g.meta.clone_stats = {}
+	g.meta.endless_journal.clear()
+	g.replay_id = -1
+	g.restart(true,false,false,false,0,0)
+	g.state = "play"
+	g.revives = 1
+	g.hp = 1
+	g.take_damage(20,-1,false,"바닥 함정",true)
+	g.step(0.01)
+	assert(g.hp > 0 and g.meta.clone_stats.is_empty())
+	var c = g.clone_growth
+	for id in [c.TRAIL,c.TWIN,c.COLLAPSE,c.FREEZE]: c.acquire(g,id)
+	g.endless_round = 23
+	g.take_damage(g.hp + 50,-1,true,"봉인 붕괴",true)
+	g.take_damage(20,-1,false,"접촉 피해",true)
+	g.step(0.01)
+	g.finish(false)
+	var all: Dictionary = g.meta.clone_stats.all
+	assert(all.runs.count == 1 and all.runs.deaths == {"봉인 붕괴":1})
+	assert(all["Frost Pursuit"].best == 23 and all["Twin Shades"].count == 1)
+	assert(g.meta.endless_journal[0].clone_builds.size() == 3)
+	g.restart(true)
+	g.island_start = true
+	g.endless_round = 4
+	g.retired = true
+	c.acquire(g,c.TRAIL)
+	for i in 13: g.save_endless_summary()
+	assert(g.meta.endless_journal.size() == 12 and all.runs.count == 14)
+	assert(all.runs.best == 34 and all["Twin Shades"].count == 1)
+	assert(g.meta.clone_stats["1"].runs.deaths.is_empty())
+	g.replay_id = 2
+	g.save_endless_summary()
+	assert(all.runs.count == 14)
+	g.replay_id = -1
+	g.save_meta()
+	g.meta.clone_stats = {}
+	g.load_meta()
+	assert(g.meta.clone_stats.all.runs.count == 14)
+	g.open_journal("title")
+	tap(g,KEY_B)
+	assert(g.clone_stats.visible)
+	tap(g,KEY_TAB)
+	assert(g.clone_stats.route == 0)
+	g.queue_redraw()
+	await process_frame
+	await process_frame
+	tap(g,KEY_E)
+	var csv := FileAccess.open(g.clone_stats.FILE,FileAccess.READ)
+	assert(csv and csv.get_csv_line().size() == 16)
+	var total := csv.get_csv_line()
+	assert(total[0] == "all" and total[2] == "14" and total[4] == "34" and total[7] == "1")
+	tap(g,KEY_ESCAPE)
+	assert(not g.clone_stats.visible and g.state == "journal")

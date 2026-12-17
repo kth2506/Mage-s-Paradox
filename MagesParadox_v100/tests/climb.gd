@@ -2360,7 +2360,7 @@ func check_signals(g):
 func check_reunion(g):
 	g.meta.restored_days = {}
 	for n in [240,360,240]:
-		if n==240 and not g.options84.english: g.meta.restored_days = {"4":true,"7":true,"10":true}
+		if not g.options84.english: g.meta.restored_days = {"4":true,"7":true,"10":true}
 		g.restart(true)
 		g.endless_round = n
 		g.enter_endless_round()
@@ -2524,3 +2524,25 @@ func check_shared_day(g):
 			r.age = 1
 			r.choose(g,j)
 			assert(r.script_for(g)[r.line]==scene.ANSWERS[j][0])
+		var home = scene.new()
+		home.replay_floor = 360
+		var checkpoint: String = g.meta.checkpoint
+		home.begin(g)
+		assert(home.Ending.variant(home.memories)==mask)
+		home.phase = scene.TALK
+		home.line = scene.KNOCK
+		var script: Array = home.script_for(g)
+		if mask==0: assert(script==scene.HOME)
+		else: assert(script.slice(scene.INSIDE)==home.Ending.ENDINGS[mask])
+		for i in range(scene.KNOCK,script.size()):
+			assert(home.line==i)
+			if i>=scene.INSIDE:
+				for lang in [1,2]:
+					var words: String = script[i][lang]
+					assert(g.fit_text(words,784,26)==words,words)
+			home.age = 1
+			home.next(g)
+		assert(home.phase==scene.LEAVE)
+		home.next(g)
+		for j in 25: home.tick(g,0.05)
+		assert(home.finished and g.meta.checkpoint==checkpoint)

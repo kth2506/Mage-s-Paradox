@@ -7,6 +7,8 @@ const SKIP := Rect2(1020,38,202,52)
 const Day := preload("res://reunion_day.gd")
 var memories := []
 const KNOCK := 6
+const Ending := preload("res://homecoming.gd")
+const INSIDE := KNOCK + 2
 const QUESTIONS := [
 	["그날 밤이 기억나니?", "Do you remember that night?"],
 	["왜 배를 안 탔니?", "Why did you stay behind?"]
@@ -73,13 +75,15 @@ func depart(g):
 		g.passage.begin(g,true)
 
 func begin(g):
-	if not homecoming(g): memories = Day.collect(g)
+	memories = Day.collect(g)
 	phase = APPROACH
 	gait.reset()
 	g.sfx("tap",0.93)
 
 func script_for(g) -> Array:
-	if homecoming(g): return HOME
+	if homecoming(g):
+		var id := Ending.variant(memories)
+		return HOME if id==0 else HOME.slice(0,INSIDE)+Ending.ENDINGS[id]
 	var lines := MEET.slice(0,2)
 	for n in memories: lines.append_array(Day.MOMENTS[n])
 	if memories.size()==Day.MOMENTS.size(): lines.append_array(Day.WHOLE)
@@ -117,6 +121,8 @@ func next(g,skip := false):
 	if line == script_for(g).size():
 		phase = LEAVE
 		g.sfx("rise")
+	elif homecoming(g) and Ending.variant(memories)==Ending.ALL and line==INSIDE+4: g.sfx("rise")
+	elif homecoming(g) and 4 in memories and line==KNOCK+1: g.sfx("hit",0.82)
 	elif moment(g)==Day.MOMENTS[4][1]: g.sfx("hit",0.82)
 	elif moment(g)==Day.WHOLE[1]: g.sfx("rise")
 	else: g.sfx("tap",1.08 if script_for(g)[line][0]==0 else 0.9)
@@ -173,6 +179,15 @@ func draw(g):
 	var en: bool = g.options84.english
 	var clock: float = g.anim_time if g.options84.skill_fx else 0
 	Region.backdrop(g,4 if home else 1,clock)
+	var ending := Ending.variant(memories) if home else 0
+	var inside := ending!=0 and phase==TALK and line>=INSIDE
+	if inside:
+		Ending.draw(g,ending,line-INSIDE,age,clock)
+	else:
+		draw_landing(g,home,clock)
+	draw_dialogue(g,home,en,moment(g),ending,inside)
+
+func draw_landing(g,home: bool,clock: float):
 	var opened := phase==LEAVE or (home and phase==TALK and line>KNOCK)
 	var center := Vector2(640,226)
 	# The old lab door opens with the familiar two knocks and a reply.
@@ -230,6 +245,7 @@ func draw(g):
 	elif phase==APPROACH:
 		for j in 4:
 			g.MoonUI.glint(g,hero.lerp(child,(j+1)*0.2)-Vector2(0,12),4+j,Art.MINT)
+func draw_dialogue(g,home: bool,en: bool,beat: Array,ending: int,inside: bool):
 	g.cute_button(SKIP,"Skip · Esc" if en else "건너뛰기 · Esc")
 	Stone.panel(g,Rect2(218,508,844,163),Art.NIGHT,Art.GOLD)
 	var speaker := ("Homecoming" if en else "귀환") if home else ("Reunion" if en else "재회")
@@ -239,6 +255,8 @@ func draw(g):
 		var entry: Array = script_for(g)[line]
 		speaker = ["Apprentice","Mage","My first self"][entry[0]] if en else ["조수","마법사","처음 시간을 되감은 나"][entry[0]]
 		words = entry[1+int(en)]
+		if inside:
+			speaker += "   ·   "+Ending.TITLES[ending][int(en)]
 		if asking(g):
 			g.text_center_fit(Vector2(640,538),speaker,760,20,Art.GOLD)
 			g.text_center_fit(Vector2(640,577),words,784,24,Color("fff4da"))
@@ -252,7 +270,11 @@ func draw(g):
 			tip = ("Listen…" if en else "똑, 똑…") if age<0.6 else ("Stamp your heel · Space / Tap" if en else "발뒤꿈치로 답하기 · Space / 화면 누르기")
 		if home and line==KNOCK:
 			tip = ("Listen…" if en else "똑, 똑…") if age<0.65 else ("Knock once · Space / Tap" if en else "한 번 두드리기 · Space / 화면 누르기")
+			if 4 in memories and age>=0.65: tip = "Answer with your heel · Space / Tap" if en else "발뒤꿈치로 답하기 · Space / 화면 누르기"
+		if inside and ending==Ending.ALL and line==INSIDE+2:
+			tip = "Pass the broom · Space / Tap" if en else "빗자루 건네기 · Space / 화면 누르기"
 	elif phase==LEAVE:
+		if ending: speaker = Ending.TITLES[ending][int(en)]
 		words = "Walk on together" if en else "나란히 계단을 올라가세요"
 		tip = "↑ / W  ·  Tap" if en else "↑ / W  ·  화면 누르기"
 	g.text_center_fit(Vector2(640,549),speaker,760,22,Art.GOLD)

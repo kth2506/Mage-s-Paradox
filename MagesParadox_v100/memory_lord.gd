@@ -62,7 +62,7 @@ func consider(g, entry):
 	if not old.is_empty():
 		if total < old.total: return
 		if total == old.total and (score < old.score or (score == old.score and floor_no <= old.floor)): return
-	var skin := clampi(int(entry.get("skin", 0)), 0, g.skins.TINT.size()-1)
+	var skin := clampi(int(entry.get("skin", 0)), 0, g.skins.PRICES.size()-1)
 	var angle := float(entry.get("cross_angle", 0))
 	g.meta.lord = {"build": spells, "total": total, "floor": floor_no, "score": score,
 		"skin": skin, "cross_angle": angle if is_finite(angle) else 0.0, "best_ms": 0}

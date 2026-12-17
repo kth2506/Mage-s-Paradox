@@ -382,6 +382,6 @@ func preview(g, choice: int, y: float, offset: float):
 		if sign_x > 0:
 			g.draw_echo_pose(0, 0, Color.WHITE, key)
 		else:
-			g.draw_moon_mage(0, 0, g.skins.tint(g), fabric(g, key))
+			g.draw_moon_mage(0, 0, Color.WHITE)
 			g.skins.charm(g, Vector2.ZERO, g.MAGE_ART_SCALE, g.meta.skin)
 		g.draw_set_transform(Vector2.ZERO)

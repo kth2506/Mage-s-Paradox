@@ -260,7 +260,3 @@ P 또는 목표 버튼으로 빌드 하나를 지정하거나 해제한다. 3층
 - 장착한 스킨 한 벌의 효과만 일반 등반에서 적용된다. 분신 소환, 봉인, 출구 개방 중에는
   추가 효과가 없다. 반월의 궤도는 완충 교대 시 출발점 반경 110에 관통 위력의 50% 피해를 준다.
 - 한 바퀴를 돌아 360층에서 실험실 문을 연다. 이후에도 등반할 수 있다.
-
-등반 의상 / Climb outfits
-30~180층에서 30층마다 의상이 한 단계씩 완성됩니다. 스킨 상점에서 의상 버튼이나 T로 이전 단계와 자동 착용을 순환합니다. 의상 단계는 스킨의 전투 효과에 영향을 주지 않습니다.
-Clear every 30th floor through F180 to complete your outfit. In Skins, click the outfit button or press T to cycle through earlier looks and Auto. Outfit stages preserve the equipped skin's combat effect.

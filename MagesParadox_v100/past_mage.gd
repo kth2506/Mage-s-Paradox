@@ -495,7 +495,7 @@ func begin_run(game):
 	fallen = record.has("floor") and not record.get("retired", false) and not record.get("won", false)
 	floor_number = game.journal_floor(record) if record.has("floor") else 1
 	var outfit = record.get("skin", 0)
-	if typeof(outfit) in [TYPE_INT, TYPE_FLOAT] and outfit >= 0 and outfit < game.skins.TINT.size():
+	if typeof(outfit) in [TYPE_INT, TYPE_FLOAT] and outfit >= 0 and outfit < game.skins.PRICES.size():
 		skin = int(outfit)
 	var count = record.get("cross_count", 0)
 	var angle = record.get("cross_angle", null)
@@ -639,7 +639,7 @@ func draw(game):
 	var bob: = sin(game.anim_time * 4.0) * 2.0
 	canvas.draw_texture_rect(game.SOFT81, Rect2(p - Vector2(50, 70), Vector2(100, 100)), false, Color(GOLD, 0.42 * fade))
 	game.upright98(p, 0, Vector2(-1 if facing_left else 1, 1))
-	var tint: Color = game.skins.TINT[skin]
+	var tint: Color = Color.WHITE
 	if duel >= 0:
 		canvas.draw_arc(Vector2.ZERO, 30, 0, TAU, 32, ROSE, 3)
 	else:

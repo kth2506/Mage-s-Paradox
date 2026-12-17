@@ -331,7 +331,7 @@ func draw_route(g, i: int):
 	var portrait: = Rect2(p - Vector2(27, 27), Vector2(54, 54))
 	if i == 0:
 		const Mage = preload("res://mage_stride.gd")
-		g.draw_texture_rect_region(Mage.SHEET, portrait.grow(-1), Mage.REGIONS[0], g.skins.tint(g))
+		g.draw_texture_rect_region(Mage.SHEET, portrait.grow(-1), Mage.REGIONS[0], Color.WHITE)
 	else:
 		g.draw_texture_rect(boss.art, portrait, false, Color.WHITE if unlocked else Color("897eab"))
 	var ink: = CREAM if unlocked else Color("bdb1d5")

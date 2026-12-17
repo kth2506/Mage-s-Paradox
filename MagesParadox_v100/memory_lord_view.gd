@@ -10,7 +10,7 @@ const PALE := Color("d6cefc")
 static func sovereign(g, m, p: Vector2, scale: float):
 	var record: Dictionary = g.meta.lord
 	var id := int(record.skin)
-	var tint: Color = g.skins.TINT[id]
+	var tint: Color = Color.WHITE
 	var face := p - Vector2(0, 162 * scale)
 	var beat: float = g.anim_time if g.options84.skill_fx else 0.0
 	var hue := MINT if m.mode == m.OPEN else GOLD

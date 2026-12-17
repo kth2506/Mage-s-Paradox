@@ -80,7 +80,7 @@ func draw(g, time: float):
 		if echo:
 			g.draw_echo_pose(pose,0,tint,active_key)
 		else:
-			g.draw_moon_mage(pose,0,tint*g.skins.tint(g),c.attire.fabric(g,active_key))
+			g.draw_moon_mage(pose,0,tint)
 			if fade>0.5: g.skins.charm(g,Vector2.ZERO,g.MAGE_ART_SCALE,g.meta.skin)
 		g.draw_set_transform(Vector2.ZERO)
 	if pulse>0.01:

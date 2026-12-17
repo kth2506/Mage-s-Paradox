@@ -29,20 +29,18 @@ func start(g, id: String, line: String, pos: Vector2, seconds: float):
 
 
 func teaching(g) -> bool:
-	# The player may reach each guardian for the first time on a different run.
+	# Profile achievements survive a restart. Only this room's seal can end its lesson.
 	if not g.seal_locked or not g.endless_mode or g.replay_id >= 0: return false
-	if not g.options84.tutorial or not g.options84.hints: return false
-	match g.tower_floor():
-		3: return not g.meta.seal_lesson_complete
-		6: return not g.meta.lessons.has("book_block")
-		9: return not g.meta.lessons.has("ember_swap")
-	return false
+	return g.options84.tutorial and not lesson.completed and g.tower_floor() in [3, 6, 9]
 
 func learned(g):
 	if not teaching(g): return
 	match g.tower_floor():
+		3: g.meta.seal_lesson_complete = true
 		6: g.meta.lessons.book_block = true
 		9: g.meta.lessons.ember_swap = true
+	lesson.completed = true
+	lesson.remaining = 0.0
 	key = ""
 
 func lesson_line(g) -> String:
@@ -75,8 +73,7 @@ func seal(g):
 	if not teaching(g): return
 	var index: int = g.tower_floor() / 3 - 1
 	var id: = "seal%d" % index
-	if g.stage != 0 or g.first_climb.hammer_tries == 1: lesson.begin(g)
-	else: lesson.remaining = 0
+	if not lesson.started: lesson.begin()
 	start(g, id, lesson_line(g), g.player, SEAL_TIME)
 
 func terrain(g, mark: Dictionary):

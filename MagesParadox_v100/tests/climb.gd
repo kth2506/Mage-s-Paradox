@@ -718,22 +718,25 @@ func press_key(g, code: Key):
 	event.pressed = false
 	g.dispatch_input(event)
 
+func start_guardian_lesson(g, floor_no: int):
+	g.restart(true)
+	assert(not g.first_climb.inaugural)
+	g.endless_round = floor_no
+	g.enter_endless_round()
+	g.enemies.clear()
+	g.boss_cycle_elapsed = 60
+	g.update_room_spawns(0.01)
+	var boss = g.enemies[0]
+	boss.hp = boss.max * g.boss_thresholds()[0] - 1
+	g.step(0.03, 0.03)
+	assert(g.seal_locked and g.cues.teaching(g))
+
 func check_lessons(g):
 	g.meta.runs = 4
 	g.meta.lessons = {"started": true}
 	g.meta.seal_lesson_complete = false
 	for floor_no in [3, 6, 9]:
-		g.restart(true)
-		assert(not g.first_climb.inaugural)
-		g.endless_round = floor_no
-		g.enter_endless_round()
-		g.enemies.clear()
-		g.boss_cycle_elapsed = 60
-		g.update_room_spawns(0.01)
-		var boss = g.enemies[0]
-		boss.hp = boss.max * g.boss_thresholds()[0] - 1
-		g.step(0.03, 0.03)
-		assert(g.seal_locked and g.cues.teaching(g))
+		start_guardian_lesson(g, floor_no)
 		g.options84.tutorial = false
 		assert(not g.cues.teaching(g))
 		g.options84.tutorial = true
@@ -748,6 +751,7 @@ func check_lessons(g):
 		match floor_no:
 			3:
 				assert(g.boss_counter_regions[0].lesson)
+				assert(g.seal_prompt.action == g.seal_prompt.SWAP)
 				press_key(g, KEY_R)
 				for i in 75:
 					g.step(0.03, 0.03)
@@ -769,6 +773,9 @@ func check_lessons(g):
 					g.step(0.03, 0.03)
 					if g.boss_link.ember > 0: break
 				assert(g.boss_link.ember > 0)
+				for i in 16: g._process(0.03)
+				assert(g.cues.lesson.follow_up and g.cues.lesson.remaining > 0)
+				assert(g.dungeon_view.scale.x > g.TOP_DOWN_ZOOM)
 				g.player = g.boss_link.ember_exit(g, g.double_position)
 				assert(g.player.is_finite())
 				press_key(g, KEY_R)
@@ -779,6 +786,45 @@ func check_lessons(g):
 		g.seal_locked = false
 		g.save_meta()
 		g.load_meta()
+
+	# Returning players still get the slow zoom, even with combat hints and hitstop off.
+	var hints: bool = g.options84.hints
+	var hitstop: bool = g.options84.hitstop
+	g.options84.hints = false
+	g.options84.hitstop = false
+	assert(g.meta.seal_lesson_complete and g.meta.lessons.book_block and g.meta.lessons.ember_swap)
+	for floor_no in [3, 6, 9]:
+		start_guardian_lesson(g, floor_no)
+		g.receive_xp(g.needed())
+		for i in 56: g._process(0.03)
+		g.seal_prompt.refresh(g)
+		assert(g.seal_prompt.action in [g.seal_prompt.SWAP, g.seal_prompt.PLACE])
+		assert(g.state == "play" and g.xp_stars.waiting(g) == "봉인 후 강화")
+		assert(g.dungeon_view.scale.x > 1 and g.cues.lesson.weight == 1)
+		var left: float = g.cues.lesson.remaining
+		assert(g.climb_save.capture(g))
+		var checkpoint: Dictionary = g.climb_save.unpack(g)
+		g.climb_save.resume_run(g)
+		assert(g.cues.lesson.remaining == left and g.cues.lesson.weight == 1)
+		g.state = g.pause_return
+		var before: float = g.elapsed
+		g._process(0.03)
+		assert(is_equal_approx(g.elapsed - before, 0.03 * g.cues.lesson.RATE))
+		assert(g.dungeon_view.scale.x > 1 and g.cues.lesson.remaining < left)
+		checkpoint.live.erase("cues.lesson")
+		g.meta.checkpoint = Marshalls.raw_to_base64(var_to_bytes(checkpoint))
+		g.climb_save.resume_run(g)
+		g.state = g.pause_return
+		g._process(0.03)
+		assert(g.cues.lesson.started and g.cues.lesson.remaining > 0)
+		g.options84.tutorial = false
+		before = g.elapsed
+		g._process(0.03)
+		assert(is_equal_approx(g.elapsed - before, 0.03))
+		assert(is_equal_approx(g.dungeon_view.scale.x, g.TOP_DOWN_ZOOM))
+		g.options84.tutorial = true
+	g.options84.hints = hints
+	g.options84.hitstop = hitstop
 
 func check_passage(g):
 	var floor_no: int = g.tower_floor()
@@ -3262,11 +3308,17 @@ func check_level_progress(g):
 	assert(g.projected_xp(3) == 3)
 	assert(stars.amount(2.99999) == "2.99")
 	g.receive_xp(3)
+	g.audio_next.erase("rise")
 	g.process_level_gain(false)
 	assert(g.state == "awakening" and g.level == 2 and g.xp_progress() == 0.0)
+	assert(g.audio_tracks.rise.stream.get_length() > 0.6 and g.audio_next.has("rise"))
+	assert(g.audio_next.focus_until >= g.audio_next.rise)
 	assert(g.levelup_fx == g.LevelRise.DURATION and g.awakening == g.LevelRise.LIFT)
 	var health: float = g.max_hp
+	var ground: Vector2 = g.player
 	g._process(0.63)
+	assert(g.LevelRise.offset(g).y < 0 and g.player == ground)
+	var lift: Vector2 = g.LevelRise.offset(g)
 	assert(g.state == "awakening" and g.levelup_fx > 0)
 	var remaining: float = g.levelup_fx
 	assert(g.climb_save.capture(g))
@@ -3274,7 +3326,7 @@ func check_level_progress(g):
 	g.climb_save.resume_run(g)
 	assert(g.pause_return == "awakening" and g.levelup_fx == remaining)
 	g._process(0.1)
-	assert(g.levelup_fx == remaining)
+	assert(g.levelup_fx == remaining and g.LevelRise.offset(g) == lift)
 	# Legacy saves can have nearly one whole XP stranded in the remainder.
 	checkpoint.live.game.erase("levelup_fx")
 	checkpoint.game.xp_fraction = 0.9999999999999998
@@ -3286,6 +3338,7 @@ func check_level_progress(g):
 		g._process(0.05)
 		if g.state == "upgrade": break
 	assert(g.state == "upgrade" and g.levelup_fx > 0 and g.max_hp == health)
+	assert(g.LevelRise.offset(g) == Vector2.ZERO)
 	await process_frame
 	g.select_upgrade(0)
 	assert(g.state == "play" and g.levelup_fx == 0 and g.next_card_at > g.elapsed)
@@ -3345,5 +3398,7 @@ func check_level_progress(g):
 	g.settle_xp(10)
 	assert(g.xp_progress() == 5018.5)
 	g.process_level_gain(false)
-	for i in 6: g._process(0.05)
+	g._process(0.05)
+	assert(g.LevelRise.offset(g).y < 0 and g.LevelRise.beat(g) > 0)
+	for i in 5: g._process(0.05)
 	assert(g.state == "upgrade" and g.level == 2 and g.xp_progress() == 5015.5)

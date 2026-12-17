@@ -30,7 +30,8 @@ func hammer(g) -> int:
 			return CLOSER if g.player.distance_to(point) > g.swap_path.RANGE else PLACE
 		if not inside: return NONE
 		if clone: return LEAVE if g.mirror.bait > 0 else NONE
-		return SWAP if mark.warning <= SWAP_WINDOW else WAIT
+		# The teaching hammer holds bait through its whole windup.
+		return SWAP if mark.get("lesson", false) or mark.warning <= SWAP_WINDOW else WAIT
 	return NONE
 
 
@@ -309,7 +310,8 @@ func refresh(g):
 	action = NONE
 	preview_ready = false
 	over_hammer = false
-	if not g.seal_locked or not g.options84.hints or g.state != "play" or not g.double_active or g.replay_id >= 0 or g.room_clear: return
+	if not g.seal_locked or g.state != "play" or not g.double_active or g.replay_id >= 0 or g.room_clear: return
+	if not g.options84.hints and not g.cues.teaching(g): return
 	action = objective(g)
 	if action == SWAP and g.boss_link.can_buffer(g):
 		if g.swap_path.danger: action = NONE
@@ -424,7 +426,8 @@ func refresh(g):
 
 func tap_target(g) -> Vector2:
 	if not g.touch.enabled or g.touch.finger >= 0 or g.double_recharge > 0 or g.swap_path.directing or g.swap_path.aiming: return Vector2.INF
-	if not g.seal_locked or not g.double_active or not g.options84.hints or entering(g) or g.state != "play": return Vector2.INF
+	if not g.seal_locked or not g.double_active or entering(g) or g.state != "play": return Vector2.INF
+	if not g.options84.hints and not g.cues.teaching(g): return Vector2.INF
 	if action != PLACE or not g.on_floor(point, 13) or g.player.distance_to(point) > g.swap_path.RANGE: return Vector2.INF
 	if point.distance_squared_to(g.double_position) < 9 and not over_hammer: return Vector2.INF
 	return point

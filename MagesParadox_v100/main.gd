@@ -262,7 +262,7 @@ var audio_tracks: Dictionary = {}
 var audio_next: Dictionary = {}
 const SPELL_SOUNDS: = ["fire", "ice", "storm", "venom", "light", "shadow"]
 const MOB_SOUNDS: = {"mob_snap": "snap", "mob_swing": "swing", "mob_slam": "slam"}
-const FOCUS_CUES: = ["threat", "fracture", "riposte", "unlock", "warning"]
+const FOCUS_CUES: = ["threat", "fracture", "riposte", "unlock", "warning", "rise"]
 const FOCUS_RELEASE_MS: = 380
 var pending_cast_sounds: = 0
 var next_cast_sound: = 0
@@ -2723,7 +2723,7 @@ func process_level_gain(queued: bool):
 	xp_stars.pulse_left = 0
 	level += 1
 	levelup_fx = LevelRise.DURATION
-	if not sfx("rise") and queued: sfx("tap")
+	sfx("rise", 1.08 if queued else 1.0)
 	if not passive:
 		slot_choices.clear()
 		make_choices()
@@ -2735,7 +2735,7 @@ func process_level_gain(queued: bool):
 		# Keep chained picks responsive. The new level animates on the next card header.
 		state = "upgrade"
 	else:
-		awakening = LevelRise.LIFT if options84.skill_fx else 0.18
+		awakening = LevelRise.lift_time(self)
 		state = "awakening"
 
 func resolve_spell_projectile(shot: Dictionary, origin: Vector2, cells: Dictionary):
@@ -5415,6 +5415,7 @@ func draw_actor(pos: Vector2, kind: String, scale_factor: float, flip: bool, fla
 	elif flash: tint = Color(1.3, 1.2, 1.2)
 	elif elite: tint = Color("fff2d9") if kind in lantern_mobs.KINDS else Color("f4d7b3")
 	var anchor: = project98(pos) + Vector2(pose.y, 0)
+	if mage: anchor += LevelRise.offset(self)
 	draw_target.draw_set_transform(anchor, pose.x, Vector2(-1 if flip else 1, 1))
 	if mage:
 		if not cast_fx.is_empty() and not room_clear:
@@ -5542,7 +5543,7 @@ func draw_cast_focus(visual: Dictionary, left: bool, pose: Vector2):
 	var tip: Vector2 = (MAGE_ORBS[pose_index] - MAGE_FEET[pose_index]) * MAGE_ART_SCALE
 	strength *= [0.32, 0.6, 1.0, 0.72, 0.38][frame]
 	tip.x *= -1 if left else 1
-	var staff: = tip.rotated(pose.x) + Vector2(pose.y, 0)
+	var staff: = tip.rotated(pose.x) + Vector2(pose.y, 0) + LevelRise.offset(self)
 	var tint: Color = Color("b477ff") if visual.element == 2 else COLORS[visual.element]
 	upright98(player)
 	draw_target.draw_texture_rect(GLOW_ART, Rect2(staff - Vector2(21, 21), Vector2(42, 42)), false, Color(tint, strength * 0.76))
@@ -5621,6 +5622,10 @@ func mage_draw_order(point: Vector2, body: Rect2, foreground: float = - INF) -> 
 
 func draw_player_body(crowded: = false):
 	collection.rewards.combat.draw(self,collection.rewards)
+	if levelup_fx > 0 and state != "upgrade":
+		upright98(player)
+		LevelRise.behind(self)
+		transform83(Vector2.ZERO)
 	var aim_left: bool = facing_left
 	var cast_pose: = Vector2.ZERO
 	if not cast_fx.is_empty() and not room_clear:
@@ -5639,7 +5644,7 @@ func draw_player_body(crowded: = false):
 		var flip: = aim_left if casting else gait.flipped()
 		var rim: = Color(7.5, 8.5, 3.1, 0.88)
 		for side in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
-			upright98(player + Vector2(cast_pose.y, 0) + side * 2.2, cast_pose.x, Vector2(-1 if flip else 1, 1))
+			upright98(player + LevelRise.offset(self) + Vector2(cast_pose.y, 0) + side * 2.2, cast_pose.x, Vector2(-1 if flip else 1, 1))
 			if casting: draw_moon_mage(MAGE_CAST_POSES[mage_cast_frame(cast_fx[-1])], 0, rim)
 			else: gait.draw(draw_target, Vector2.ZERO, MAGE_ART_SCALE, rim)
 		transform83(Vector2.ZERO)
@@ -5833,10 +5838,6 @@ func draw_dungeon_world():
 						var next_angle: = angle + TAU / 3.0
 						draw_target.draw_line(Vector2.from_angle(angle) * 43, Vector2.from_angle(next_angle) * 43, Color(glyph_color, cast_alpha * 0.64), 1.2, true)
 					draw_target.draw_arc(Vector2.ZERO, 46, 0, TAU, 48, Color(glyph_color, cast_alpha * 0.72), 1.5, true)
-				transform83(Vector2.ZERO)
-			if levelup_fx > 0:
-				upright98(player)
-				LevelRise.behind(self)
 				transform83(Vector2.ZERO)
 			if not raise_mages: draw_player_body()
 		elif item.kind == "exit":
@@ -7330,6 +7331,7 @@ func play_cast_sound():
 			break
 
 func cue_gain(key: String) -> float:
+	if key == "rise": return -11.0
 	if key.begins_with("echo_"): return -17.0
 	if key.begins_with("learn_"): return -11.0
 	if key.begins_with("ascend_"): return -10.0
@@ -7341,7 +7343,7 @@ func cue_gain(key: String) -> float:
 	if key in SPELL_SOUNDS or key in ["swing", "snap", "tap", "magnet"]: return -20.0
 	if key in ["strike", "critical", "sweep"]: return -19.0
 	if key == "unison": return -16.0
-	if key in ["ward", "swap", "crossing", "rise", "primed", "twin", "star_lane", "unlock", "cast", "reward", "evolve", "coronation", "fusion"]: return -17.0
+	if key in ["ward", "swap", "crossing", "primed", "twin", "star_lane", "unlock", "cast", "reward", "evolve", "coronation", "fusion"]: return -17.0
 	if key in ["door", "ultimate", "clear", "hit"]: return -14.0
 	if key in ["slam", "hurt", "warning"]: return -11.0
 	return -8.0
@@ -7409,7 +7411,8 @@ func sfx(key: String, pitch: float = 1.0) -> bool:
 	elif key == "threat": gap = 650
 	elif key == "slam": gap = 500
 	elif key == "warning": gap = 550
-	elif key in ["ward", "rise"]: gap = 680
+	elif key == "ward": gap = 680
+	elif key == "rise": gap = 110
 
 	if key in FOCUS_CUES:
 		audio_next.focus_until = now + 275
@@ -7418,7 +7421,7 @@ func sfx(key: String, pitch: float = 1.0) -> bool:
 		audio_next.quiet_until = now + 300
 	elif key == "graze":
 		audio_next.quiet_until = maxi(now + 90, audio_next.get("quiet_until", 0))
-	elif key in ["primed", "twin", "star_lane", "unison", "swap", "crossing", "rise", "evolve", "fusion", "coronation"]:
+	elif key in ["primed", "twin", "star_lane", "unison", "swap", "crossing", "evolve", "fusion", "coronation"]:
 		audio_next.quiet_until = maxi(now + 160, audio_next.get("quiet_until", 0))
 	audio_next[key] = now + gap
 	var voice: AudioStreamPlayer = audio_tracks[key]
@@ -10446,7 +10449,7 @@ func setting_rows84() -> Array:
 		0: return [["mode", "화면 모드", "창모드 / 독점 전체화면 / 테두리 없는 전체화면"], ["resolution", "창모드 해상도", "화면 크기에 맞게 자동 축소될 수 있습니다"], ["english", "언어 / Language", "한국어 · English"]]
 		1: return [["particles", "전투 입자 수", "명중 및 궁극기 입자 밀도"], ["fog", "환경 안개", "던전 내부의 부드러운 안개"], ["glow", "추가 발광 / 섬광", "명중 화면 섬광과 상호작용 오브젝트 발광"], ["spell_opacity", "내 스킬 이펙트", "0%면 내 주문과 궁극기가 숨겨져요. 적 공격은 그대로 보여요."]]
 		2: return [["master", "전체 볼륨", "전체 사운드 크기"], ["music", "배경음악", "던전 배경음악"], ["sfx", "효과음", "모든 효과음"], ["repeat_sfx", "반복 효과음", "일반 공격 · 명중 · 동전 · 분신 진화 발동"]]
-		_: return [["numbers", "피해 숫자 표시", "전투 중 피해 및 획득 숫자"], ["hitstop", "히트스톱", "교대 적중과 궁극기 등의 순간 감속"], ["hints", "전투 단서", "전투 중 조작과 위험 표시"], ["tutorial", "첫 등반 안내", "3·6·9층 봉인을 풀 때까지 분신 사용법 안내"], ["shake", "화면 흔들림", "교대 적중과 궁극기 등의 화면 흔들림"]]
+		_: return [["numbers", "피해 숫자 표시", "전투 중 피해 및 획득 숫자"], ["hitstop", "히트스톱", "교대 적중과 궁극기 등의 순간 감속"], ["hints", "전투 단서", "전투 중 조작과 위험 표시"], ["tutorial", "등반 튜토리얼", "첫 등반 안내와 매 등반 3·6·9층 봉인 감속·확대"], ["shake", "화면 흔들림", "교대 적중과 궁극기 등의 화면 흔들림"]]
 
 func setting_value84(key84: String) -> String:
 	match key84:

@@ -341,7 +341,7 @@ func strike_aim(g) -> bool:
 
 
 func seal_target(g) -> Vector2:
-	return target if aiming and g.options84.hints else g.double_position
+	return target if aiming and (g.options84.hints or g.cues.teaching(g)) else g.double_position
 
 
 
@@ -388,7 +388,8 @@ func seal_color(connected: bool, idle: Color) -> Color:
 func scan(g, manual: bool):
 	if directing and not valid_aim(g): cancel_aim()
 	var preview: bool = manual and (directing or g.touch.aim != Vector2.ZERO)
-	enabled = g.state == "play" and not g.room_clear and (preview or (g.double_active and g.options84.hints))
+	var guided: bool = g.options84.hints or g.cues.teaching(g)
+	enabled = g.state == "play" and not g.room_clear and (preview or (g.double_active and guided))
 	aiming = enabled and manual and g.double_recharge <= 0
 	marks.clear()
 	frost_marks = 0
@@ -412,7 +413,7 @@ func scan(g, manual: bool):
 			if directing and (auto_flank or portal_aim or pad_step >= 0): aiming = false
 
 
-	if not g.options84.hints: return
+	if not guided: return
 	var gate: bool = g.sovereign.keep.gate_active(g)
 	var check_occupied: bool = gate or g.boss_link.opportunity(g) or g.boss_link.seal_mask != 0
 	if g.boss_spawned and g.double_active and (g.double_recharge <= 0 or check_occupied):
@@ -501,7 +502,7 @@ func path(g):
 		(g.stage == 2 and (g.boss_link.ember > 0 or (g.boss_link.lure > 0 and not aiming))) or (g.stage == 3 and g.boss_phase == 1) or g.stage == 4)
 	var dream_link: bool = (g.crown == g.dream_boss and g.crown.id in [1, 2]) or (g.crown == g.sovereign and g.crown.key in [1, 16, 19])
 	var seal_thread: bool = (g.reef_net.live(g) and not aiming) or g.seal_locked and (star_link or tower_link or ( not aiming and (dream_link or g.crown == g.upper)))
-	if not g.options84.hints and not aiming:
+	if not g.options84.hints and not g.cues.teaching(g) and not aiming:
 		if seal_thread: return
 		var charged: bool = g.echo_charge == g.ECHO_CAPACITY
 		d.draw_dashed_line(a, b, Color(tint(g) if charged else c, 0.76 if charged else 0.32), 2.5 if charged else 1.5, 10, true)

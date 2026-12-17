@@ -112,6 +112,7 @@ const LIVE: = {
 	"pincer": "age element center start end arcs interceptions hit_times closing victory"
 }
 const BATTLE: = {
+	"cues.lesson": "started completed remaining weight anchor zoom follow_up",
 	"summit": "kind written_from written_to hub order elapsed timer charge last accepted retry",
 	"duels": "left rest source impact energized_at",
 	"seal_pressure": "clock beat region empowered misses elapsed best milestone warning_left impact_left flash start end cuts",
@@ -306,7 +307,7 @@ func resume_run(g):
 	g.pause_return = data.screen if data.get("screen") in ["upgrade", "awakening"] else "play"
 	# Older checkpoints saved the delay but not the feedback or rounded carry.
 	if g.pause_return == "awakening" and g.levelup_fx <= 0:
-		g.levelup_fx = g.LevelRise.DURATION - g.LevelRise.LIFT + g.awakening
+		g.levelup_fx = g.LevelRise.DURATION - maxf(0.0, g.LevelRise.lift_time(g) - g.awakening)
 	g.settle_xp()
 	g.state = "pause" if g.clone_growth.offers.is_empty() and not g.clone_growth.vault.climbing else "clone_growth"
 	if data.get("screen") == "memory_room":

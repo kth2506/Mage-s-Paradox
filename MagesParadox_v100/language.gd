@@ -635,7 +635,7 @@ const EN: = {
 	"마지막 서명": "Last Signature",
 	"두 서명이 마지막 장에서 만난다": "Two signatures on the last page",
 	"전투 단서": "Combat cues", "전투 중 조작과 위험 표시": "Action prompts and warnings",
-	"첫 등반 안내": "First climb guide", "3·6·9층 봉인을 풀 때까지 분신 사용법 안내": "Learn clone moves until you break each seal on floors 3, 6 and 9.",
+	"등반 튜토리얼": "Climb tutorial", "첫 등반 안내와 매 등반 3·6·9층 봉인 감속·확대": "First climb tips and slow zoom on seals at 3F, 6F and 9F each run.",
 	"후보": "Candidate",
 	"전투 복귀": "Resume",
 	"결투 승리 시 분신 연사": "Win for clone barrage",

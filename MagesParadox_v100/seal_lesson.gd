@@ -4,6 +4,11 @@ extends RefCounted
 
 const MINT: = Color("95f9dc")
 const GOLD: = Color("ffdd92")
+const READ_TIME := 2.25
+const RETURN_TIME := 1.55
+const RATE := 0.31
+var started := false
+var completed := false
 var remaining: = 0.0
 var weight: = 0.0
 var anchor: = Vector2.ZERO
@@ -11,27 +16,32 @@ var zoom: = 1.0
 var follow_up: = false
 
 func reset():
+	started = false
+	completed = false
 	remaining = 0
 	weight = 0
+	anchor = Vector2.ZERO
+	zoom = 1.0
 	follow_up = false
 
-func begin(g):
+func begin():
+	started = true
 	follow_up = false
-	remaining = 2.25 if g.options84.hitstop else 0.0
+	remaining = READ_TIME
 
 func speed(g, dt: float) -> float:
-	if not g.cues.teaching(g) or not g.options84.hitstop:
-		remaining = 0
-		return 1.0
+	if not g.cues.teaching(g): return 1.0
 	if g.phase_guard > 0: return 1.0
-	if not follow_up:
-		var next: bool = g.stage == 2 and g.boss_link.ember > 0
-		if next:
-			follow_up = true
-			remaining = 1.55
+	# Old checkpoints and tutorials enabled during a seal have no running clock.
+	if not started:
+		if g.stage == 0 and g.boss_counter_regions.is_empty(): return 1.0
+		begin()
+	if not follow_up and g.stage == 2 and g.boss_link.ember > 0:
+		follow_up = true
+		remaining = RETURN_TIME
 	if remaining <= 0: return 1.0
-	var rate: = lerpf(1.0, 0.31, smoothstep(0, 0.45, remaining))
-	remaining = maxf(0, remaining - dt)
+	var rate: = lerpf(1.0, RATE, smoothstep(0, 0.45, remaining))
+	remaining = maxf(0, remaining - minf(dt, 0.08))
 	return rate
 
 
@@ -39,30 +49,47 @@ func speed(g, dt: float) -> float:
 func area(g) -> Rect2:
 	var p: Vector2 = g.player
 	var box: = Rect2(p, Vector2.ZERO)
-	var other: Vector2 = g.swap_path.seal_target(g)
-	if g.double_active and p.distance_to(other) < 440: box = box.expand(other)
 	match g.stage:
 		0:
 			if not g.boss_counter_regions.is_empty(): box = box.expand(g.boss_counter_regions[0].pos + Vector2.UP * 58)
-		1: box = box.expand(g.seal_spirit).expand(g.seal_spirit + g.paper_direction * (304 - g.paper_distance))
-		2: box = box.expand(g.seal_spirit).expand(g.seal_right)
-	return box.grow_individual(55, 95, 55, 43)
+		1:
+			# Focus on the incoming book and the intercept, not the empty far end.
+			box = box.expand(g.seal_spirit)
+			var guard: Vector2 = g.book_guard_point()
+			if guard.is_finite(): box = box.expand(guard)
+		2:
+			box = box.expand(g.seal_spirit)
+			if g.boss_link.ember > 0:
+				box = box.expand(g.seal_right)
+				var exit: Vector2 = g.boss_link.ember_exit(g, g.double_position)
+				if exit.is_finite(): box = box.expand(exit)
+	# A distant idle clone used to cancel the zoom completely.
+	if g.double_active:
+		var both := box.expand(g.swap_path.seal_target(g))
+		if both.size.x <= 500 and both.size.y <= 246: box = both
+	# The return route spans the player, the boss and a marker on its far side.
+	# Leave room for the HUD once, without adding a second character above the marker.
+	if g.stage == 2 and g.boss_link.ember > 0:
+		return box.grow_individual(55, 32, 55, 12)
+	return box.grow_individual(55, 85, 55, 39)
 
 func frame(g, dt: float):
-	if not g.options84.hints or not g.options84.hitstop or g.room_clear:
-		reset()
+	if not g.options84.tutorial or g.room_clear:
+		weight = 0
 		return
 	if g.state == "play":
 		var active: bool = remaining > 0 and g.cues.teaching(g)
 		if active:
 			var box: = area(g)
-			var fit: = minf((665.0 if g.touch.enabled else 872.0) / box.size.x, 408.0 / box.size.y)
+			var returning: bool = g.stage == 2 and g.boss_link.ember > 0
+			var fit: = minf((665.0 if g.touch.enabled else 872.0) / box.size.x, (474.0 if returning else 408.0) / box.size.y)
 			var target: = clampf(fit, g.TOP_DOWN_ZOOM, 1.25)
 			var blend: = 1.0 if weight == 0 else 1.0 - exp(-9 * dt)
 			anchor = anchor.lerp(box.get_center(), blend)
+			# Follow a swap immediately if it would put the mage outside the frame.
+			var reach := Vector2(295 if g.touch.enabled else 412, 228 if returning else 154) / target
+			anchor = anchor.clamp(g.player - reach, g.player + reach)
 			zoom = lerpf(zoom, target, blend)
-
-			zoom = minf(zoom, target)
 		weight = move_toward(weight, 1.0 if active else 0.0, dt / 0.38)
 	if weight <= 0: return
 	var mix: = smoothstep(0, 1, weight)

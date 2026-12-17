@@ -108,12 +108,11 @@ func resolve(g, point: Vector2, incoming_element: int, seal_pattern: bool = fals
 	var learned: bool = broke_seal and g.teaching_seal()
 	var rebound: bool = broke_seal and g.stage == 0 and g.island_region < 0 and g.crown.id < 0
 	if broke_seal:
+		if learned: g.cues.learned(g)
 		g.seal_locked = false
 		g.end_seal_grace(point if rebound else Vector2.INF)
 		if not rebound and g.options84.skill_fx:
 			g.spawn_motes81(enemy.p - Vector2(0, 32), Color("ffdfad"), 16, true)
-		if learned:
-			g.meta.seal_lesson_complete = true
 	if pattern_id >= 0:
 		if g.endless_mode and g.replay_id < 0:
 			var key: = str(pattern_id)

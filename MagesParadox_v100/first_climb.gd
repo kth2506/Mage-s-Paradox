@@ -136,10 +136,11 @@ func gather_choice(g):
 
 func holding_for_seal(g) -> bool:
 	if inaugural and g.tower_floor() <= 3 and g.seal_locked: return true
-	if g.stage != 0 and g.cues.lesson.remaining > 0 and g.cues.teaching(g): return true
-
-
-	if hammer_tries == 1 and g.tower_floor() == 3 and g.options84.tutorial and g.options84.hints:
+	if g.cues.teaching(g):
+		if g.phase_guard > 0 or g.cues.lesson.remaining > 0: return true
+		if g.stage == 1 and g.book_turn == 0: return true
+		if g.stage == 2 and (g.boss_link.ember > 0 or g.boss_link.lure > 0): return true
+	if hammer_tries == 1 and g.tower_floor() == 3 and g.options84.tutorial:
 		if g.boss_release.rebound.is_finite(): return true
 		if g.teaching_seal() and not g.boss_counter_regions.is_empty():
 			var mark: Dictionary = g.boss_counter_regions.front()

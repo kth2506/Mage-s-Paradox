@@ -176,6 +176,7 @@ func choose(g, id: int):
 	var next: = -1 if equipped(g, id) else id
 	if id >= FIRST:
 		g.meta.climb_pal = next
+		g.meta.lessons["solo_climb"] = next<0
 		if next >= 0: celebrate(g)
 	else: g.meta.climb_trail = next
 	g.save_meta()
@@ -206,8 +207,12 @@ func handle(g, p: Vector2):
 			return
 
 func companion(g, p: Vector2, scale: float, opening: float = -1.0):
-	var id: = int(g.meta.climb_pal)
-	if id < FIRST or not unlocked(g, id): return
+	var id := int(g.meta.climb_pal)
+	if g.state=="first_spell":
+		if id<FIRST or not unlocked(g,id): return
+	else:
+		if not combat.active(g,self): return
+		id=combat.current(g)
 	g.draw_texture_rect(g.SOFT81, Rect2(p + Vector2(-9, 5) * scale, Vector2(18, 4) * scale), false, Color("100e25b0"))
 	pals.body(g, g, p, id - FIRST, crowned(g, id), scale, opening)
 	if opening >= 0 and g.options84.particles > 0:
@@ -337,7 +342,7 @@ func draw(g, book):
 		g.sanctuary.chip(g,tab,ROLE[i][int(en)]+"   %d/10"%owned,first_index()==start)
 		if count_new: g.MoonUI.glint(g,tab.position+Vector2(14,12),5,GOLD)
 	if can_visit(g):
-		var label: = "Moon Garden" if en else "달빛 정원"
+		var label: = "Pet loft" if en else "조수의 다락방"
 		garden.button(g, garden.ENTRY, label if g.touch.enabled else label + "   G")
 	for i in visible():
 		draw_card(g, book, first_index()+i)

@@ -150,6 +150,7 @@ func field_header(g):
 
 func reset_run():
 	rewards.combat.reset(true)
+	rewards.combat.guest=-1
 	counts.clear()
 	fx_clock = -10.0
 

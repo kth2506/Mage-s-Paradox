@@ -78,7 +78,7 @@ const FIELDS: = {
 
 
 const LIVE: = {
-	"collection.rewards.combat": "equipped hits feet last_player cooldown windup start flight duration",
+	"collection.rewards.combat": "guest equipped hits feet last_player cooldown windup start flight duration",
 	"game": """contact_cooldown exit_open exit_position portal_batches journey_boss_reinforce
 	boss_spawned boss_phase boss_clock boss_start_time boss_start_damage boss_hit_grace
 	boss_health_trail phase_guard boss_pending boss_counter_regions boss_pattern_hit
@@ -268,7 +268,7 @@ func resume_run(g):
 		for group in sections(g, battle): copy_fields(g, group, data.live, true)
 		var pal = g.collection.rewards.combat
 		var pal_index := int(data.get("pal_target",-1))
-		if pal_index>=0 and pal_index<g.enemies.size() and pal.equipped==int(g.meta.climb_pal):
+		if pal_index>=0 and pal_index<g.enemies.size() and pal.equipped==pal.current(g):
 			pal.target = g.enemies[pal_index]
 		else: pal.cancel()
 		for i in data.get("hit_refs", {}):

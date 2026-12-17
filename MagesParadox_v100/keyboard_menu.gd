@@ -246,6 +246,7 @@ func sync(g, refresh: = false, key: = KEY_NONE):
 	if reset:
 		if key == KEY_ESCAPE or (key == KEY_TAB and page in ["stats84", "reactions"]):
 			back = return_boxes.get(next, Rect2())
+			if page=="pal_garden" and next=="climb_collection": back = Rect2()
 			if next == "title" and page == "perks": back = g.title_menu.LEGACIES
 			if next == "title" and page in ["loadout", "meta"]:
 				back = g.title_menu.BUILD if page == "loadout" else g.title_menu.UPGRADES

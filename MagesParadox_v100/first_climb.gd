@@ -240,6 +240,8 @@ func candidate(g) -> String:
 	if borrowed(g) and not seen.has("borrow") and (g.chest_ult == 15 or g.ultimate_targets(g.chest_ult) > 0):
 		return "borrow"
 	if not seen.has("walk") and g.tower_floor() == 1: return "walk"
+	var pet = g.collection.rewards.combat
+	if g.tower_floor()<=2 and not seen.has("pet_hit") and pet.active(g,g.collection.rewards) and pet.feet.is_finite() and (pet.hits>0 or prompt=="pet_hit"): return "pet_hit"
 	if not seen.has("shop"):
 		var shop: int = g.services.find("Shop")
 		if shop >= 0 and g.player.distance_to(g.SERVICE_POINTS[shop]) <= 165: return "shop"
@@ -395,6 +397,12 @@ func draw(g):
 	var point: = Vector2.ZERO
 	var words: = ""
 	match prompt:
+		"pet_hit":
+			var r = g.collection.rewards
+			if not r.combat.active(g,r) or not r.combat.feet.is_finite(): return
+			point = g.cues.screen(g,r.combat.feet)+Vector2(0,-98)
+			var skill: Array = r.combat.TRAITS[r.combat.current(g)-r.FIRST]
+			words = ("Every 3 hits · " if en else "세 번 맞히면 발동 · ")+str(skill[int(en)])
 		"loop":
 			point = player + Vector2(0, 94 if g.double_position.y <= g.player.y else -112)
 			if g.star_loop.preview > 0: return
@@ -415,7 +423,10 @@ func draw(g):
 				var slot: Rect2 = g.HUD_MAGIC if cast else g.HUD_SWAP
 				g.cute_panel(slot.grow(4), Color.TRANSPARENT, Color(MINT, pulse), 17, 3)
 			point = button - Vector2(0, 119 if touch else 99)
-			if prompt == "borrow": words = "Borrow your future ult · 1 use" if en else "미래의 내 궁극기 · 1회 체험"
+			if prompt == "borrow":
+				words = "Borrow your future ult · 1 use" if en else "미래의 내 궁극기 · 1회 체험"
+				if g.collection.rewards.combat.guest>=0:
+					words = "Cast to befriend your guest" if en else "궁극기 체험 · 마지막 파동에 친구 합류"
 			elif cast: words = "Unleash ultimate" if en else "궁극기 발동"
 			elif prompt == "swap":
 				if g.swap_path.hits > 0: words = "Swap to hit enemies" if en else "교대로 적을 관통해!"

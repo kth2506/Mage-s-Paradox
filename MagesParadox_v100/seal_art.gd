@@ -5,6 +5,7 @@ const GOLD: = Color("ffdb88")
 const MINT: = Color("8dffe1")
 const SKY: = Color("92e8ff")
 const PALETTE: = {
+	"k": Color("271832"), "f": Color("ffffff"), "h": Color("ff91a0"),
 	"d": Color("39294c"), "p": Color("6d5796"), "v": Color("ab92df"), "l": Color("d8c8fb"),
 	"w": Color("fff9dd"), "o": Color("ad5539"), "a": Color("ef9755"), "g": GOLD,
 	"t": Color("21929b"), "b": SKY, "m": MINT, "r": Color("e94b73"), "s": Color("884074")

@@ -877,7 +877,7 @@ func set_start_magic(treasure: int, focus: int):
 	if perk(12): add_trait(spells[0], "effect", "Leech")
 	support_training[0] = spell_supports(spells[0]).size()
 
-func restart(start_endless: bool = false, start_at_islands: bool = false, start_at_spire: bool = false, start_at_dream: bool = false, start_high: int = 0, treasure: int = -1, focus: int = -1):
+func restart(start_endless: bool = false, start_at_islands: bool = false, start_at_spire: bool = false, start_at_dream: bool = false, start_high: int = 0, treasure: int = -1, focus: int = -1, guest: int = -1):
 	var fee := 0
 	if start_endless and not climb_save.restoring and replay_id < 0:
 		var route := start_high if start_high > 0 else (3 if start_at_dream else (2 if start_at_spire else int(start_at_islands)))
@@ -905,6 +905,7 @@ func restart(start_endless: bool = false, start_at_islands: bool = false, start_
 	island_region = -1
 	mirror.reset_run()
 	collection.reset_run()
+	if guest>=0 and guest==collection.rewards.growth.specialist(treasure): collection.rewards.combat.guest=guest
 	merchant.receipts.clear()
 	merchant.reroll_spent = 0
 	atelier.hits.clear()
@@ -1370,7 +1371,7 @@ func retry_result():
 		title_menu.first_spell.begin(self, start_region(), chest_ult, chest_focus)
 		return
 	if chest_retry_available():
-		restart(true, false, false, false, 0, chest_ult, chest_focus)
+		restart(true, false, false, false, 0, chest_ult, chest_focus, collection.rewards.combat.guest)
 	else:
 		retry_climb()
 
@@ -2196,7 +2197,7 @@ func step(dt, combat_seconds: float = -1.0):
 					ultimate_finisher(ult_last, ult_damage, ultimate_radius(ult_last))
 					if first_climb.inaugural and ult_last == chest_ult and ult_last not in fused_ults and not boss_spawned:
 						if level == 2: first_climb.gather_choice(self)
-						if options84.hints: announce83("Grow your spells to awaken this ultimate" if options84.english else "주문을 키우면 이 궁극기가 깨어나요")
+						if options84.hints and notice_time83<=0: announce83("Grow your spells to awaken this ultimate" if options84.english else "주문을 키우면 이 궁극기가 깨어나요")
 	update_ultimate_echo(dt)
 	impact_pulse = maxf(0.0, impact_pulse - dt * 5.0)
 	ultimate_notice = maxf(0.0, ultimate_notice - dt)
@@ -5939,7 +5940,7 @@ func draw_dungeon_world():
 		if crowded: draw_target.draw_texture_rect(SOFT81, Rect2(player - Vector2(64, 88), Vector2(128, 115)), false, Color("100d26", 0.84))
 		draw_player_body(crowded)
 	var pet = collection.rewards.combat
-	if options84.skill_fx and pet.pulse>0 and not seal_locked and pet.equipped==meta.climb_pal and pet.active(self,collection.rewards):
+	if options84.skill_fx and pet.pulse>0 and not seal_locked and pet.equipped==pet.current(self) and pet.active(self,collection.rewards):
 		pet.draw_trait(self,collection.rewards,pet.equipped-collection.rewards.FIRST,Color(collection.rewards.COLORS[pet.equipped]))
 	if boss_release.broken > 0 and not seal_locked:
 		var exposed: = mirror.boss(self)
@@ -9482,7 +9483,18 @@ const FINISHER_TEXT: = {
 }
 
 func ultimate_finisher(id: int, damage: float, radius: float):
+	var pals = collection.rewards
+	var pet: int = pals.growth.specialist(id)
+	var new_friend: bool = pet>=0 and not pals.unlocked(self,pet)
 	collection.record(self, "ult%d" % id)
+	if new_friend and pals.unlocked(self,pet):
+		if pals.combat.guest==pet and int(meta.climb_pal)<0:
+			meta.climb_pal=pet
+			pals.combat.guest=-1
+			save_meta()
+		pals.celebrate(self)
+		announce83(pals.name_for(self,pet)+(" joined · Ultimate damage +2%" if options84.english else " 합류 · 궁극기 피해 +2%"))
+		notice_time83 = 2.8
 	var clone: Vector2 = double_position if double_active else player
 	var marked: Dictionary = ult_traits.storm_target(self) if id == 3 else {}
 	var el: int = ULT_ELEMENTS[id]

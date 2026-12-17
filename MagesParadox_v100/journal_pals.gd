@@ -141,180 +141,190 @@ const DRAGON: = [
 	"....mbwwwbbm.....",
 	"...gggttttggg...."]
 const RACCOON := [
-	".ooo.......ooo.",
-	".owoaaaaaaaowo.",
-	"..aagggggggaa..",
-	".aaagggwgggaaa.",
-	".aaooowwwoooaa.",
-	"waoddowwwoddoaw",
-	"wwoddowgwoddoww",
-	".wwrrwwdwwrrww.",
-	"..lwwwwwwwwwl..",
-	"...oaaoooaao...",
-	"...wagggggaw...",
-	"...oagwowgao...",
-	"....oagggao....",
-	"....oo...oo...."]
+	"..ooo.......ooo..",
+	".owwogggggggowwo.",
+	".owhaagggggaahwo.",
+	"..oaaagwwwaaaao..",
+	".oaoooowwwooooao.",
+	".aokfkoowookfkoa.",
+	"waokkkoowookkkoaw",
+	"wwwokoowwwookowww",
+	".wwhhwwdddwwhhww.",
+	"..wwwwwodowwwww..",
+	"...oaggwwwggao...",
+	"...aawoaaaowaa...",
+	"...oowagwgawoo...",
+	"....ooaaaaaoo....",
+	".....oo...oo....."]
 const BEETLE := [
-	".......g.......",
-	"......tmt......",
-	"......tmt......",
-	".....ttmtt.....",
-	"..t.ttttttt.t..",
-	"..bttmmbmmttb..",
-	"..tmmmmmmmmmt..",
-	".ttmddmmmddmtt.",
-	".mtmddmmmddmtm.",
-	".ttrrmmmmmrrtt.",
-	"..tttggwggttt..",
-	"..vttmmgmmttv..",
-	"...pptmmmtpp...",
-	"....tt...tt...."]
+	"......m...m......",
+	"......tmbmt......",
+	".......tmt.......",
+	"...t..ttmtt..t...",
+	"...bttmmwmmbtb...",
+	"..tmmwmmmmmbbmt..",
+	"..mdddmmmmmdddm..",
+	".bmdmdmbbbmdmdmb.",
+	".bmdtdmmmmmdtdmb.",
+	"..thhmmmdmmmhht..",
+	"..bttttgggttttb..",
+	"..pvbtmwgwmtbvp..",
+	"...vvttmmmttvv...",
+	"....tbt...tbt...."]
 const CHICK := [
-	".......r.......",
-	".....raag......",
-	".....rawwa.....",
-	"....aggggga....",
-	"..agggwwgggga..",
-	"..ggggggggggg..",
-	".agwddgggddwga.",
-	".agwddgaaddwga.",
-	".agrrgaoagrrga.",
-	"..awwwgggwwwa..",
-	".aagwwwwwwwgaa.",
-	".oaggwwwwwggao.",
-	"...aggwwwgga...",
-	"....aa...aa...."]
+	"..........r......",
+	".......r.rg......",
+	".......argga.....",
+	".....agggggga....",
+	"...agggwwggggga..",
+	"..agggggggggggga.",
+	"..ggggggggggggg..",
+	"..gggkkgagkkggg..",
+	"..ggkggaooggkgg..",
+	"..ahhhgaoaghhha..",
+	".aggwwwgagwwwgga.",
+	".oagwwwwwwwwwgao.",
+	"..aagwwwwwwwgaa..",
+	"....aagggggaa....",
+	"....aaa...aaa...."]
 const SEAL := [
-	".......w.......",
-	"....wwbbbww....",
-	"...wbbbbbbbw...",
-	"..wbwwwbwwwbw..",
-	"..bwwwwwwwwwb..",
-	".bwwddwwwddwwb.",
-	".bwwddwbwddwwb.",
-	"..wrrwwdwwrrw..",
-	".bbwwwwgwwwwbb.",
-	".lbbwwwwwwwbbl.",
-	"...bbwwwwwbb...",
-	"....lbbbbbl....",
-	"....bl...lb...."]
+	".......bb........",
+	"......bwwbb......",
+	"....bbwwwwbbb....",
+	"...bwwwwwwwwwb...",
+	"..bwwwwwwwwwwwb..",
+	".bwkfkwwwwwkfkwb.",
+	".bwkkkwwwwwkkkwb.",
+	".bwpkpwdddwpkpwb.",
+	".blhhwwpdpwwhhlb.",
+	"bwwwwwwpppwwwwwwb",
+	"blbwwwwwwwwwwwblb",
+	"bwwbbwwwwwwwbbwwb",
+	".bbllbbbbbbbllbb.",
+	"....blb...blb...."]
 const SQUIRREL := [
-	"..a.........a..",
-	".aga.......aga.",
-	".aggagggggagga.",
-	"..aagggwgggaa..",
-	".aaggawwwaggaa.",
-	".aggddgwgddgga.",
-	"waggddgwgddggaw",
-	"wwgrrwwawwrrgww",
-	".wwwwwwdwwwwww.",
-	"...agwwwwwga...",
-	"...gaagggaag...",
-	"...awagwgawa...",
-	"....aagggaa....",
-	"....oo...oo...."]
+	"...a.........a...",
+	"..aga.......aga..",
+	"..awagaagaagawa..",
+	"..aaggawwwaggaa..",
+	".agggaawwwaaggga.",
+	".aggkkagwgakkgga.",
+	"wagkfkggwggkfkgaw",
+	"wwagkogwwwgokgaww",
+	"wwhhwwwwowwwwhhww",
+	".wwwwwwodowwwwww.",
+	"..aawwwwfwwwwaa..",
+	"...oawgggggwao...",
+	"....aoagwgooa....",
+	".....oaaaaao.....",
+	".....oo...oo....."]
 const SPORE := [
-	".....rrrrr.....",
-	"...rrrwwwrrr...",
-	"..rwwrrgrrwwr..",
-	".rwwwrrrrrwwwr.",
-	".rrrgrrgrrgrrr.",
-	".srrrsssssrrrs.",
-	"..swwwwwwwwws..",
-	"..wwddwwwddww..",
-	"..wwddwwwddww..",
-	"..wrrwwdwwrrw..",
-	"...lwwwwwwwl...",
-	"..ttmmgggmmtt..",
-	"....tmmgmmt....",
-	"....tt...tt...."]
+	"......sssss......",
+	"....srrrgrrrs....",
+	"..srwwrrrrrwwrs..",
+	".srwwwrrwrrwwwrs.",
+	".srrrrrwwwrrrrrs.",
+	"srrrwrrrwrrrwrrrs",
+	"srrwwwrrrrrwwwrrs",
+	".sssssssssssssss.",
+	"...wwwwwwwwwww...",
+	"...wkwwwwwwwkw...",
+	"...wwkkwhwkkww...",
+	"...lhhwwwwwhhl...",
+	"..ttlwmmgmmwltt..",
+	"....tmmmmmmmt....",
+	".....tt...tt....."]
 const FAWN := [
-	"..g.........g..",
-	".gga.......agg.",
-	"..ggg.....ggg..",
-	".a.aggwwwgga.a.",
-	".waaaaaaaaaaaw.",
-	"..agagwwwgaga..",
-	"..addagwgadda..",
-	"..addagwgadda..",
-	"..arrwwdwwrra..",
-	"...awwwwwwwa...",
-	"....awgggwa....",
-	"...oagwwwgao...",
-	"....aawwwaa....",
-	"....oo...oo...."]
+	".g..g.......g..g.",
+	".ggag.......gagg.",
+	"..aggg.....ggga..",
+	"....agawwwaga....",
+	"awaaagaaaaagaaawa",
+	".ahagagwwwgagaha.",
+	"..akkkagwgakkka..",
+	"..aafkagwgakfaa..",
+	"..aaokwwwwwkoaa..",
+	"..whhwwwowwwhhw..",
+	"...awwwodowwwa...",
+	"....awgwwwgwa....",
+	"....oargggrao....",
+	"....oaawwwaao....",
+	"....oo.....oo...."]
 const BAT := [
-	"...p.......p...",
-	"..pvp.....pvp..",
-	"..pvvp...pvvp..",
-	"...ppvvvvvpp...",
-	"..ppvvvvvvvpp..",
-	".pvvddvvvddvvp.",
-	".pvvddvvvddvvp.",
-	".pprrvvwvvrrpp.",
-	"...vpwwwwwpv...",
-	"...ppvgrgvpp...",
-	"....pvgggvp....",
-	".....pvvvp.....",
-	".....p...p....."]
+	".p.............p.",
+	".pv...........vp.",
+	".plvp.......pvlp.",
+	".pvlvpvvvvvpvlvp.",
+	"..ppvvmgggmvvpp..",
+	"..pvvvvvvvvvvvp..",
+	".pvkkkvvvvvkkkvp.",
+	".pvvgvvvvvvvgvvp.",
+	"..phhvdddddvhhp..",
+	"...pvwdrdrdwvp...",
+	"...ppvwrrrwvpp...",
+	"....ppvgggvpp....",
+	".....ppvvvpp.....",
+	"......p...p......"]
 const KOI := [
-	"......aa.......",
-	".....awwa......",
-	"...aawwwwwaa...",
-	"..awwwwrwwwwa..",
-	"..wwwwrrrwwww..",
-	".awwddwrwddwwa.",
-	".awwddwwwddwwa.",
-	".aarrwwawwrraa.",
-	"..awwwwgwwwwa..",
-	"...arrwwwrra...",
-	"....wrrwrrw....",
-	".....awwwa.....",
-	"....aa...aa....",
-	"...aw.....wa..."]
+	"..........a......",
+	"......aaagr......",
+	"....aawwwwwa.....",
+	"..aawwwrrrwwwa...",
+	".awwwwrrrrrwwwa..",
+	".awwkkwrrrwkkwwa.",
+	"gawkfkwwrwwkfkwag",
+	"agwwokwwwwwkowwga",
+	".owhhwwaaawwhhwo.",
+	"..awwwworowwwwa..",
+	"...arrwwwwwrra...",
+	"....awrrwrrwa....",
+	"....awwrrrwwa....",
+	"...agwww.wwwga...",
+	"..aa.........aa.."]
 const CRAB := [
-	"..a.........a..",
-	".agag.....gaga.",
-	".aagg.....ggaa.",
-	"..ooagggggaoo..",
-	"...aawwwwwaa...",
-	"..agddgggddga..",
-	"..agddgggddga..",
-	".aarrggwggrraa.",
-	".oagggwwwgggao.",
-	"...oagggggao...",
-	"..aaoooooooaa..",
-	".aa.aa...aa.aa."]
+	".a..a.......a..a.",
+	".agag...g...gaga.",
+	".agg...mwm...gga.",
+	"..oaaa..m..aaao..",
+	"..agkkgaaagkkga..",
+	"..agkfkgggkfkga..",
+	".oagkkgggggkkgao.",
+	"aaghhhggggghhhgaa",
+	"a.aagggdodgggaa.a",
+	"..oagggwwwgggao..",
+	".aa.ogggggggo.aa.",
+	"a..a.ooooooo.a..a",
+	"..a...........a.."]
 const RAY := [
-	".......b.......",
-	"......bmb......",
-	".....bmbmb.....",
-	"b...bbbbbbb...b",
-	"mb.bbwwwwwbb.bm",
-	"bmbwddwwwddwbmb",
-	".bmwddwbwddwmb.",
-	"..brrwwwwwrrb..",
-	"...bbwwwwwbb...",
-	".....bbmbb.....",
-	".......t.......",
-	"......t........",
-	".....tg........"]
+	"........b........",
+	".......bmb.......",
+	"b....bbbwbbb....b",
+	"mb..bbwwgwwbb..bm",
+	"bmmbbwwwwwwwbbmmb",
+	".bbwwwwwwwwwwwbb.",
+	"..bwkkwwwwwkkwb..",
+	"..bkwwwwwwwwwkb..",
+	"...bhhwdwdwhhb...",
+	"....bwwwdwwwb....",
+	"......bbmbb......",
+	"........t........",
+	".......t.........",
+	"......tg........."]
 const SNAIL := [
-	"...g.......g...",
-	"..gwg.....gwg..",
-	"...a..ggg..a...",
-	"...a.ggwgg.a...",
-	"..aggggggggga..",
-	"..gwwwwwwwwwg..",
-	"..wwddwwwddww..",
-	"..wwddwwwddww..",
-	"..wrrwwawwrrw..",
-	"..gwwwwwwwwwg..",
-	"...aggggggga...",
-	"..bbtttttttbb..",
-	".bmmmbbbbbmmmb.",
-	"..ttttttttttt.."]
+	"..g.........g....",
+	".gwg.......gwg...",
+	"..a....ggg..a....",
+	"..a..agwawgga....",
+	".aagggggggggaa...",
+	"..gwwwwwwwwwga...",
+	"..wwwwwwwwwwwa...",
+	".gwkkkwwwkkkwgg..",
+	".gwwpkwwwkpwwgga.",
+	".ghhwwwowwwhhgoa.",
+	".wwwwwwwwwwwwaao.",
+	"..bmmtgggtttbbbo.",
+	".bmmwmmmmmmmbbb..",
+	"..tttttttttttt..."]
 const ART: = [BUNNY, KITTEN, WISP, FOX, PENGUIN, JELLY, OWL, DRAGON,
 	RACCOON, BEETLE, CHICK, SEAL, SQUIRREL, SPORE, FAWN, BAT, KOI, CRAB, RAY, SNAIL]
 
@@ -326,8 +336,21 @@ func pixels(d, at: Vector2, scale: float, x: float, y: float, w: int, h: int, he
 
 const EYES: = [
 	[6, 4, 10, "w"], [7, 4, 10, "p"], [9, 4, 8, "w"], [7, 5, 11, "a"],
-	[7, 5, 9, "w"], [9, 5, 10, "m"], [6, 3, 10, "w"], [7, 4, 11, "m"],
-	[5,3,10,"o"], [7,4,9,"m"], [6,4,9,"w"], [5,4,9,"w"], [5,4,9,"g"], [7,4,9,"w"], [6,3,10,"a"], [5,4,9,"v"], [5,4,9,"w"], [5,4,9,"g"], [5,4,9,"w"], [6,4,9,"w"]]
+	[7, 5, 9, "w"], [9, 5, 10, "m"], [6, 3, 10, "w"], [7, 4, 11, "m"]]
+# Eye row, left and right positions, then the closed and happy eye pairs.
+const EXPRESSIONS := [
+	[5,3,11, ["oooooo", "kkkkkk", "oooooo"], ["okokfk", "kokkkk", "ooooko"]],
+	[6,3,11, ["mmmmmm", "dddddd", "mmmmmm"], ["mwmmwm", "wmwwmw", "mwmmwm"]],
+	[6,4,10, ["gggggg", "gggggg", "kkkkkk"], ["gkggkg", "kgkkgk", "gggggg"]],
+	[5,3,11, ["wwwwww", "wwwwww", "kkkkkk"], ["wwwwww", "wkwwkw", "kwkkwk"]],
+	[5,3,11, ["gggggg", "kkkkkk", "gggggg"], ["gkgkkg", "kgkkfk", "gggokg"]],
+	[8,4,10, ["wwwwww", "wwwwww", "kkkkkk"], ["wkwwkw", "kwkkwk", "wwwwww"]],
+	[6,3,11, ["aaaaaa", "kkkkkk", "aaaaaa"], ["akaaka", "kakkak", "aaaaaa"]],
+	[5,3,11, ["vvvvvv", "vvvvvv", "kkkkkk"], ["vkvvkv", "kvkkvk", "vvvvvv"]],
+	[5,3,11, ["wwwwww", "kkkkkk", "wwwwww"], ["wwwkkw", "wkwkfk", "kwkkow"]],
+	[4,4,10, ["gggggg", "kkkkkk", "gggggg"], ["gkggkg", "kgkkgk", "gggggg"]],
+	[5,3,11, ["wwwwww", "wwwwww", "kkkkkk"], ["wkwwkw", "kwkkwk", "wwwwww"]],
+	[6,3,9, ["wwwwww", "wwwwww", "kkkkkk"], ["wwwwww", "wkwkkk", "kwkkpw"]]]
 const HEART: = [".rr.rr.", "rwrrrrr", "rrrrrrr", ".rrrrr.", "..rrr..", "...r..."]
 const BLOOM: = ["..rrr..", "..rwr..", "rrwgwrr", "rwgagwr", ".rwgwrr", "..rwr..", "..rrr.."]
 const MOON: = ["..ggg.", ".gw...", "gw....", "gw....", "gw...g", ".gwwg.", "..gg.."]
@@ -346,6 +369,18 @@ func face(id: int, frame: int) -> Array:
 	var key: = id * 3 + frame
 	if faces.has(key): return faces[key]
 	var rows: Array = ART[id].duplicate()
+	if id >= EYES.size():
+		var expr: Array = EXPRESSIONS[id-EYES.size()]
+		var pair: Array = expr[2+frame]
+		for j in pair.size():
+			var n: int = expr[0]+j
+			var line: String = rows[n]
+			for side in 2:
+				var x: int = expr[1+side]
+				line = line.left(x)+pair[j].substr(3*side,3)+line.substr(x+3)
+			rows[n]=line
+		faces[key]=rows
+		return rows
 	var eyes: Array = EYES[id]
 	var y: int = eyes[0]
 	for i in [1, 2]:
@@ -369,6 +404,10 @@ func offset(id: int, u: float) -> Vector2:
 		4: return Vector2(4.2 * sin(TAU * u), -1.4 * lift)
 		5: return Vector2(0, 1.5 * sin(3 * PI * u) - 4 * lift)
 		6: return Vector2(0, -4.7 * lift)
+		8,12: return Vector2(sin(2*TAU*u)*2, -absf(sin(TAU*u))*4)
+		9,10,17: return Vector2(2*sin(TAU*u), -4.8*lift)
+		11,13,19: return Vector2(1.8*sin(TAU*u), -1.6*lift)
+		15,16,18: return Vector2(4*sin(TAU*u), -4.5*lift)
 		_: return Vector2(-1.5 * lift, -3.3 * lift)
 
 
@@ -463,7 +502,7 @@ func body(g, d, p: Vector2, id: int, crowned: bool, scale: float, elapsed: = -1.
 	g.seal_art.tile(d, "journal_friend_%d_%d" % [id, frame], face(id, frame), at, scale)
 	if evolved:
 		var sigil := ["..g..",".gwg.","gawag",".gag."]
-		g.seal_art.tile(d,"pet_brooch",sigil,at+Vector2(0,4)*scale,scale)
+		g.seal_art.tile(d,"pet_brooch",sigil,at+Vector2(0,5 if id>=8 else 4)*scale,scale)
 	if crowned:
 		g.seal_art.tile(d, "pal_crown", CROWN, at - Vector2(0, 10) * scale, scale)
 	if joy > 0 and scale >= 3 and g.options84.particles > 0:

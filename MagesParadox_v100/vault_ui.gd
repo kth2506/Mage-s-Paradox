@@ -30,7 +30,9 @@ static func header(g, v):
 			g.draw_line(p - Vector2(sx * 6, 0), p - Vector2(sx * 35, 0), GOLD, 2)
 			g.draw_line(p - Vector2(0, sy * 6), p - Vector2(0, sy * 35), GOLD, 2)
 			glint(g, p, 6, GOLD)
-	g.label_fit(Vector2(877, 69), ("%dF · Ultimate" if g.options84.english else "%d층 · 궁극기 선택") % (1 + v.route * g.TOWER_SPAN), 215, 21, GOLD)
+	var title := ("%dF · Ultimate" if g.options84.english else "%d층 · 궁극기 선택") % (1 + v.route * g.TOWER_SPAN)
+	if v.phase>=v.DOOR: title = "Companion" if g.options84.english else "함께 오를 친구"
+	g.label_fit(Vector2(877, 69), title, 215, 21, GOLD)
 	if v.phase in [v.BROWSE, v.WALK]:
 		var hot: bool = g.button_hot(BACK)
 		if hot: g.cute_panel(BACK, Color("403263"), Color("9279b8"), 13, 1)
@@ -85,12 +87,12 @@ static func preview(g, v):
 	var id: int = g.ACTIVE_ULTIMATES[v.preview_index()]
 	var tone: = Color(g.battle_art.ART[id][0])
 	var pals = g.collection.rewards
-	var pet: int=pals.growth.SPECIAL+pals.growth.ULTIMATES.find(id)
+	var pet: int=pals.growth.specialist(id)
 	var line: String=pals.name_for(g,pet)
 	if pals.unlocked(g,pet):
 		line+=(" · Damage " if en else " · 피해 ")+pals.growth.amount(pet,pals.growth.rank(g,pet))
 	else:
-		line+=(" · Unlock on final wave" if en else " · 마지막 파동으로 해금")
+		line+=(" · Guest in this chest" if en else " · 상자를 열면 임시 동행")
 	g.text_center_fit(Vector2(X,103),line,342,16,Color(pals.COLORS[pet]))
 	var p: = Vector2(X, 179)
 	halo(g, p, tone)
@@ -147,7 +149,6 @@ static func preview(g, v):
 		action(g, label, false)
 	else:
 		g.text_center_fit(Vector2(X, 495), "Grow your spells to awaken it" if en else "네 주문을 키우면 궁극기가 깨어나요", 354, 18, GOLD)
-		if v.phase == v.WALK: action(g, "Enter tower" if en else "탑으로 입장", true)
 
 const Art := preload("res://awakening_scene.gd")
 const PICKS := [17, 1, 15]
@@ -189,7 +190,8 @@ static func welcome(g):
 static func draw(g, v):
 	header(g, v)
 	var en: bool = g.options84.english
-	if v.preview_index() >= 0: preview(g, v)
+	if v.phase >= v.DOOR: v.meeting.panel(g,v)
+	elif v.preview_index() >= 0: preview(g, v)
 	else: welcome(g)
 	if v.phase == v.BROWSE and v.has_build(g):
 		var hot: bool = g.button_hot(CUSTOM)

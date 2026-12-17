@@ -65,9 +65,13 @@ func bonus(g,id: int) -> float:
 	if not g.endless_mode or g.replay_id>=0 or not g.collection.rewards.unlocked(g,id): return 0.0
 	return value(id,rank(g,id))
 
-func ultimate_bonus(g,u: int) -> float:
+func specialist(u: int) -> int:
 	var slot: int = ULTIMATES.find(u)
-	return 0.0 if slot<0 else bonus(g,SPECIAL+slot)
+	return -1 if slot < 0 else SPECIAL + slot
+
+func ultimate_bonus(g,u: int) -> float:
+	var id := specialist(u)
+	return 0.0 if id < 0 else bonus(g,id)
 
 func pet_power(g,id: int,level := -1) -> float:
 	return 0.40+0.04*(UNITS[rank(g,id) if level<0 else level]-1)

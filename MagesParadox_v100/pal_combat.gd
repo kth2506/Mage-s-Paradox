@@ -5,6 +5,7 @@ const POWER := 0.4
 const REACH := 360.0
 const WINDUP := 0.16
 var equipped := -1
+var guest := -1
 var feet := Vector2.INF
 var last_player := Vector2.INF
 var cooldown := 0.45
@@ -213,17 +214,20 @@ func destination(g) -> Vector2:
 		return spot
 	return g.player+Vector2(0,32)
 
+func current(g) -> int:
+	return guest if guest>=0 else int(g.meta.climb_pal)
+
 func active(g,r) -> bool:
-	var id := int(g.meta.climb_pal)
-	return g.endless_mode and g.replay_id<0 and id>=r.FIRST and r.unlocked(g,id)
+	var id := current(g)
+	return g.endless_mode and g.replay_id<0 and id>=r.FIRST and (r.unlocked(g,id) or id==r.growth.specialist(g.chest_ult) and guest==id)
 
 func tick(g,r,dt: float):
 	if not active(g,r):
 		if equipped>=0: reset(true)
 		return
-	if equipped!=int(g.meta.climb_pal):
+	if equipped!=current(g):
 		reset(true)
-		equipped = int(g.meta.climb_pal)
+		equipped = current(g)
 	var goal := destination(g)
 	if not last_player.is_finite() or last_player.distance_squared_to(g.player)>48*48:
 		feet = goal
@@ -264,7 +268,7 @@ func aim() -> Vector2:
 
 func draw(g,r):
 	if not active(g,r): return
-	var id := int(g.meta.climb_pal)
+	var id := current(g)
 	var index: int = id-r.FIRST
 	var ready := id==equipped and feet.is_finite()
 	var pos := feet if ready else destination(g)

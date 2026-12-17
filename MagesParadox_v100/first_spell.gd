@@ -34,6 +34,7 @@ var opening: = 0.0
 var escort: = preload("res://journal_pals.gd").Escort.new()
 var gait: = preload("res://mage_stride.gd").new()
 
+var meeting := preload("res://pal_meeting.gd").new()
 var route := 0
 
 # The letter stays readable while the player browses. No extra screen or input.
@@ -92,7 +93,7 @@ func draw_future(g, reveal: float):
 
 
 func start_climb(g, recipe := -1):
-	g.restart(true, route == 1, route == 2, route == 3, route if route >= 4 else 0, recipe, focus if recipe >= 0 else -1)
+	g.restart(true, route == 1, route == 2, route == 3, route if route >= 4 else 0, recipe, focus if recipe >= 0 else -1, meeting.commit(g) if recipe >= 0 else -1)
 
 func begin(g, start_route := 0, recipe := -1, style := -1):
 	route = start_route
@@ -187,6 +188,7 @@ func tick(g, dt: float):
 		opening += dt
 		if opening >= COLLECT:
 			phase = DOOR
+			meeting.prepare(g,self)
 			gait.row = gait.BACK
 			gait.left = false
 			opening = 0
@@ -262,7 +264,9 @@ func handle(g, event):
 					approach(g.ACTIVE_ULTIMATES.find(Page.PICKS[event.keycode - KEY_1]))
 			KEY_ESCAPE: g.state = "title"
 			KEY_E, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE: open(g)
-			KEY_TAB: change_style(g, -1 if event.shift_pressed else 1)
+			KEY_TAB:
+				if phase==WALK: meeting.cycle(g,self,-1 if event.shift_pressed else 1)
+				else: change_style(g, -1 if event.shift_pressed else 1)
 			KEY_B:
 				if phase == BROWSE and has_build(g): start_climb(g)
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
@@ -272,6 +276,10 @@ func handle(g, event):
 			g.state = "title"
 			return
 		if phase == WALK:
+			for side in [-1,1]:
+				if Page.browse_box(side).has_point(point):
+					meeting.cycle(g,self,side)
+					return
 			if OPEN.has_point(point) or Rect2(306, 8, 244, 212).has_point(point): open(g)
 			return
 		if preview_index() < 0:
@@ -401,7 +409,8 @@ func draw(g):
 	elif phase >= DOOR: gate(g)
 	var feet: = (pos + Vector2(0, 23)).round()
 	g.draw_texture_rect(g.SOFT81, Rect2(feet - Vector2(33, 10), Vector2(66, 22)), false, Color("100e25cf"))
-	g.collection.rewards.companion(g, escort.position(feet), 2.25, opening if phase == LOOT else -1.0)
+	if phase >= DOOR: meeting.beside(g,escort.position(feet))
+	else: g.collection.rewards.companion(g, escort.position(feet), 2.25, opening if phase == LOOT else -1.0)
 	g.skins.walk(g, gait, feet, 90.0 / 440.0)
 	if selected >= 0 and phase <= LOOT: treasure(g, selected)
 	Page.draw(g, self)

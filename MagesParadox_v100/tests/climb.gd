@@ -252,6 +252,7 @@ func run():
 	check_pet(g)
 	check_pet_traits(g)
 	check_pal_growth(g)
+	await check_pet_meeting(g)
 	print("PASS climb")
 	quit()
 
@@ -277,6 +278,7 @@ func check_first_entry(g):
 		g._process(1.0 / 60)
 		if g.state != "first_spell": break
 	assert(g.state == "play" and g.chest_ult == 17)
+	assert(g.collection.rewards.combat.guest==28 and g.collection.rewards.combat.active(g,g.collection.rewards))
 	for frame in 90: g._process(1.0 / 60)
 	var left: float = g.first_climb.reading
 	assert(left > 0 and left < g.first_climb.READ_TIME)
@@ -284,6 +286,7 @@ func check_first_entry(g):
 	assert(saved)
 	g.climb_save.resume_run(g)
 	assert(g.state == "pause" and is_equal_approx(left, g.first_climb.reading))
+	assert(g.collection.rewards.combat.guest==28 and not g.collection.rewards.unlocked(g,28))
 	tap(g, KEY_ESCAPE)
 	assert(g.state == "play")
 	for frame in 150: g._process(1.0 / 60)
@@ -3063,3 +3066,93 @@ func check_pal_growth(g):
 	g.ult_cooldown=0
 	g.use_ultimate()
 	assert(g.ult_last==17 and is_equal_approx(g.ult_damage,base*1.12))
+
+func check_pet_meeting(g):
+	var r=g.collection.rewards
+	var v=g.title_menu.first_spell
+	var room=r.garden
+	var pet=r.combat
+	g.meta.climb_stamps={}
+	g.meta.retired_stamps=0
+	g.meta.twin_strikes=0
+	g.meta.climb_pal=-1
+	g.meta.pal_levels={}
+	g.meta.lessons={}
+	g.meta.runs=0
+	g.options84.hints=true
+	g.options84.tutorial=true
+	g.options84.skill_fx=true
+	g.keyboard.active=false
+	r.normalize(g)
+	for rows in [room.SNACK,room.HOUSE]:
+		for row in rows: assert(row.length()==rows[0].length())
+	for i in g.ACTIVE_ULTIMATES.size():
+		v.begin(g)
+		v.approach(i)
+		v.open(g)
+		for frame in 90:
+			v.tick(g,0.04)
+			if v.phase==v.WALK: break
+		assert(v.phase==v.WALK)
+		var match_id: int = r.growth.specialist(g.ACTIVE_ULTIMATES[i])
+		assert(v.meeting.selected==match_id and not r.unlocked(g,match_id))
+		tap(g,KEY_TAB)
+		assert(v.meeting.selected==-1)
+		click_box(g,v.Page.browse_box(-1))
+		assert(v.meeting.selected==match_id)
+		tap(g,KEY_ESCAPE)
+		assert(g.state=="title" and g.meta.climb_pal==-1 and not g.meta.lessons.has("pet_intro"))
+	v.begin(g)
+	v.approach(g.ACTIVE_ULTIMATES.find(17))
+	v.open(g)
+	for i in 80: v.tick(g,0.04)
+	tap(g,KEY_SPACE)
+	for frame in 100:
+		v.tick(g,0.04)
+		if g.state!="first_spell": break
+	assert(g.state=="play" and pet.guest==28 and g.meta.climb_pal==-1)
+	assert(pet.active(g,r) and r.growth.ultimate_bonus(g,17)==0)
+	g.endless_round=2
+	g.enter_endless_round()
+	g.state="play"
+	g.enemies.clear()
+	g.spawn_enemy(false)
+	var e=g.enemies[0]
+	e.p=g.player+Vector2(52,0)
+	e.hp=100000
+	e.max=100000
+	for i in 60: pet.tick(g,r,1.0/60)
+	assert(e.hp<100000 and pet.hits==1 and g.first_climb.borrowed(g))
+	g.use_ultimate()
+	for frame in 180:
+		g._process(1.0/30)
+		if r.unlocked(g,28): break
+	assert(r.unlocked(g,28) and pet.guest==-1 and g.meta.climb_pal==28)
+	assert(r.growth.ultimate_bonus(g,17)==2 and g.notice83.contains(r.name_for(g,28)))
+	assert(g.climb_save.capture(g))
+	g.climb_save.resume_run(g)
+	assert(pet.guest==-1 and pet.current(g)==28)
+	v.begin(g)
+	v.near=0
+	v.meeting.prepare(g,v)
+	assert(v.meeting.selected==28)
+	g.meta.twin_strikes=15
+	for key in g.collection.goals: g.meta.climb_stamps[key]=true
+	g.state="title"
+	tap(g,KEY_P)
+	tap(g,KEY_G)
+	assert(room.active and room.friends.size()==20)
+	var old=room.focus
+	tap(g,KEY_RIGHT)
+	assert(room.focus!=old and room.slots[room.focus]==0)
+	tap(g,KEY_SPACE)
+	tap(g,KEY_F)
+	assert(room.wave_at==g.anim_time)
+	g.anim_time+=0.25
+	g.queue_redraw()
+	await process_frame
+	await process_frame
+	click_box(g,room.EQUIP)
+	assert(g.meta.climb_pal==room.focus)
+	tap(g,KEY_ESCAPE)
+	assert(not room.active and r.focus==g.meta.climb_pal)

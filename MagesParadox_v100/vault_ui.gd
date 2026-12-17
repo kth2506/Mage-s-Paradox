@@ -84,7 +84,15 @@ static func preview(g, v):
 	var en: bool = g.options84.english
 	var id: int = g.ACTIVE_ULTIMATES[v.preview_index()]
 	var tone: = Color(g.battle_art.ART[id][0])
-	var p: = Vector2(X, 174)
+	var pals = g.collection.rewards
+	var pet: int=pals.growth.SPECIAL+pals.growth.ULTIMATES.find(id)
+	var line: String=pals.name_for(g,pet)
+	if pals.unlocked(g,pet):
+		line+=(" · Damage " if en else " · 피해 ")+pals.growth.amount(pet,pals.growth.rank(g,pet))
+	else:
+		line+=(" · Unlock on final wave" if en else " · 마지막 파동으로 해금")
+	g.text_center_fit(Vector2(X,103),line,342,16,Color(pals.COLORS[pet]))
+	var p: = Vector2(X, 179)
 	halo(g, p, tone)
 	g.draw_fusion_icon(p, id, 102)
 	var recipe: Array = g.ULT_RECIPES[id]

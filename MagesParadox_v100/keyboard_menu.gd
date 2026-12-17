@@ -196,10 +196,11 @@ func layout(g, reset: bool):
 				grid(g.archipelago.REGIONS.size(), 12, book.region_box)
 			if book.page == book.REWARDS_PAGE:
 				var gallery = book.rewards
-				grid(2, 2, gallery.toggle_box)
+				grid(3, 3, gallery.toggle_box)
 				if gallery.can_visit(g): rows.back().append(gallery.garden.ENTRY)
 				grid(gallery.visible(), gallery.columns(), gallery.key_box)
-				rows.append([gallery.TRACK])
+				if gallery.friends: rows.append([gallery.UPGRADE])
+				rows.append([gallery.EQUIP,gallery.TRACK])
 			else:
 				grid(book.visible_keys().size(), book.columns(), book.card)
 				if book.rewards.has_footer(book): rows.append([book.rewards.reward_box(book.page)])

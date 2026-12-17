@@ -5,8 +5,8 @@ const ENTRY: = Rect2(975, 170, 253, 48)
 const CHORUS: = Rect2(990, 619, 222, 58)
 const GOLD: = Color("ffdd94")
 const CREAM: = Color("fff3df")
-const SEATS: = [Vector2(640, 258), Vector2(809, 224), Vector2(978, 263), Vector2(1147, 230),
-	Vector2(681, 489), Vector2(850, 527), Vector2(1019, 480), Vector2(1188, 520)]
+const COUNT := 20
+const COLUMNS := 5
 const SPROUT: = [
 	".....w.....",
 	"...pwlwp...",
@@ -45,19 +45,19 @@ var started: = []
 var wave_at: = -10.0
 
 func seat(i: int, time: float) -> Vector2:
-	return SEATS[i] + Vector2(0, roundf(5 * sin(time * 1.65 + i * 1.8)))
+	return Vector2(599+147*(i%COLUMNS),176+125*int(i/COLUMNS)) + Vector2(0, roundf(5 * sin(time * 1.65 + i * 1.8)))
 
 func hitbox(i: int, time: float) -> Rect2:
-	return Rect2(seat(i, time) - Vector2(78, 133), Vector2(156, 192))
+	return Rect2(seat(i, time) - Vector2(69, 89), Vector2(138, 118))
 
 func enter(g, r):
 	active = true
 	wave_at = -10
 	started.clear()
-	for i in SEATS.size(): started.append(-10.0)
+	for i in COUNT: started.append(-10.0)
 	focus = r.focus - r.FIRST
 	if not r.unlocked(g, r.focus):
-		for i in SEATS.size():
+		for i in COUNT:
 			if r.unlocked(g, i + r.FIRST):
 				focus = i
 				break
@@ -69,7 +69,7 @@ func chorus(g, r):
 	wave_at = g.anim_time
 
 	var delay: = 0.0
-	for i in SEATS.size():
+	for i in COUNT:
 		if r.unlocked(g, i + r.FIRST):
 			started[i] = wave_at + delay
 			delay += 0.085
@@ -95,9 +95,10 @@ func handle(g, book, event):
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_ESCAPE, KEY_G: close(g, book)
-			KEY_LEFT, KEY_A: focus = posmod(focus - 1, SEATS.size())
-			KEY_RIGHT, KEY_D: focus = (focus + 1) % SEATS.size()
-			KEY_UP, KEY_DOWN, KEY_W, KEY_S: focus = (focus + 4) % SEATS.size()
+			KEY_LEFT, KEY_A: focus = posmod(focus - 1, COUNT)
+			KEY_RIGHT, KEY_D: focus = (focus + 1) % COUNT
+			KEY_UP, KEY_W: focus = posmod(focus-COLUMNS,COUNT)
+			KEY_DOWN, KEY_S: focus = (focus+COLUMNS)%COUNT
 			KEY_SPACE, KEY_ENTER, KEY_KP_ENTER: greet(g, r, focus)
 			KEY_F: chorus(g, r)
 	if event is InputEventMouseButton and event.pressed:
@@ -106,7 +107,7 @@ func handle(g, book, event):
 			close(g, book)
 		elif event.button_index == MOUSE_BUTTON_LEFT:
 			if CHORUS.has_point(p): chorus(g, r)
-			for i in SEATS.size():
+			for i in COUNT:
 				if hitbox(i, g.anim_time).has_point(p):
 					greet(g, r, i)
 					break
@@ -125,23 +126,23 @@ func island(g, r, i: int, selected: bool):
 	var glow: = 0.66 if selected else (0.35 if owned else 0.13)
 	var lit: = Color.WHITE.lerp(tone, 0.4) if owned or selected else Color("9c8cce")
 	g.draw_texture_rect(g.GLOW_ART, Rect2(p - Vector2(120, 160), Vector2(240, 222)), false, Color(tone, glow))
-	g.seal_art.tile(g, "garden_island", ISLE, p + Vector2(0, 14), 4, lit)
+	g.seal_art.tile(g, "garden_island", ISLE, p + Vector2(0, 10), 3, lit)
 	for j in 3:
 		var side: = -1 if (j + i) % 2 == 0 else 1
 		var stem: = p + Vector2(side * (45 + 7 * j), -11 + 3 * j)
 		g.seal_art.tile(g, "garden_blossom", PETAL, stem, 3 if j == 0 else 2, tone if owned else lit)
 	if owned:
-		var jewel: = p + Vector2(-2, 41)
+		var jewel: = p + Vector2(-2, 29)
 		g.draw_texture_rect(g.GLOW_ART, Rect2(jewel - Vector2(28, 28), Vector2(56, 56)), false, Color(tone, 0.55))
 		g.seal_art.tile(g, "garden_gem", ["..w..", ".www.", "wwwww", ".www.", "..w.."], jewel, 2.5, tone)
 	g.draw_texture_rect(g.SOFT81, Rect2(p - Vector2(45, 10), Vector2(90, 22)), false, Color("1e1443a2"))
 	if owned:
-		r.pals.body(g, g, p - Vector2(0, 46), i, r.crowned(g, id), 5.5, step)
+		r.pals.body(g, g, p - Vector2(0, 33), i, r.crowned(g, id), 3.6, step)
 	else:
 		g.seal_art.tile(g, "garden_bud", SPROUT, p - Vector2(0, 19), 4, lit)
 	if selected:
 		for side in [-1, 1]:
-			g.MoonUI.glint(g, p + Vector2(side * 63, -45 + 4 * sin(g.anim_time * 4)), 6, GOLD)
+			g.MoonUI.glint(g, p + Vector2(side * 55, -36 + 4 * sin(g.anim_time * 4)), 6, GOLD)
 	if g.options84.particles > 0 and step >= 0 and step < 1.1:
 		for j in 5:
 			var u: = clampf((step - j * 0.063) / 0.82, 0, 1)
@@ -153,9 +154,9 @@ func wave(g, r, t: float):
 	if g.options84.particles == 0: return
 
 	var from: = Vector2(370, 413)
-	for i in SEATS.size():
+	for i in COUNT:
 		if not r.unlocked(g, i + r.FIRST): continue
-		var to: = seat(i, g.anim_time) - Vector2(0, 61)
+		var to: = seat(i, g.anim_time) - Vector2(0, 37)
 		var strength: = sin(PI * t / 2.5)
 		for k in 16:
 			var u: = k / 16.0
@@ -174,9 +175,9 @@ func draw(g, book):
 	var playing: = t >= 0 and t < 2.5
 	if playing: wave(g, r, t)
 	var hot: = focus
-	for i in SEATS.size():
+	for i in COUNT:
 		if g.button_hot(hitbox(i, g.anim_time)): hot = i
-	for i in SEATS.size(): island(g, r, i, i == hot and not playing)
+	for i in COUNT: island(g, r, i, i == hot and not playing)
 	if playing: return
 	var id: int = hot + r.FIRST
 	var owned: bool = r.unlocked(g, id)

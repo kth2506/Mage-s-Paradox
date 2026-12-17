@@ -269,10 +269,14 @@ func draw(g):
 		rewards.garden.draw(g, self)
 		return
 	g.draw_menu_backdrop()
-	g.MoonUI.heading(g, 62, "등반 수첩", 32, 266)
+	if page==REWARDS_PAGE and pending_total(g)>0:
+		g.text_center_fit(Vector2(483,60),"Climb journal" if g.options84.english else "등반 수첩",330,31,g.MOON_TEXT)
+	else: g.MoonUI.heading(g, 62, "등반 수첩", 32, 266)
 	g.label_fit(Vector2(36, 53), "달성  %d / %d" % [g.meta.climb_stamps.size(), goals.size()], 220, 18, Color("f6dcb8"))
 	g.cute_button(BACK, "돌아가기 · ESC")
 	var amount: = pending_total(g)
+	if page==REWARDS_PAGE and amount>0:
+		g.draw_currency_value(Rect2(682,24,168,44),g.Currency.SHARD,str(int(g.meta.shards)),18)
 	if amount > 0:
 		var claim: Rect2 = g.button_face(CLAIM_ALL, true, g.button_hot(CLAIM_ALL))
 		g.draw_currency_value(claim, g.Currency.SHARD, ("Claim %d" if g.options84.english else "모두 받기  %d") % amount, 16, g.BUTTON_INK)

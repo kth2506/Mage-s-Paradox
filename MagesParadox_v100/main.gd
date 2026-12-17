@@ -112,7 +112,7 @@ var skins := preload("res://skin_shop.gd").new()
 var memory_lord := preload("res://memory_lord.gd").new()
 var clone_stats = preload("res://clone_stats.gd").new()
 var apprentice := preload("res://apprentice.gd").new()
-var meta: Dictionary = {"staff_rank": 0, "apprentice_pages": 0, "heard_signals": {}, "restored_days": {}, "viewed_homecomings": [], "clone_goal": "", "clone_stats": {}, "lord": {}, "lord_paid": false, "skins": [0], "skin": 0, "lessons": {}, "seen_cues": {}, "legacy_ranks": {}, "legacy_capacity": 0, "checkpoint": "", "royal_claims": {}, "high_best": [0, 0], "sky_crowned": false, "ink_crowned": false, "dream_best": 0, "counter_casts": {}, "counter_wins": {}, "counter_margin": {}, "counter_target": 0, "counter_patterns": {}, "charm_target": -1, "mission_claims": {}, "mission_bests": {}, "shop_pins": [], "spire_unlocked": false, "spire_best": 0, "dream_crowned": false, "tower_crowned": false, "archipelago_unlocked": false, "archipelago_best": 0, "climb_stamps": {}, "climb_pin": "", "climb_trail": -1, "climb_pal": -1, "seen_pals": 0, "seal_lesson_complete": false, "form_bests": {}, "reaction_bests": {}, "favorite_kit": {}, "climb_percent": 100, "twin_strikes": 0, "retired_stamps": 0, "mirror_medals": [], "mirror_charm": -1, "mirror_drills": {}, "mirror_unlocks": [], "endless_journal": [], "story_seen": [], "perks46": [], "equipped46": [], "migration46": false, "wins": 0, "hard_wins": 0, "used_ults": [], "highest_spell": 0, "low_hp_win": false, "four_element_win": false, "paradox_win": false, "shards": 0, "cores": 0, "ranks": [0, 0, 0, 0, 0, 0], "unlocked": [true, false, false, false], "start": 0, "perks": [true, false, false, false], "perk": 0, "best": 0, "runs": 0, "history": [], "endings": [], "endless_best_round": 0, "endless_best_score": 0, "endless_best_floor": 0, "sanctuary_gold": 0, "starter_kit_unlocked": false, "starter_kit_active": false, "starter_selection": [], "solo_attack_type": "", "kit_attack_types": ["", "", "", ""]}
+var meta: Dictionary = {"pal_levels": {}, "staff_rank": 0, "apprentice_pages": 0, "heard_signals": {}, "restored_days": {}, "viewed_homecomings": [], "clone_goal": "", "clone_stats": {}, "lord": {}, "lord_paid": false, "skins": [0], "skin": 0, "lessons": {}, "seen_cues": {}, "legacy_ranks": {}, "legacy_capacity": 0, "checkpoint": "", "royal_claims": {}, "high_best": [0, 0], "sky_crowned": false, "ink_crowned": false, "dream_best": 0, "counter_casts": {}, "counter_wins": {}, "counter_margin": {}, "counter_target": 0, "counter_patterns": {}, "charm_target": -1, "mission_claims": {}, "mission_bests": {}, "shop_pins": [], "spire_unlocked": false, "spire_best": 0, "dream_crowned": false, "tower_crowned": false, "archipelago_unlocked": false, "archipelago_best": 0, "climb_stamps": {}, "climb_pin": "", "climb_trail": -1, "climb_pal": -1, "seen_pals": 0, "seal_lesson_complete": false, "form_bests": {}, "reaction_bests": {}, "favorite_kit": {}, "climb_percent": 100, "twin_strikes": 0, "retired_stamps": 0, "mirror_medals": [], "mirror_charm": -1, "mirror_drills": {}, "mirror_unlocks": [], "endless_journal": [], "story_seen": [], "perks46": [], "equipped46": [], "migration46": false, "wins": 0, "hard_wins": 0, "used_ults": [], "highest_spell": 0, "low_hp_win": false, "four_element_win": false, "paradox_win": false, "shards": 0, "cores": 0, "ranks": [0, 0, 0, 0, 0, 0], "unlocked": [true, false, false, false], "start": 0, "perks": [true, false, false, false], "perk": 0, "best": 0, "runs": 0, "history": [], "endings": [], "endless_best_round": 0, "endless_best_score": 0, "endless_best_floor": 0, "sanctuary_gold": 0, "starter_kit_unlocked": false, "starter_kit_active": false, "starter_selection": [], "solo_attack_type": "", "kit_attack_types": ["", "", "", ""]}
 var echo_record: Dictionary = {}
 var contracts: Array = []
 var archive_index = 0
@@ -1183,7 +1183,7 @@ func enter_room(continue_from_player: bool = false):
 	status_poison = 0.0
 	recent_hit_time = 0.0
 	recovery_pressure = false
-	shield_hp = 4.0 * rank46(16) + bonus(19)
+	shield_hp = 4.0 * rank46(16) + bonus(19) + pal_bonus(15)
 	room_clear = false
 	exit_open = false
 	portal_guide.walking = false
@@ -2158,8 +2158,11 @@ func dispatch_input(event):
 					if card_rect(i).has_point(click87): select_service(i);break
 		elif state in ["title", "meta", "loadout", "archive", "dead", "win"]: menu_click(click87, event.shift_pressed)
 
+func pal_bonus(id: int) -> float:
+	return collection.rewards.growth.bonus(self,id)
+
 func walk_speed() -> float:
-	return 245.0 * speed_mult * (0.75 if status_slow > 0 else 1.0)
+	return 245.0 * speed_mult * (1.0+pal_bonus(13)/100.0) * (0.75 if status_slow > 0 else 1.0)
 
 func move_input() -> Vector2:
 	if touch.stick >= 0: return touch.axis
@@ -2791,10 +2794,10 @@ func receive_xp(amount: int) -> int:
 	return whole
 
 func xp_gain_multiplier() -> float:
-	return run_difficulty * (1.0 + run_xp_bonus + 0.04 * rank46(4) + rate(20))
+	return run_difficulty * (1.0 + run_xp_bonus + 0.04 * rank46(4) + rate(20)) * (1.0+pal_bonus(12)/100.0)
 
 func xp_pickup_range() -> float:
-	return 105.0 + 10.0 * rank46(5) + pickup_bonus
+	return 105.0 + 10.0 * rank46(5) + pickup_bonus + pal_bonus(10)
 
 func needed() -> int:
 	if level <= 2: return 3 if level == 1 else 6
@@ -2884,7 +2887,7 @@ func spell_reach_factor(spell: Dictionary) -> float:
 func spell_radius(spell: Dictionary) -> float:
 	var shape: String = spell.shape
 	var base: = 105.0 if shape == "Orbit" else (85.0 if shape == "Field" else 7.0)
-	return base * spell_reach_factor(spell) + spell_size_step(shape) * int(spell.get("size_bonus", 0))
+	return (base * spell_reach_factor(spell) + spell_size_step(shape) * int(spell.get("size_bonus", 0))) * (1.0+pal_bonus(14)/100.0)
 
 func spell_size_step(shape: String) -> float:
 	return 24.0 if shape == "Orbit" else (22.0 if shape == "Field" else 3.0)
@@ -2912,6 +2915,7 @@ const IMPACT_PERCENT: = 10
 func spell_damage(spell: Dictionary, extra_levels: int = 0, extra_impact: int = 0) -> float:
 	var damage: = (27.0 + (int(spell.power) + extra_levels) * 3.35) * effective_damage85() * (1.0 + element_damage_percent(int(spell.element)) / 100.0)
 	if endless_mode and replay_id<0: damage *= 1.0 + int(meta.staff_rank)*0.01
+	if spell.get("shape","")=="Bolt": damage *= 1.0+pal_bonus(17)/100.0
 	damage *= 1.0 + mini(IMPACT_CAP, int(spell.get("impact_rank", 0)) + extra_impact) * IMPACT_PERCENT / 100.0
 	if not spells.is_empty() and is_same(spell, spells[0]):
 		damage *= 1.0 + rate(30) + rate(10) + rate(11) + rate(12)
@@ -3106,6 +3110,7 @@ func begin_time_double(landing: Vector2 = Vector2.INF):
 	var rune_swap := player != origin and not started_locked
 	var dressed := rune_swap and endless_mode and replay_id<0 and not seal_locked and not exit_open
 	var pierce_power := power * skins.Orbit.power(meta.skin,charged,origin.distance_to(end)) if dressed else power
+	if rune_swap: pierce_power *= 1.0+pal_bonus(11)/100.0
 	var lance := rune_swap and rune.lance_ready(self, origin, end)
 	swap_path.shattered = 0
 	var crossing_fx: = not started_locked and player != origin and origin.distance_to(end) >= twin.rush.MIN_DISTANCE
@@ -3233,7 +3238,7 @@ func cast_companion(origin: Vector2, target: Dictionary, spell: Dictionary, scal
 	var radius: = spell_radius(spell)
 	var el: int = spell.element
 	var power: = spell_damage(spell) * spell_hit_factor(shape) * scale_factor
-	if spell.get("double", false): power *= 1.0 + 0.1 * training.rank("power") + clone_growth.extra_power()
+	if spell.get("double", false): power *= (1.0 + 0.1 * training.rank("power") + clone_growth.extra_power()) * (1.0+pal_bonus(19)/100.0)
 	if shape == "Bolt":
 		var count: = mini(3, bolt_count(spell))
 		for i in range(count):
@@ -7621,18 +7626,18 @@ func purchase_preview(item: Dictionary) -> String:
 		"haste", "haste_large":
 			var level_for_preview: int = spells[0].power
 			before = cast_period85(level_for_preview);after = cast_period85(level_for_preview, haste + v);unit = "초 · 슬롯 1"
-		"move": before = 245 * speed_mult;after = 245 * (speed_mult + v);unit = "/초"
+		"move": before = 245 * speed_mult * (1.0+pal_bonus(13)/100.0);after = before + 245 * v * (1.0+pal_bonus(13)/100.0);unit = "/초"
 		"enemy_slow": before = 100 * enemy_mult;after = 100 * maxf(0.4, enemy_mult - v);unit = "%"
 		"crit": before = 100 * minf(0.75, crit_chance);after = 100 * minf(0.75, crit_chance + v);unit = "%"
 		"leech":
 			before = 100 * minf(PASSIVE_LEECH_CAP, rank46(13) * 0.001 + shop_leech_bonus)
 			after = minf(PASSIVE_LEECH_CAP * 100, before + v * 100);unit = "%"
-		"xp": before = xp_gain_multiplier() * 100;after = before + v * run_difficulty * 100;unit = "%"
+		"xp": before = xp_gain_multiplier() * 100;after = before + v * run_difficulty * (100+pal_bonus(12));unit = "%"
 		"xp_now": before = xp;after = xp + v;unit = " XP"
 		"pickup": before = xp_pickup_range();after = before + v
 		"gold_gain":
-			before = 100 * run_difficulty * (1 + 0.05 * rank46(18) + shop_gold_bonus + rate(29))
-			after = before + 100 * v * run_difficulty;unit = "%"
+			before = 100 * run_difficulty * (1 + 0.05 * rank46(18) + shop_gold_bonus + rate(29)) * (1.0+pal_bonus(18)/100.0)
+			after = before + (100+pal_bonus(18)) * v * run_difficulty;unit = "%"
 		"reroll": before = rerolls;after = before + v;unit = "회"
 		"revive": before = revives;after = before + v;unit = "회"
 		_: return ""
@@ -9433,7 +9438,7 @@ func migrate_ults(record: Dictionary):
 	record["ultimate_version"] = 2
 
 func ultimate_cooldown_duration(u: int) -> float:
-	return ULT_CD[u] * (1.0 - 0.02 * run_upgrade_level("hourglass")) * maxf(0.35, 1.0 - 0.024 * rank46(29) - rate(28))
+	return ULT_CD[u] * (1.0+pal_bonus(16)/100.0) * (1.0 - 0.02 * run_upgrade_level("hourglass")) * maxf(0.35, 1.0 - 0.024 * rank46(29) - rate(28))
 
 func use_ultimate():
 	var loan := first_climb.borrowed(self)
@@ -9462,6 +9467,7 @@ func use_ultimate():
 	for el in recipe: power += float(counts[el])
 	var damage = (70.0 + power * 7.0) * effective_damage85() * [0.95, 1.2, 1.55, 1.9][recipe.size() - 1]
 	damage *= (1.0 + 0.03 * rank46(28) + (rate(7) if recipe.size() > 1 else 0.0) + rate(31))
+	damage *= 1.0+collection.rewards.growth.ultimate_bonus(self,u)/100.0
 	ult_damage = damage
 	ult_traits.start(self)
 	ultimate_pulse(u, recipe, damage * 0.6, true)
@@ -9855,7 +9861,7 @@ func perk(i: int) -> bool:
 	return i in active_perks
 
 func gold_reward(amount: int) -> float:
-	return run_difficulty * amount * (1.0 + 0.05 * rank46(18) + shop_gold_bonus + rate(29))
+	return run_difficulty * amount * (1.0 + 0.05 * rank46(18) + shop_gold_bonus + rate(29)) * (1.0+pal_bonus(18)/100.0)
 
 func gain_gold(amount: int) -> int:
 	gold_fraction += gold_reward(amount)

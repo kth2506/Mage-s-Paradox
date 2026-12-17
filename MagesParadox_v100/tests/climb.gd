@@ -251,6 +251,7 @@ func run():
 	await check_half_reward(g)
 	check_pet(g)
 	check_pet_traits(g)
+	check_pal_growth(g)
 	print("PASS climb")
 	quit()
 
@@ -2926,3 +2927,139 @@ func check_pet_traits(g):
 			pet.DRAKE:
 				assert(is_equal_approx(foe.hp,10000-power*3.7))
 				assert(is_equal_approx(near.hp,10000-power*0.7) and far.hp==10000)
+
+func check_pal_growth(g):
+	g.restart(true)
+	g.endless_round=4
+	g.enter_endless_round()
+	g.state="play"
+	var book=g.collection
+	var r=book.rewards
+	var growth=r.growth
+	var pet=r.combat
+	g.meta.climb_pal=-1
+	g.meta.pal_levels={}
+	g.meta.climb_stamps={}
+	g.meta.retired_stamps=0
+	g.meta.twin_strikes=0
+	r.normalize(g)
+	g.meta.shards=10000
+	assert(r.NAMES.size()==30 and r.pals.ART.size()==20 and pet.TRAITS.size()==20)
+	var bits:=0
+	for id in range(10,30):
+		for crown in [false,true]:
+			var bit: int=r.badge(id,crown)
+			assert((bit&bits)==0)
+			if id<18: assert(bit==1<<(id if crown else id-10))
+			bits|=bit
+		assert(not r.unlocked(g,id) and not growth.buy(g,r,id))
+		for frame in 3:
+			var art: Array=r.pals.face(id-10,frame)
+			for line in art: assert(line.length()==art[0].length())
+	assert(g.meta.shards==10000)
+	var speed: float=g.walk_speed()
+	var gain: float=g.xp_gain_multiplier()
+	var gold: float=g.gold_reward(100)
+	var reach: float=g.xp_pickup_range()
+	var cd: float=g.ultimate_cooldown_duration(0)
+	assert(g.ACTIVE_ULTIMATES.size()==growth.ULTIMATES.size())
+	for u in g.ACTIVE_ULTIMATES:
+		var id: int=growth.SPECIAL+growth.ULTIMATES.find(u)
+		assert(id>=20 and growth.ultimate_bonus(g,u)==0)
+		g.meta.climb_pin="finish%d"%u
+		assert(r.next_goal(g,book,id)=="ult%d"%u)
+		g.meta.climb_stamps["ult%d"%u]=true
+		assert(r.unlocked(g,id) and growth.ultimate_bonus(g,u)==2)
+		assert(not r.crowned(g,id) and r.next_goal(g,book,id)=="finish%d"%u)
+		g.meta.climb_stamps["finish%d"%u]=true
+		assert(r.crowned(g,id))
+	for key in book.goals: g.meta.climb_stamps[key]=true
+	g.meta.twin_strikes=20
+	assert(r.badges(g)==bits)
+	assert(g.meta.climb_pal==-1 and g.xp_pickup_range()==reach+4)
+	assert(is_equal_approx(g.walk_speed(),speed*1.005) and is_equal_approx(g.gold_reward(100),gold*1.01))
+	assert(is_equal_approx(g.xp_gain_multiplier(),gain*1.01) and is_equal_approx(g.ultimate_cooldown_duration(0),cd*0.995))
+	g.replay_id=0
+	assert(g.xp_pickup_range()==reach and growth.ultimate_bonus(g,0)==0)
+	g.replay_id=-1
+	g.meta.shards=249
+	assert(not growth.buy(g,r,10) and g.meta.shards==249)
+	g.meta.shards=10000
+	g.climb_save.blocked=true
+	assert(not growth.buy(g,r,10) and g.meta.shards==10000 and growth.rank(g,10)==0)
+	g.climb_save.blocked=false
+	g.keyboard.active=false
+	g.meta.seen_pals=0
+	book.open_friends(g)
+	assert(not (r.pending(g)&r.badge(10,false)) and (r.pending(g)&r.badge(20,false)))
+	click_box(g,r.toggle_box(1))
+	assert(r.first_index()==20 and r.pending(g)==0)
+	click_box(g,r.card(28))
+	assert(r.focus==28 and g.meta.climb_pal==-1)
+	for step in 4:
+		click_box(g,r.UPGRADE)
+		assert(growth.rank(g,28)==step+1)
+	assert(g.meta.shards==5550 and growth.evolved(g,28) and not growth.buy(g,r,28))
+	assert(growth.ultimate_bonus(g,17)==12 and growth.ultimate_bonus(g,2)==2)
+	assert(is_equal_approx(growth.pet_power(g,28),0.60))
+	click_box(g,r.EQUIP)
+	assert(g.meta.climb_pal==28)
+	click_box(g,r.toggle_box(0))
+	click_box(g,r.card(10))
+	click_box(g,r.UPGRADE)
+	assert(g.meta.climb_pal==28 and g.xp_pickup_range()==reach+8)
+	g.meta.pal_levels.clear()
+	g.load_meta()
+	assert(g.meta.shards==5300 and growth.rank(g,10)==1 and growth.evolved(g,28))
+	assert(g.meta.climb_pal==28 and g.xp_pickup_range()==reach+8)
+	g.state="play"
+	g.enemies.clear()
+	g.spawn_enemy(false)
+	var e=g.enemies.back()
+	e.p=g.player+Vector2(60,0)
+	e.hp=100000
+	e.max=100000
+	g.double_active=true
+	g.double_position=g.player
+	g.gems=[{"kind":"xp","p":e.p}]
+	for kind in range(8,20):
+		pet.equipped=r.FIRST+kind
+		pet.target=e
+		pet.hits=2
+		g.spells[0].clock=1.0
+		g.shield_hp=0.0
+		var old: float=e.hp
+		pet.land(g,kind)
+		assert(pet.hits==0 and e.hp<old)
+		match kind:
+			pet.RACCOON: assert(g.gems[0].magnetized)
+			pet.CHICK: assert(e.burn==2)
+			pet.SEAL: assert(e.slow==1.5)
+			pet.SPORE: assert(e.poison==1.5)
+			pet.FAWN: assert(g.shield_hp==2)
+			pet.CRAB: assert(e.venom>=2)
+			pet.SNAIL: assert(g.spells[0].clock==0.5)
+
+	# The equipped companion and the matching ultimate bonus are independent.
+	g.meta.climb_pal=10
+	g.fused_ults.assign([17])
+	g.equipped_ult=17
+	g.spells.resize(1)
+	g.spells[0].power=4
+	g.spells[0].element=4
+	for el in [4,5,5]:
+		var spell: Dictionary=g.spells[0].duplicate()
+		spell.element=el
+		g.spells.append(spell)
+	g.meta.climb_stamps.erase("ult17")
+	g.ult_fx=0
+	g.ult_cooldown=0
+	g.use_ultimate()
+	assert(g.ult_last==17 and g.ult_fx>0)
+	var base: float=g.ult_damage
+	g.ultimate_finisher(17,base,g.ultimate_radius(17))
+	assert(r.unlocked(g,28))
+	g.ult_fx=0
+	g.ult_cooldown=0
+	g.use_ultimate()
+	assert(g.ult_last==17 and is_equal_approx(g.ult_damage,base*1.12))

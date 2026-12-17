@@ -16,8 +16,9 @@ var duration := 0.0
 var impact := Vector2.ZERO
 var spark := 0.0
 
-# Indexed in the same order as the journal's eight companions.
-enum {BUNNY, KITTEN, WISP, FOX, PENGUIN, JELLY, OWL, DRAKE}
+# Indexed in the same order as the journal's companions.
+enum {BUNNY, KITTEN, WISP, FOX, PENGUIN, JELLY, OWL, DRAKE,
+	RACCOON, BEETLE, CHICK, SEAL, SQUIRREL, SPORE, FAWN, BAT, KOI, CRAB, RAY, SNAIL}
 const TRAITS := [
 	["달빛 회복","Moon Balm","체력 2 회복","Restore 2 HP"],
 	["거울 도약","Mirror Step","분신 교대 대기 시간 0.6초 단축","Reduce swap cooldown by 0.6s"],
@@ -26,7 +27,19 @@ const TRAITS := [
 	["얼음 발자국","Ice Tracks","일반·정예 0.8초 빙결 · 보스에게는 펫 공격력의 100% 추가 피해","Freeze non-bosses for 0.8s or deal 100% extra pet damage to bosses"],
 	["새싹 방패","Leaf Guard","보호막 3 획득 · 이 효과로 최대 12까지 충전","Gain 3 shield, up to 12 from this effect"],
 	["빠른 독서","Speed Read","궁극기 대기 시간 1초 단축","Reduce ultimate cooldown by 1s"],
-	["별불 폭발","Starfire","대상과 반경 105 안의 적에게 펫 공격력의 70% 추가 피해","Deal 70% extra pet damage to the target and foes within 105"]
+	["별불 폭발","Starfire","대상과 반경 105 안의 적에게 펫 공격력의 70% 추가 피해","Deal 70% extra pet damage to the target and foes within 105"],
+	["주머니 자석","Pouch Magnet","가까운 전리품을 끌어당겨요","Pull nearby drops toward you"],
+	["수정 돌진","Gem Rush","분신이 있으면 대상에게 펫 공격력의 150% 추가 피해","With a clone, deal 150% extra pet damage"],
+	["불씨 세례","Kindle","대상에게 2초간 화상을 입혀요","Burn the target for 2s"],
+	["눈보라","Snowdrift","주변 일반·정예 적을 1.5초간 둔화","Slow nearby non-bosses for 1.5s"],
+	["낙뢰","Sky Strike","주변 체력이 가장 높은 적에게 펫 공격력의 120% 피해","Strike the toughest nearby foe for 120% pet damage"],
+	["포자 구름","Spore Cloud","주변 적을 1.5초간 중독시켜요","Poison nearby enemies for 1.5s"],
+	["새벽 기도","Morning Prayer","보호막이 있으면 체력 3 회복, 없으면 보호막 2 획득","Heal 3 HP if shielded, otherwise gain 2 shield"],
+	["밤의 손짓","Night Call","일반·정예 적을 대상 쪽으로 끌어당겨요","Pull nearby non-bosses toward the target"],
+	["끓는 물결","Boiling Wave","본체 주변 적에게 펫 공격력의 100% 피해","Deal 100% pet damage around the mage"],
+	["독 전류","Toxic Surge","대상에게 독 2중첩 · 이미 중독이면 펫 공격력의 100% 추가 피해","Add 2 venom stacks and deal 100% extra pet damage if poisoned"],
+	["쌍별 파동","Twin Tide","분신 주변 적에게 펫 공격력의 120% 피해","Deal 120% pet damage around your clone"],
+	["시간 접기","Time Fold","첫 주문 대기 시간을 0.5초 단축","Reduce the first spell's remaining cooldown by 0.5s"]
 ]
 const TRIGGER := 3
 const BLAST_RADIUS := 105.0
@@ -79,19 +92,60 @@ func trigger(g,kind: int,damage: float):
 		OWL:
 			if g.ult_cooldown<=0: pulse=0
 			g.ult_cooldown=maxf(0,g.ult_cooldown-1)
+		RACCOON:
+			for drop in g.gems:
+				if drop.kind!="magnet" and g.player.distance_squared_to(drop.p)<=330*330: drop.magnetized=true
+		CHICK:
+			if target.hp>0: target.burn=maxf(target.burn,2.0)
+		SQUIRREL:
+			var chosen: Dictionary = g.ult_traits.storm_target(g)
+			if not chosen.is_empty():
+				strike(g,chosen,damage*1.2)
+				links.append(chosen.p-Vector2(0,20))
+		FAWN:
+			if g.shield_hp>0: g.heal(3)
+			else: g.shield_hp=2
+		CRAB:
+			if target.hp>0:
+				target.poison=maxf(target.poison,1.0)
+				target.venom=mini(10,int(target.get("venom",0))+2)
+				target.poison_power=maxf(target.get("poison_power",0),damage*0.08)
+		SNAIL:
+			g.spells[0].clock=maxf(0,g.spells[0].clock-0.5)
+		SEAL,SPORE,BAT,KOI,RAY:
+			var center: Vector2=target.p
+			if kind==KOI: center=g.player
+			if kind==RAY:
+				if not g.double_active: return
+				center=g.double_position
+			impact=center-Vector2(0,15)
+			for foe in g.enemies:
+				if foe.hp<=0 or center.distance_squared_to(foe.p)>145*145: continue
+				match kind:
+					SEAL:
+						if not foe.boss: foe.slow=maxf(foe.slow,1.5)
+					SPORE:
+						foe.poison=maxf(foe.poison,1.5)
+						foe.venom=mini(10,int(foe.get("venom",0))+1)
+					BAT: g.traits.gather(g,foe,center,60,18)
+					KOI,RAY: strike(g,foe,damage*(1.2 if kind==RAY else 1.0))
 		DRAKE:
 			for foe in g.enemies:
 				if foe.hp>0 and not is_same(foe,target) and target.p.distance_squared_to(foe.p)<=BLAST_RADIUS*BLAST_RADIUS:
 					strike(g,foe,damage*0.7)
 
 func land(g,kind: int):
-	var damage: float = g.spell_damage(g.spells[0])*POWER
+	var damage: float = g.spell_damage(g.spells[0])*g.collection.rewards.growth.pet_power(g,equipped)
 	var power := damage
 	if hits==TRIGGER-1:
 		match kind:
 			FOX: power*=3.0 if target.hp<=target.max*0.4 else 1.5
 			PENGUIN:
 				if target.boss: power*=2
+			BEETLE:
+				if g.double_active: power*=2.5
+			CRAB:
+				if target.poison>0: power*=2
 			DRAKE: power*=1.7
 	if not strike(g,target,power): return
 	impact = aim()
@@ -105,15 +159,20 @@ func draw_trait(g,r,kind: int,color: Color):
 	var d=g.draw_target
 	var t := 1.0-pulse/0.36
 	var at := impact
-	if kind in [BUNNY,KITTEN,JELLY,OWL]: at=g.player+Vector2(30,-52-20*t)
+	if kind in [BUNNY,KITTEN,JELLY,OWL,RACCOON,FAWN,SNAIL]: at=g.player+Vector2(30,-52-20*t)
 	var tint := Color(color,1-t)
 	match kind:
-		WISP:
+		WISP,SQUIRREL:
 			var prev:=impact
 			for p in links:
 				d.draw_line(prev,p,tint,2)
 				g.MoonUI.glint(g,p,7,tint)
 				prev=p
+		SEAL,SPORE,BAT,KOI,RAY:
+			var radius := 145*sqrt(1-t if kind==BAT else t)
+			for i in 10:
+				var point := impact+Vector2.from_angle(i*TAU/10+t*0.45)*radius
+				g.MoonUI.glint(g,point,5,tint)
 		DRAKE:
 			var radius := BLAST_RADIUS*sqrt(t)
 			for i in 24:

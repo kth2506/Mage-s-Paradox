@@ -44,6 +44,7 @@ static func mage(g,p: Vector2,s: int,flip := false,past := false):
 	var scale := s*0.041
 	var feet := p+Vector2(0,7*s)
 	var tint: Color = Color("c7c7ff") if past else g.skins.tint(g)
+	if not past and s>=5: g.skins.Orbit.draw(g,feet,scale,g.meta.skin)
 	g.gait.draw(g,feet,scale,tint,g.gait.IDLE,flip,g.gait.SIDE)
 	if not past and s>=5: g.skins.charm(g,feet,scale,g.meta.skin)
 

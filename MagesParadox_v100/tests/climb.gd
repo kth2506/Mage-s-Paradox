@@ -248,6 +248,7 @@ func run():
 	await check_reunion(g)
 	await check_ending_gallery(g)
 	await check_secret_climb(g)
+	await check_half_reward(g)
 	print("PASS climb")
 	quit()
 
@@ -684,7 +685,7 @@ func check_skins(g):
 	g.meta.skin = 0
 	g.meta.skins = [0]
 	g.load_meta()
-	assert(g.meta.skin == 1 and g.meta.skins == [0, 1] and g.meta.shards == 0)
+	assert(g.meta.skin == 1 and g.meta.skins == [0, 1, shop.Orbit.HALF] and g.meta.shards == 0)
 	# Ownership from a lower price tier remains valid, even at zero balance.
 	g.meta.skins = [0, 1, 2]
 	g.save_meta()
@@ -2623,7 +2624,7 @@ func check_ending_gallery(g):
 		g.skins.equip(g)
 		assert(g.meta.skin==4+i and g.meta.shards==old)
 	g.load_meta()
-	assert(g.meta.skin==11 and g.meta.skins.size()==9)
+	assert(g.meta.skin==11 and g.meta.skins.size()==10 and 12 in g.meta.skins)
 	assert(g.saved_ids(g.read_meta_snapshot(g.META_SAVE).viewed_homecomings,8)==range(8))
 	for en in [false,true]:
 		g.options84.english=en
@@ -2685,3 +2686,71 @@ func check_secret_climb(g):
 		if g.passage.active(): break
 	check_passage(g)
 	assert(g.state=="play" and g.tower_floor()==361)
+
+func check_half_reward(g):
+	var shop=g.skins
+	var outfit=shop.Orbit
+	g.meta.skin=0
+	g.meta.ink_crowned=false
+	g.meta.skins=[0]
+	g.meta.shards=99999
+	shop.selected=outfit.HALF
+	shop.equip(g)
+	assert(g.meta.skin==0 and g.meta.shards==99999)
+	g.restart(true)
+	g.endless_round=180
+	g.enter_endless_round()
+	g.open_exit(g.player)
+	assert(outfit.HALF in g.meta.skins and g.meta.skin==0)
+	g.player=g.exit_position
+	g.enter_exit()
+	g.clone_growth.claim(g,1)
+	var v=g.clone_growth.vault
+	assert(v.half_reward(g))
+	press_key(g,KEY_E)
+	assert(g.meta.skin==outfit.HALF and g.meta.shards==99999)
+	g.climb_save.resume_run(g)
+	assert(v.half_reward(g) and g.meta.skin==outfit.HALF)
+	v.pos.y=v.TOP
+	v.tick(g,0.05)
+	check_passage(g)
+	assert(g.tower_floor()==181)
+	g.enemies.clear()
+	g.spawn_enemy(false)
+	var foe=g.enemies.back()
+	foe.p=g.player
+	foe.hp=1000.0
+	outfit.swapped(g,g.player,false,1,0,100)
+	assert(foe.hp==1000)
+	outfit.swapped(g,g.player,true,1,0,100)
+	assert(foe.hp==950)
+	g.meta.skin=1
+	g.hp=g.max_hp*0.3
+	var hp: float=g.hp
+	outfit.swapped(g,g.player,true,1,0,100)
+	assert(is_equal_approx(g.hp,hp+2))
+	outfit.pierce(2,foe,false)
+	outfit.pierce(6,foe,true)
+	assert(foe.slow==1 and is_equal_approx(foe.freeze,0.8))
+	assert(outfit.power(3,true,50)==1.15 and outfit.power(11,false,180)==1.12)
+	g.shield_hp=14
+	g.double_recharge=1
+	g.ult_cooldown=5
+	g.gems.assign([{"kind":"gold","magnetized":false}])
+	for id in [4,5,8,9,10]:
+		g.meta.skin=id
+		outfit.swapped(g,g.player,true,3,0,100)
+	assert(g.shield_hp==15 and is_equal_approx(g.double_recharge,0.65))
+	assert(g.ult_cooldown==4 and g.gems[0].magnetized and is_equal_approx(g.hp,hp+6))
+	g.gems.clear()
+	g.double_active=true
+	var base: float=g.swap_path.attack_width(g)
+	g.meta.skin=7
+	assert(g.swap_path.attack_width(g)==base+6)
+	g.seal_locked=true
+	assert(g.swap_path.attack_width(g)==base)
+	g.state="skins"
+	for i in shop.PRICES.size():
+		shop.selected=i
+		g.queue_redraw()
+		await process_frame

@@ -256,7 +256,8 @@ func clear():
 	breaks_chain = false
 
 func attack_width(g) -> float:
-	return 6.0 * g.training.rank("width") + (g.star_lane.EXTRA if g.star_lane.armed(g) or g.first_climb.partner else 0.0)
+	var thread: bool = g.meta.skin==7 and g.endless_mode and g.replay_id<0 and not g.seal_locked and not g.exit_open and g.double_active
+	return (6.0 if thread else 0.0) + 6.0 * g.training.rank("width") + (g.star_lane.EXTRA if g.star_lane.armed(g) or g.first_climb.partner else 0.0)
 
 
 func crosses(e: Dictionary, a: Vector2, b: Vector2, locked: bool, extra: = 0.0) -> bool:

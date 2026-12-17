@@ -41,7 +41,7 @@ const TOGETHER := [
 ]
 const HOME := [
 	[0,"마지막 배가 왔어요. …한 분이 아직 집에 못 가셨대요.", "The last ship is in. One of you still hasn’t made it home."],
-	[1,"저 문 앞에 서 있는 나구나. 처음 시간을 되감던 날의 나.", "That’s me at the door. The first time I turned back time."],
+	[1,"한 바퀴 돌아왔어. 처음 시간을 되감은 내가 저기 있어.", "Full circle. That’s me, just before my first rewind."],
 	[2,"문을 열면 또 잔이 깨져. 그러면 그 애가…", "If I open it, the cup breaks again. And then…"],
 	[0,"선생님. 그 잔은 벌써 깨졌어요.", "Teacher. That cup broke a long time ago."],
 	[0,"저 혼자 다 치웠어요. 찬장 밑에 들어간 조각까지.", "I swept up all by myself. Even the bits under the cupboard."],

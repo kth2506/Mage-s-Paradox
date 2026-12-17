@@ -73,11 +73,31 @@ func climb(g, dt: float):
 			if old.y > step_y and pos.y <= step_y: g.sfx("tap")
 	if pos.y <= TOP: g.passage.begin(g,true)
 
+func half_reward(g) -> bool:
+	return climbing and not shortcut and g.exit_open and g.tower_floor()==180 and g.skins.Orbit.HALF in g.meta.skins
+
+func half_button() -> Rect2:
+	return Rect2(100 if selected==0 else 848,399,332,54)
+
+func wear_half(g):
+	g.skins.selected = g.skins.Orbit.HALF
+	g.skins.equip(g)
+
 func draw_stairs(g):
 	var en: bool = g.options84.english
 	Stone.bridge(g,self)
 	if g.options84.glow: g.draw_texture_rect(g.GLOW_ART, Rect2(490, 85, 300, 190), false, Color(Region.LIGHT[Region.hall(g)],0.5))
 	g.apprentice.stairs(g,self)
+	if half_reward(g):
+		var button := half_button()
+		var x := button.get_center().x
+		Stone.panel(g,Rect2(x-209,148,418,318),Color("15132ef5"),GOLD)
+		g.text_center_fit(Vector2(x,189),"Half Moon · Unlocked" if en else "반월의 궤도 · 해금",382,23,GOLD)
+		g.skins.preview(g,Vector2(x,334),0.30,g.skins.Orbit.HALF)
+		g.text_center_fit(Vector2(x,374),"Charged swap · Origin burst at 50%" if en else "완충 교대 시 출발점에도 50% 위력으로 폭발",393,17,Color("bdeaff"))
+		var equipped: bool = g.meta.skin==g.skins.Orbit.HALF
+		var label := ("Equipped" if en else "착용 중") if equipped else ("Equip now" if en else "지금 착용")+("" if g.touch.enabled else " · E")
+		g.cute_button(button,label,true,not equipped)
 	draw_mage(g, lerpf(0.16, 0.22, inverse_lerp(TOP, BASE, pos.y)))
 	Stone.panel(g,Rect2(360, 573, 560, 94), Color("12102bf2"), GOLD)
 	var next: int = g.tower_floor() + int(g.exit_open)
@@ -172,6 +192,9 @@ func touch(g, event, p: Vector2):
 		if event.canceled or dragged or p.distance_to(anchor) > 30: return
 		if magic(g, p): return
 		if climbing:
+			if half_reward(g) and half_button().has_point(p):
+				wear_half(g)
+				return
 			target = Vector2(640, clampf(p.y, TOP, BASE))
 			return
 		for i in 3:
@@ -209,7 +232,13 @@ func handle(g, event):
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 			if magic(g, g.make_input_local(event).position): return
 	if climbing:
+		if half_reward(g) and event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_E:
+			wear_half(g)
+			return
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			if half_reward(g) and half_button().has_point(g.make_input_local(event).position):
+				wear_half(g)
+				return
 			target = Vector2(640, clampf(g.make_input_local(event).position.y, TOP, BASE))
 		return
 	if committed: return

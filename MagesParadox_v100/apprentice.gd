@@ -35,8 +35,8 @@ const LETTERS := [
 	"“The first ship sailed. From the deck", "you all waved with the same hand.”"],
 	["“이젠 제가 직접 쓸 수 있어요.", "잉크 얼룩은 좀 봐주세요, 선생님.”",
 	"“I can write to you myself now.", "Please forgive the ink stains.”"],
-	["상자 속에 새 쪽지가 한 장 있다.", "“찻잔은 세 개 꺼내 둘게요.”",
-	"A fresh note in the chest.", "“I’ll set out three cups.”"]
+	["360° · 한 바퀴 돌아 실험실 문 앞이다.", "“찻잔은 세 개 꺼내 둘게요.”",
+	"360° · Back at the lab door.", "“I’ll set out three cups.”"]
 ]
 const Reunion := preload("res://reunion.gd")
 const REPLAY := Rect2(674,565,336,54)
@@ -106,10 +106,20 @@ func emblem(g, p: Vector2, i: int, t: float):
 			g.draw_circle(p + Vector2(0,5),8,Color("b24765"))
 			Page.glint(g,p + Vector2(0,5),6,gold)
 		5:
-			for side in [-1,1]:
-				var q := p + Vector2(side * (15 + sin(t*2)*4),0)
-				g.draw_circle(q,22, gold if side == 1 else Color("85eaff"),false,3,true)
-			Page.glint(g,p,10,gold)
+			for j in 12:
+				var angle := j*TAU/12
+				var ray := Vector2.UP.rotated(angle)
+				var light := gold if j<6 else Scene.MINT
+				g.draw_line(p+ray*32,p+ray*41,light,3)
+			var progress := smoothstep(0,1.2,t) if g.options84.skill_fx and not visible else 1.0
+			for j in 60:
+				var ray := Vector2.UP.rotated(j*TAU/60)
+				if j<=30 or j<=30+30*progress:
+					g.draw_rect(Rect2((p+ray*44).round()-Vector2.ONE*2,Vector2.ONE*4),gold if j<30 else Scene.MINT)
+			var hand := Vector2.UP.rotated(PI+PI*progress)
+			g.draw_line(p,p+hand*39,Scene.MINT,3)
+			Page.glint(g,p+hand*44,6,Color.WHITE)
+			Page.glint(g,p,8,gold)
 
 func draw_letter(g, p: Vector2, i: int, t: float, wide: bool, answered := false):
 	var en: bool = g.options84.english
@@ -118,7 +128,9 @@ func draw_letter(g, p: Vector2, i: int, t: float, wide: bool, answered := false)
 	if i in [2,3,4,5]:
 		Scene.draw(g,p+Vector2(0,-83),i,t,answered or wide)
 	else: emblem(g,p + Vector2(0,-78),i,t)
-	var heading := title(i,en)
+	var heading := title(i,en)+"   ·   %d°"%((i+1)*30)
+	if i==5: heading = "180° · Across the circle" if en else "180° · 원의 반대편"
+	if i==11: heading = "360° · Full circle" if en else "360° · 다시 시작점"
 	if not wide and g.tower_floor() > LETTERS.size() * g.TOWER_SPAN:
 		heading = ("Echo · " if en else "메아리 · ") + REGIONS[i % 6][int(en)]
 	g.text_center_fit(p + Vector2(0,17),heading,w-30,23,tint(i))
@@ -129,6 +141,8 @@ func draw_letter(g, p: Vector2, i: int, t: float, wide: bool, answered := false)
 		g.text_center_fit(p + Vector2(0,59+j*34), words, w-30, 25 if wide else 21, Page.CREAM)
 	var tip := "Journal · Apprentice" if en else "등반 일지 · 조수의 흔적"
 	if wide: tip = "Select a page" if en else "기록을 선택하세요"
+	if i==0: tip = "One degree per floor · Half Moon at 180°" if en else "한 층에 1도 · 180°에서 반월의 궤도 해금"
+	if i==5: tip = "One floor, one degree. Halfway home." if en else "한 층에 1도. 반 바퀴 너머에서 네 목소리가 들린다."
 	elif not g.touch.enabled: tip += "   N"
 	g.text_center_fit(p + Vector2(0,134),tip,w-30,16,Page.LILAC)
 

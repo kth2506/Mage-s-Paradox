@@ -362,7 +362,10 @@ func draw_route(g, i: int):
 		if claimed: info = "정복 완료"
 		if best > 0: info += "      이 지역 출발 최고   %d층" % (best + i * g.TOWER_SPAN)
 		var goal := ("F%d" if g.options84.english else "%d층") % ((i + 1) * g.TOWER_SPAN)
-		g.text_center_fit(Vector2(CENTER, 680), goal + "  " + g.ui_text(info), 460, 16, CREAM)
+		var progress: String = goal+"  "+g.ui_text(info)
+		if i==5:
+			progress = ("180° · Half Moon" if g.options84.english else "180° · 반월의 궤도") + "   /   "+g.ui_text(info)
+		g.text_center_fit(Vector2(CENTER,680),progress,460,16,CREAM)
 
 func draw_strip(g):
 	for i in range(first, first + 2): draw_route(g, i)

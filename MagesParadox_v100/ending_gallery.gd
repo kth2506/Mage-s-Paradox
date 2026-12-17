@@ -74,8 +74,7 @@ func draw(g):
 		if seen:
 			var skin: int = g.skins.FIRST_REWARD+i
 			var feet := c+Vector2(0,39)
-			g.gait.draw(g,feet,0.19,g.skins.TINT[skin],g.gait.IDLE,false,g.gait.SIDE)
-			g.skins.charm(g,feet,0.19,skin)
+			g.skins.preview(g,feet,0.18,skin)
 		elif i==0: Art.mage(g,c,4)
 		else:
 			var k := 0

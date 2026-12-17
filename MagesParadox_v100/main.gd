@@ -1277,8 +1277,9 @@ func open_exit(position: Vector2):
 		if 14 in ult_history: meta.paradox_win = true
 	if endless_mode and replay_id < 0 and cleared == 6 * TOWER_SPAN:
 		meta.ink_crowned = true
+		skins.award_half(self)
 		save_meta()
-		announce83("180층 정복 · 탑의 순환")
+		announce83("180° · Half Moon unlocked" if options84.english else "180° · 반월의 궤도 해금")
 	elif endless_mode and replay_id < 0 and cleared == 5 * TOWER_SPAN:
 		meta.sky_crowned = true
 		save_meta()
@@ -3099,6 +3100,8 @@ func begin_time_double(landing: Vector2 = Vector2.INF):
 	var power: = spell_damage(spell) * 1.65
 	var rune := clone_growth.rune
 	var rune_swap := player != origin and not started_locked
+	var dressed := rune_swap and endless_mode and replay_id<0 and not seal_locked and not exit_open
+	var pierce_power := power * skins.Orbit.power(meta.skin,charged,origin.distance_to(end)) if dressed else power
 	var lance := rune_swap and rune.lance_ready(self, origin, end)
 	swap_path.shattered = 0
 	var crossing_fx: = not started_locked and player != origin and origin.distance_to(end) >= twin.rush.MIN_DISTANCE
@@ -3110,7 +3113,8 @@ func begin_time_double(landing: Vector2 = Vector2.INF):
 		hits += 1
 		if twin.targets.size() < 12: twin.targets.append(enemy.p)
 		if player != origin and clone_growth.cross_frozen(self, enemy): swap_path.shattered += 1
-		damage_with_leech(enemy, power * 1.5 if lance else power, minf(PASSIVE_LEECH_CAP, shop_leech_bonus + 0.001 * rank46(13)))
+		if dressed: skins.Orbit.pierce(meta.skin,enemy,charged)
+		damage_with_leech(enemy, pierce_power * 1.5 if lance else pierce_power, minf(PASSIVE_LEECH_CAP, shop_leech_bonus + 0.001 * rank46(13)))
 		enemy.push_dir = origin.direction_to(end)
 		enemy.heavy_hit = charged
 		enemy.flash = 0.18
@@ -3160,6 +3164,7 @@ func begin_time_double(landing: Vector2 = Vector2.INF):
 	if training.rank("step") > 0 and double_recharge > 0:
 		double_recharge = minf(double_recharge, SWAP_COOLDOWN - training.STEP_REDUCTION * training.rank("step"))
 		tower_echo.cooldown_factor = double_recharge / SWAP_COOLDOWN
+	if dressed: skins.Orbit.swapped(self,origin,charged,hits,element,power)
 	if rune_swap:
 		rune.trigger(self, origin, end, hits)
 		signal_mail.swapped(self,origin,end,earned_charge)
@@ -5394,6 +5399,7 @@ func draw_actor(pos: Vector2, kind: String, scale_factor: float, flip: bool, fla
 	var anchor: = project98(pos) + Vector2(pose.y, 0)
 	draw_target.draw_set_transform(anchor, pose.x, Vector2(-1 if flip else 1, 1))
 	if mage:
+		skins.Orbit.draw(self,Vector2.ZERO,MAGE_ART_SCALE,meta.skin)
 		var regalia := clone_growth.attire.current(clone_growth)
 		clone_growth.attire.behind(self, regalia, false)
 		var fabric := clone_growth.attire.fabric(self, regalia)
@@ -7888,7 +7894,6 @@ func load_meta():
 	climb_save.floor_no = climb_save.unpack(self).get("floor", 0)
 	collection.rewards.normalize(self)
 	meta.viewed_homecomings = saved_ids(meta.viewed_homecomings,8)
-	skins.normalize(self)
 	meta.perks46 = saved_ids(meta.perks46, PERK_NAMES.size())
 	if not meta.lessons is Dictionary: meta.lessons = {}
 
@@ -7906,6 +7911,7 @@ func load_meta():
 	if not meta.royal_claims is Dictionary: meta.royal_claims = {}
 	if not meta.high_best is Array or meta.high_best.size() != 2: meta.high_best = [0, 0]
 	if meta.royal_claims.has("5"): meta.ink_crowned = true
+	skins.normalize(self)
 	if meta.ink_crowned or meta.royal_claims.has("4") or int(meta.high_best[1]) > 0: meta.sky_crowned = true
 	if meta.sky_crowned or meta.royal_claims.has("3") or int(meta.high_best[0]) > 0: meta.dream_crowned = true
 	if meta.dream_crowned or meta.royal_claims.has("2") or int(meta.dream_best) > 0: meta.tower_crowned = true
